@@ -23,6 +23,32 @@ function kindOf(a: NoticeAttachment): 'IMAGE' | 'FILE' {
  */
 export function NoticeAttachmentView({ attachments }: { attachments?: readonly NoticeAttachment[] | null }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const download = async (f: NoticeAttachment) => {
+    setError(null);
+    setBusyKey(String(f.id ?? f.fileUrl));
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+      const url = `/api/v1/files/download?path=${encodeURIComponent(f.fileUrl)}&fileName=${encodeURIComponent(f.fileName)}`;
+      const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!response.ok) throw new Error('다운로드 실패');
+      const blob = await response.blob();
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = f.fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(objectUrl);
+    } catch {
+      setError(`${f.fileName}: 내려받지 못했어요. 잠시 뒤 다시 눌러 주세요`);
+    } finally {
+      setBusyKey(null);
+    }
+  };
   const { images, files } = useMemo(() => {
     const list = attachments ?? [];
     return {
@@ -58,18 +84,23 @@ export function NoticeAttachmentView({ attachments }: { attachments?: readonly N
 
       {files.length > 0 && (
         <ul className="carev-notice-files">
-          {files.map((f) => (
-            <li key={f.id ?? f.fileUrl}>
-              <a className="carev-notice-filerow" href={f.fileUrl} target="_blank" rel="noopener noreferrer" download={f.fileName} aria-label={`${f.fileName} 내려받기`}>
-                <Icon icon={FiFile} size="md" color="secondary" />
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 'var(--font-weight-semibold)' }}>{f.fileName}</span>
-                <Text type="supporting" color="secondary">{formatFileSize(f.fileSize)}</Text>
-                <Icon icon={FiDownload} size="sm" color="secondary" />
-              </a>
-            </li>
-          ))}
+          {files.map((f) => {
+            const key = f.id ?? f.fileUrl;
+            return (
+              <li key={key}>
+                {/* 내려받기는 토큰이 필요해 링크로 못 연다 — 같은 출처 프록시로 받아 저장한다(자료실과 같은 방식) */}
+                <button type="button" className="carev-notice-filerow" onClick={() => download(f)} disabled={busyKey === String(key)} aria-label={`${f.fileName} 내려받기`}>
+                  <Icon icon={FiFile} size="md" color="secondary" />
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 'var(--font-weight-semibold)', textAlign: 'left' }}>{f.fileName}</span>
+                  <Text type="supporting" color="secondary">{formatFileSize(f.fileSize)}</Text>
+                  <Icon icon={FiDownload} size="sm" color="secondary" />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
+      {error && <Text type="supporting" style={{ color: 'var(--color-text-red)' }} role="alert">{error}</Text>}
 
       {openIndex !== null && (
         <ChatImageLightbox

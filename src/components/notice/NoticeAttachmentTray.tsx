@@ -7,6 +7,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Icon } from '@astryxdesign/core/Icon';
 import { FiPaperclip, FiX, FiFile, FiAlertCircle } from 'react-icons/fi';
 
+import { ChatImage } from '@/components/chat/ChatImage';
 import { formatFileSize, MAX_NOTICE_ATTACHMENTS } from '@/lib/noticeAttachments';
 import type { TrayItem } from '@/components/notice/useNoticeAttachments';
 
@@ -59,9 +60,12 @@ export function NoticeAttachmentTray({ items, isDragging, onPickFiles, onRemove 
           <ul className="carev-notice-tray-list">
             {items.map((item) => (
               <li key={item.key} className="carev-notice-tray-item" data-status={item.status} data-kind={item.kind}>
-                {item.kind === 'IMAGE' && (item.previewUrl || item.fileUrl) ? (
+                {item.kind === 'IMAGE' && item.previewUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.previewUrl || item.fileUrl} alt={item.name} className="carev-notice-tray-thumb" />
+                  <img src={item.previewUrl} alt={item.name} className="carev-notice-tray-thumb" />
+                ) : item.kind === 'IMAGE' && item.fileUrl ? (
+                  // 서버에 있는 사진 — 막히면 스스로 프록시로 다시 받는다
+                  <ChatImage src={item.fileUrl} alt={item.name} className="carev-notice-tray-thumb" />
                 ) : (
                   <span className="carev-notice-tray-file"><Icon icon={FiFile} size="sm" color="secondary" /></span>
                 )}
