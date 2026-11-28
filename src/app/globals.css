@@ -2468,3 +2468,49 @@ html {
 .carev-notice-filerow { display: flex; align-items: center; gap: var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); border: 1px solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); color: var(--color-text-primary); text-decoration: none; min-height: 44px; }
 .carev-notice-filerow:hover { background: var(--color-background-muted); }
 .carev-notice-filerow:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* ── 채팅: 호출(@) 칩 — 시안 B(옅은 바탕 칩) ─────────────────── */
+.carev-mention {
+  display: inline;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 0 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: var(--color-text-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+/* 나를 부른 호출 — 꽉 찬 틸 바탕에 흰 글씨 */
+.carev-mention[data-kind="me"] { color: var(--color-on-accent); background: var(--color-accent); }
+/* 어르신 태그 — 호박색 */
+.carev-mention[data-kind="elder"] {
+  color: light-dark(#b45309, #fbbf24);
+  background: light-dark(rgba(245, 158, 11, 0.14), rgba(251, 191, 36, 0.18));
+}
+.carev-mention-icon { width: 0.95em; height: 0.95em; vertical-align: -0.1em; margin-right: 2px; }
+/* 내 말풍선(틸 바탕) 위 — 종류와 상관없이 흰 글씨 + 흰 22% 바탕 */
+.carev-mention[data-mine="true"] { color: var(--color-on-accent); background: rgba(255, 255, 255, 0.22); }
+
+/* ── 채팅: 답장 인용 줄임 — 말풍선 안 3줄, 입력창 위 미리보기 2줄 ── */
+.carev-reply-clamp-3, .carev-reply-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.carev-reply-clamp-3 { -webkit-line-clamp: 3; line-clamp: 3; }
+.carev-reply-clamp-2 { -webkit-line-clamp: 2; line-clamp: 2; }
+
+/* ── 채팅: 팀 호출 업무 띠 ─────────────────────────────────── */
+.carev-task-strip { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-2); margin-top: var(--spacing-2); padding: var(--spacing-1) var(--spacing-2); border-radius: var(--radius-inner); font-size: var(--font-size-sm); line-height: 1.3; background: color-mix(in srgb, var(--color-accent) 10%, transparent); color: var(--color-text-primary); border-left: 3px solid var(--color-accent); }
+.carev-task-strip[data-status="DONE"] { background: var(--color-background-muted); border-left-color: var(--color-border-emphasized); color: var(--color-text-secondary); }
+.carev-task-strip[data-mine="true"] { background: rgba(255, 255, 255, 0.18); border-left-color: rgba(255, 255, 255, 0.7); color: var(--color-on-accent); }
+.carev-task-strip-label { font-weight: var(--font-weight-semibold); flex: 1 1 auto; min-width: 0; }
+.carev-task-btn { appearance: none; font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); cursor: pointer; min-height: 28px; padding: 2px var(--spacing-2); border-radius: var(--radius-inner); border: 1px solid var(--color-border-emphasized); background: var(--color-background-card); color: var(--color-text-primary); }
+.carev-task-btn:hover:not(:disabled) { background: var(--color-background-muted); }
+.carev-task-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.carev-task-btn:disabled { opacity: 0.6; cursor: default; }
+.carev-task-btn[data-primary="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.carev-task-btn[data-quiet="true"] { border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 2px; font-weight: var(--font-weight-regular); min-height: 24px; padding: 0 var(--spacing-1); color: inherit; }
+.carev-task-strip[data-mine="true"] .carev-task-btn:not([data-quiet="true"]) { background: rgba(255, 255, 255, 0.92); color: #0f766e; border-color: transparent; }
+/* 호출 후보 목록 */
+.carev-mention-picker { position: absolute; bottom: 100%; left: var(--spacing-4); right: var(--spacing-4); margin-bottom: var(--spacing-1); z-index: 40; max-height: 320px; overflow-y: auto; background: var(--color-background-card); border: 1px solid var(--color-border); border-radius: var(--radius-element); box-shadow: var(--shadow-high); }
+.carev-mention-picker-head { padding: var(--spacing-1) var(--spacing-3); font-size: var(--font-size-xs, 11px); font-weight: var(--font-weight-semibold); color: var(--color-text-secondary); background: var(--color-background-muted); position: sticky; top: 0; }
+.carev-mention-picker-row { appearance: none; display: flex; align-items: center; gap: var(--spacing-2); width: 100%; min-height: 40px; padding: var(--spacing-2) var(--spacing-3); background: none; border: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.carev-mention-picker-row:hover, .carev-mention-picker-row[data-active="true"] { background: var(--color-background-muted); }
+.carev-mention-picker-row:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }

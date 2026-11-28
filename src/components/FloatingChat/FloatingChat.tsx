@@ -9,6 +9,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { ChatRoom, ChatMessage, WebSocketMessage } from "./floatingChatTypes";
 import { FloatingChatRoomList, FloatingChatListTab } from "./FloatingChatRoomList";
 import { FloatingChatMessages } from "./FloatingChatMessages";
+import { applyTaskUpdate } from "@/lib/chatTask";
 import { fetchChatRooms, fetchChatMessages, markChatAsRead } from '@/lib/apiService';
 import { CHAT_PAGE_SIZE, prependUniqueMessages } from '@/lib/useOlderChatMessages';
 import { mergeMissedMessages, readAscendingMessages, isConnectionStale } from '@/lib/chatReconnect';
@@ -360,6 +361,14 @@ export function FloatingChat() {
                         const edited = wsMessage.message;
                         if (isOpenRef.current && selectedRoomIdRef.current === roomId) {
                             setMessages(prev => prev.map(m => (m.id === edited.id ? edited : m)));
+                        }
+                        return;
+                    }
+                    // 팀 업무의 담당·완료가 바뀌면 그 메시지만 통째로 갈아끼운다
+                    if (wsMessage.type === "TASK_UPDATED" && wsMessage.message) {
+                        const updated = wsMessage.message;
+                        if (isOpenRef.current && selectedRoomIdRef.current === roomId) {
+                            setMessages(prev => applyTaskUpdate(prev, updated));
                         }
                         return;
                     }

@@ -1,4 +1,5 @@
 import type { ChatRoomAvatarPerson } from '@/components/chat/ChatRoomAvatarStack';
+import type { ChatTask } from '@/lib/chatTask';
 
 export interface ChatRoom {
     id: number;
@@ -65,10 +66,12 @@ export interface ChatMessage {
     replyToType?: string;
     /** 답글 미리보기용 — 원본이 동영상인지 사진인지 (없으면 replyToType으로 대체 판단) */
     replyToMediaType?: string;
+    /** 팀 호출(@요양팀)이 만든 업무 — 없으면 null */
+    task?: ChatTask | null;
 }
 
 export interface WebSocketMessage {
-    type: "MESSAGE" | "TYPING" | "READ" | "JOIN" | "LEAVE" | "DELETE" | "EDIT";
+    type: "MESSAGE" | "TYPING" | "READ" | "JOIN" | "LEAVE" | "DELETE" | "EDIT" | "TASK_UPDATED";
     roomId: number;
     senderId?: string;
     senderName?: string;

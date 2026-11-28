@@ -4,7 +4,7 @@ import { subheaderStyle } from '@/components/subheaderStyle';
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from "react";
 import { Client, IMessage } from "@stomp/stompjs";
 import { createRoomBoundState, isStaleRoomResponse } from '@/lib/chatRoomSwitch';
-import { fetchChatRooms, fetchChatMessages, fetchChatMessagesAround, fetchFirstMessageOnDate, markChatAsRead, toggleChatReaction, createChatRoom, fetchChatParticipants, addChatParticipants, deleteChatRoom, leaveChatRoom, deleteChatMessage, editChatMessage, uploadChatFile, updateChatRoomNotice, searchChatMessages, setChatRoomPinned, renameChatRoom, CHAT_ROOM_NAME_MAX } from '@/lib/apiService';
+import { fetchChatRooms, fetchChatMessages, fetchChatMessagesAround, fetchFirstMessageOnDate, markChatAsRead, toggleChatReaction, createChatRoom, fetchChatParticipants, getChatMentionTargets, addChatParticipants, deleteChatRoom, leaveChatRoom, deleteChatMessage, editChatMessage, uploadChatFile, updateChatRoomNotice, searchChatMessages, setChatRoomPinned, renameChatRoom, CHAT_ROOM_NAME_MAX } from '@/lib/apiService';
 import ScheduleCreateDialog from '@/components/ScheduleCreateDialog';
 import { openOrCreateDirectRoom } from '@/lib/directChat';
 import { getMyChatUserId } from '@/lib/chatIdentity';
@@ -35,6 +35,9 @@ import MemberAvatar from '@/components/MemberAvatar';
 import '@/styles/staff.css';
 import { chatRoomRowLabel, chatRoomRowDescription } from '@/components/chat/ChatRoomRow';
 import { ChatMessageText } from '@/components/chat/ChatMessageText';
+import { ChatMentionProvider } from '@/components/chat/ChatMentionContext';
+import { ChatTaskStrip } from '@/components/chat/ChatTaskStrip';
+import { applyTaskUpdate, buildMentionSections, type ChatTask, type MentionTargets } from '@/lib/chatTask';
 import ChatMemberPicker from '@/components/ChatMemberPicker';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -121,6 +124,8 @@ interface ChatMessage {
     replyToType?: string;
     /** 답글 미리보기용 — 원본이 동영상인지 사진인지 (없으면 replyToType으로 대체 판단) */
     replyToMediaType?: string;
+    /** 팀 호출(@요양팀)이 만든 업무 — 없으면 null */
+    task?: ChatTask | null;
 }
 
 interface ChatRoom {
@@ -161,7 +166,7 @@ interface ChatRoom {
 }
 
 interface WebSocketMessage {
-    type: "MESSAGE" | "TYPING" | "READ" | "JOIN" | "LEAVE" | "DELETE" | "EDIT";
+    type: "MESSAGE" | "TYPING" | "READ" | "JOIN" | "LEAVE" | "DELETE" | "EDIT" | "TASK_UPDATED";
     roomId: number;
     senderId?: string;
     senderName?: string;
@@ -368,6 +373,10 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
     useEffect(() => { isJumpedToOlderRef.current = isJumpedToOlder; }, [isJumpedToOlder]);
     /** @를 입력하면 뜨는 참가자 추천 — null이면 닫힘 */
     const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+    /** 이 방에서 부를 수 있는 팀(방에 사람이 있는 팀만)과 어르신 — 방이 바뀔 때 받는다 */
+    const [mentionTargets, setMentionTargets] = useState<MentionTargets | null>(null);
+    /** 호출 후보에서 키보드로 고른 줄 */
+    const [mentionActive, setMentionActive] = useState(0);
     /** 왼쪽 목록 전환 — 대화방 / 직원 */
     const [listTab, setListTab] = useState<'rooms' | 'people'>('rooms');
     // 방 목록 검색어 — 방 이름·참여자 이름으로 거른다
@@ -864,6 +873,13 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                         return;
                     }
 
+                    // 팀 업무의 담당·완료가 바뀌면 그 메시지만 통째로 갈아끼운다 (서버가 바뀐 메시지 전체를 싣는다)
+                    if (wsMessage.type === "TASK_UPDATED" && wsMessage.message) {
+                        const updated = wsMessage.message;
+                        setMessages(prev => applyTaskUpdate(prev, updated));
+                        return;
+                    }
+
                     if (wsMessage.type === "MESSAGE" && wsMessage.message) {
                         // 메시지가 목록에 붙기 전, 지금 스크롤 위치를 먼저 봐둔다
                         // (붙인 뒤에 재면 스크롤 높이가 이미 늘어나 있어 판단이 어긋난다)
@@ -1154,23 +1170,50 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
         }
     };
 
-    /** 추천에서 고른 사람을 '@이름 '으로 바꿔 넣는다 */
+    /** 추천에서 고른 이름(직원·팀·어르신)을 '@이름 '으로 바꿔 넣는다 */
     const applyMention = (name: string) => {
         const atIndex = messageInput.lastIndexOf("@");
         if (atIndex < 0) return;
         setMessageInput(`${messageInput.slice(0, atIndex)}@${name} `);
         setMentionQuery(null);
+        setMentionActive(0);
     };
 
-    /** 호출 후보 — 나를 뺀 참가자 중 입력한 글자로 시작하는 사람 */
-    const mentionCandidates = useMemo(() => {
-        if (mentionQuery === null) return [];
-        const q = mentionQuery.trim().toLowerCase();
-        return participants
-            .filter((p) => p.userId !== userId)
-            .filter((p) => !q || p.userName.toLowerCase().includes(q))
-            .slice(0, 6);
-    }, [mentionQuery, participants, userId]);
+    /** 호출 후보 — 팀(N명)·직원·어르신 세 묶음. 직원은 나를 뺀 참가자 중 입력한 글자가 든 사람 */
+    const mentionSections = useMemo(() => {
+        if (mentionQuery === null) return null;
+        return buildMentionSections(
+            mentionQuery,
+            participants.map((p) => ({ userId: p.userId, userName: p.userName, position: p.role })),
+            mentionTargets,
+            userId,
+        );
+    }, [mentionQuery, participants, mentionTargets, userId]);
+
+    /** 화면에 나열되는 순서대로 펼친 후보 — 키보드로 오르내릴 때 쓴다 */
+    const mentionFlat = useMemo(() => {
+        if (!mentionSections) return [] as { kind: "team" | "member" | "elder"; name: string }[];
+        return [
+            ...mentionSections.teams.map((t) => ({ kind: "team" as const, name: t.name })),
+            ...mentionSections.members.map((m) => ({ kind: "member" as const, name: m.userName })),
+            ...mentionSections.elders.map((e) => ({ kind: "elder" as const, name: e.name })),
+        ];
+    }, [mentionSections]);
+    useEffect(() => { setMentionActive(0); }, [mentionQuery]);
+
+    /** 말풍선의 '@이름'을 칠할 때 쓰는 알려진 이름들 */
+    const mentionNames = useMemo(() => ({
+        members: participants.map((p) => p.userName),
+        teams: mentionTargets?.teams.map((t) => t.name),
+        elders: mentionTargets?.elders.map((e) => e.name),
+        myName: userName,
+    }), [participants, mentionTargets, userName]);
+
+    /** 업무 띠의 '전달'이 보여 줄 참여자 */
+    const assignPeople = useMemo(
+        () => participants.map((p) => ({ userId: p.userId, userName: p.userName, position: p.role })),
+        [participants],
+    );
 
     /**
      * 1:1 대화 열기.
@@ -1522,6 +1565,17 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
         if (selectedRoom) fetchParticipants(selectedRoom);
     }, [selectedRoom, fetchParticipants]);
 
+    // 이 방에서 부를 수 있는 팀·어르신 — 방을 열 때 받는다. 못 받아도 직원 호출은 그대로 된다.
+    useEffect(() => {
+        setMentionTargets(null);
+        if (!selectedRoom) return;
+        let alive = true;
+        getChatMentionTargets(selectedRoom)
+            .then((t) => { if (alive) setMentionTargets(t as MentionTargets); })
+            .catch(() => { /* 호출 후보에서 팀·어르신이 빠질 뿐이다 */ });
+        return () => { alive = false; };
+    }, [selectedRoom]);
+
     // 셸에 지금 보고 있는 방을 알린다 — 우측 레일의 새 메시지 토스트가 이 방만 건너뛴다
     useEffect(() => {
         onActiveRoomChange?.(selectedRoom);
@@ -1713,6 +1767,17 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
         // 입력창이 비워진 뒤 확정된 "림"이 들어가 두 번째 Enter에 또 나간다.
         // 확정 뒤 브라우저가 Enter keydown을 한 번 더 주므로 이걸 걸러도 Enter 한 번에 전송된다.
         if (e.nativeEvent.isComposing) return;
+        // 호출 후보가 떠 있으면 방향키·Enter·Tab·Esc는 후보 고르기에 쓴다
+        if (mentionFlat.length > 0) {
+            if (e.key === "ArrowDown") { e.preventDefault(); setMentionActive((i) => (i + 1) % mentionFlat.length); return; }
+            if (e.key === "ArrowUp") { e.preventDefault(); setMentionActive((i) => (i - 1 + mentionFlat.length) % mentionFlat.length); return; }
+            if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+                e.preventDefault();
+                applyMention(mentionFlat[Math.min(mentionActive, mentionFlat.length - 1)].name);
+                return;
+            }
+            if (e.key === "Escape") { e.preventDefault(); setMentionQuery(null); return; }
+        }
         if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             sendMessage();
@@ -1728,6 +1793,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
     }
 
     return (
+        <ChatMentionProvider {...mentionNames}>
         <div
             className="carev-chat-split"
             data-room-open={selectedRoom ? "1" : "0"}
@@ -2551,8 +2617,8 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                                             onContextMenu={(e) => { e.preventDefault(); if (!isLocalOnly(message)) setContextMenuMessageId(message.id); }}
                                                         >
                                                             {/* 답글 원본 미리보기 — 누르면 그 원본으로 이동한다 (카톡과 같은 동작).
-                                                                인용문은 한 줄로 잘라 "..."을 붙이지 않는다. 무슨 말에 답한 건지
-                                                                읽으려고 누르는 자리인데, 정작 그 말이 잘려 있으면 소용이 없다. */}
+                                                                긴 글은 3줄에서 "..."으로 줄인다(2026-11-28 숲속 요청 — 통째로 끌려와 말풍선이 커졌다).
+                                                                전체는 눌러서 원본으로 가서 본다. */}
                                                             {message.replyToId && (
                                                                 <button
                                                                     type="button"
@@ -2575,7 +2641,8 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                                                     }}
                                                                 >
                                                                     <div style={{ fontWeight: 'var(--font-weight-semibold)' }}>{message.replyToSenderName}</div>
-                                                                    <div className="carev-keep-all" style={{ opacity: 0.8, whiteSpace: "pre-wrap" }}>
+                                                                    {/* 인용은 3줄까지만 — 긴 글을 통째로 끌고 오지 않는다. 전체는 눌러서 원본으로 간다 */}
+                                                                    <div className="carev-keep-all carev-reply-clamp-3" style={{ opacity: 0.8 }}>
                                                                         {/* 동영상은 저장된 type이 FILE이라 파생 필드(replyToMediaType)로만 구분된다 */}
                                                                         {message.replyToMediaType === "VIDEO" ? <ChatAttachmentLabel kind="VIDEO">동영상</ChatAttachmentLabel>
                                                                             : message.replyToType === "IMAGE" || message.replyToMediaType === "IMAGE" ? <ChatAttachmentLabel kind="IMAGE">사진</ChatAttachmentLabel>
@@ -2640,6 +2707,17 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                                                         </span>
                                                                     )}
                                                                 </span>
+                                                            )}
+                                                            {/* 팀 호출이 만든 업무 — 담당·완료를 말풍선 안 띠에서 바로 다룬다 */}
+                                                            {message.task && !message.isDeleted && (
+                                                                <ChatTaskStrip
+                                                                    message={message}
+                                                                    isMine={isMyMessage}
+                                                                    participants={assignPeople}
+                                                                    myId={userId || ""}
+                                                                    onUpdated={(updated: ChatMessage) => setMessages((prev) => applyTaskUpdate(prev, updated))}
+                                                                    onError={(msg) => onNotification(msg, "error")}
+                                                                />
                                                             )}
                                                         </div>
                                                         {!isMyMessage && (
@@ -2824,7 +2902,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                         <Text type="supporting" weight="semibold" color="accent" maxLines={1}>{replyTo.senderName}</Text>
                                     </div>
                                     <div>
-                                        <Text type="supporting" maxLines={1}>
+                                        <Text type="supporting" maxLines={2}>
                                             {chatMediaType(replyTo) === "IMAGE" ? <ChatAttachmentLabel kind="IMAGE">사진</ChatAttachmentLabel> : chatMediaType(replyTo) === "VIDEO" ? <ChatAttachmentLabel kind="VIDEO">동영상</ChatAttachmentLabel> : replyTo.type === "FILE" ? <ChatAttachmentLabel kind="FILE">파일</ChatAttachmentLabel> : replyTo.content}
                                         </Text>
                                     </div>
@@ -2863,32 +2941,51 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
 
                         {/* Input Area */}
                         <div className="carev-chat-composer" style={{ padding: 'var(--spacing-4)', borderTop: `1px solid ${C.border}`, position: "relative" }}>
-                            {/* @호출 추천 — 입력창 바로 위에 띄운다 */}
-                            {mentionCandidates.length > 0 && (
-                                <div style={{
-                                    position: "absolute", bottom: "100%", left: 'var(--spacing-4)', right: 'var(--spacing-4)',
-                                    marginBottom: 'var(--spacing-1)', zIndex: 40, background: C.card,
-                                    border: `1px solid ${C.border}`, borderRadius: 'var(--radius-element)',
-                                    boxShadow: 'var(--shadow-high)', overflow: "hidden",
-                                }}>
-                                    {mentionCandidates.map((p) => (
-                                        <button
-                                            key={p.userId}
-                                            type="button"
-                                            onClick={() => applyMention(p.userName)}
-                                            style={{
-                                                display: "flex", alignItems: "center", gap: 'var(--spacing-2)', width: "100%",
-                                                padding: 'var(--spacing-2) var(--spacing-3)', background: "none", border: "none",
-                                                cursor: "pointer", textAlign: "left",
-                                            }}
-                                        >
-                                            <Avatar name={p.userName} src={p.profileImageUrl} size="small" />
-                                            <Text type="supporting" color="primary">{p.userName}</Text>
-                                            {p.role && <Text type="supporting" color="secondary">{p.role}</Text>}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
+                            {/* @호출 추천 — 입력창 바로 위에 띄운다. 팀(N명) · 직원 · 어르신 세 묶음 */}
+                            {mentionSections && mentionFlat.length > 0 && (() => {
+                                let n = -1;
+                                return (
+                                    <div className="carev-mention-picker" role="listbox" aria-label="호출할 대상">
+                                        {mentionSections.teams.length > 0 && <div className="carev-mention-picker-head">팀</div>}
+                                        {mentionSections.teams.map((t) => {
+                                            n += 1;
+                                            return (
+                                                <button key={`team-${t.name}`} type="button" role="option" aria-selected={n === mentionActive}
+                                                    className="carev-mention-picker-row" data-active={n === mentionActive}
+                                                    onClick={() => applyMention(t.name)}>
+                                                    <span className="carev-mention" data-kind="team"><svg className="carev-mention-icon" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><circle cx="5.5" cy="5" r="2.3" /><circle cx="11" cy="5.6" r="1.9" opacity="0.75" /><path d="M1 13c0-2.5 2-4 4.5-4S10 10.5 10 13z" /><path d="M10.6 9.3c2.4-.2 4.4 1 4.4 3.7h-3.7c0-1.5-.3-2.6-.7-3.7z" opacity="0.75" /></svg>@{t.name}</span>
+                                                    <Text type="supporting" color="secondary">{t.count}명</Text>
+                                                </button>
+                                            );
+                                        })}
+                                        {mentionSections.members.length > 0 && <div className="carev-mention-picker-head">직원</div>}
+                                        {mentionSections.members.map((p) => {
+                                            n += 1;
+                                            const full = participants.find((x) => x.userId === p.userId);
+                                            return (
+                                                <button key={p.userId} type="button" role="option" aria-selected={n === mentionActive}
+                                                    className="carev-mention-picker-row" data-active={n === mentionActive}
+                                                    onClick={() => applyMention(p.userName)}>
+                                                    <Avatar name={p.userName} src={full?.profileImageUrl} size="small" />
+                                                    <Text type="supporting" color="primary">{p.userName}</Text>
+                                                    {p.position && <Text type="supporting" color="secondary">{p.position}</Text>}
+                                                </button>
+                                            );
+                                        })}
+                                        {mentionSections.elders.length > 0 && <div className="carev-mention-picker-head">어르신</div>}
+                                        {mentionSections.elders.map((el) => {
+                                            n += 1;
+                                            return (
+                                                <button key={`elder-${el.id}`} type="button" role="option" aria-selected={n === mentionActive}
+                                                    className="carev-mention-picker-row" data-active={n === mentionActive}
+                                                    onClick={() => applyMention(el.name)}>
+                                                    <span className="carev-mention" data-kind="elder">@{el.name}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            })()}
                             <div style={{ display: "flex", gap: 'var(--spacing-2)', alignItems: "flex-start" }}>
                                 {/* 파일·사진 첨부 — 숨은 input을 아이콘 버튼으로 대신 연다 */}
                                 <input
@@ -3380,5 +3477,6 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                 />
             )}
         </div>
+        </ChatMentionProvider>
     );
 }

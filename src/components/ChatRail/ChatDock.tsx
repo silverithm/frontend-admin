@@ -9,6 +9,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 
 import { FiMaximize2 } from "react-icons/fi";
 import { FloatingChatMessages } from "@/components/FloatingChat/FloatingChatMessages";
+import { applyTaskUpdate } from "@/lib/chatTask";
 import { ChatMessage, WebSocketMessage } from "@/components/FloatingChat/floatingChatTypes";
 import { fetchChatMessages, markChatAsRead } from "@/lib/apiService";
 import { CHAT_PAGE_SIZE, prependUniqueMessages } from "@/lib/useOlderChatMessages";
@@ -181,6 +182,12 @@ export default function ChatDock({
                         if (wsMessage.type === "EDIT" && wsMessage.message) {
                             const edited = wsMessage.message;
                             setMessages((prev) => prev.map((m) => (m.id === edited.id ? edited : m)));
+                            return;
+                        }
+                        // 팀 업무의 담당·완료가 바뀌면 그 메시지만 통째로 갈아끼운다
+                        if (wsMessage.type === "TASK_UPDATED" && wsMessage.message) {
+                            const updated = wsMessage.message;
+                            setMessages((prev) => applyTaskUpdate(prev, updated));
                             return;
                         }
                         if (wsMessage.type !== "MESSAGE" || !wsMessage.message) return;

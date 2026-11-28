@@ -20,13 +20,16 @@ import { ChatImage } from "@/components/chat/ChatImage";
 import { ChatVideoBubble } from "@/components/chat/ChatVideoBubble";
 import { ChatMessage, ReactionSummary } from "./floatingChatTypes";
 import { isLocalOnly } from "@/lib/chatSend";
-import { fetchChatParticipants, toggleChatReaction, uploadChatFile, deleteChatMessage, editChatMessage, fetchChatMessages, fetchChatMessagesAround } from '@/lib/apiService';
+import { fetchChatParticipants, getChatMentionTargets, toggleChatReaction, uploadChatFile, deleteChatMessage, editChatMessage, fetchChatMessages, fetchChatMessagesAround } from '@/lib/apiService';
 import { ChatMessageSearchPanel } from '@/components/chat/ChatMessageSearchPanel';
 import { ChatFilesBrowser } from '@/components/chat/ChatFilesBrowser';
 import { MAX_CHAT_FILE_SIZE, isViewableDocument, chatListImageUrl, chatMediaType } from '@/lib/chatAttachments';
 import { describeUploadFailures, type ChatUploadFailure } from '@/lib/chatUploadFailures';
 import { buildChatRenderItems, formatDateSeparator } from '@/lib/chatMessageGrouping';
 import { ChatMessageText } from "@/components/chat/ChatMessageText";
+import { ChatMentionProvider } from "@/components/chat/ChatMentionContext";
+import { ChatTaskStrip } from "@/components/chat/ChatTaskStrip";
+import { applyTaskUpdate, type MentionTargets } from "@/lib/chatTask";
 import { ChatScrollDateBadge, chatDateMarkerProps, useChatScrollDateBadge } from '@/components/chat/ChatScrollDateBadge';
 import { useOlderChatMessages, CHAT_PAGE_SIZE } from '@/lib/useOlderChatMessages';
 import { useMessageMenuPosition } from '@/hooks/useMessageMenuPosition';
@@ -306,6 +309,36 @@ export function FloatingChatMessages({
         gap: 6,
         recalcKey: pendingDeleteId,
     });
+
+    // 말풍선의 '@팀'·'@어르신'을 알아보려고 이 방의 호출 대상을 받아 둔다 (못 받아도 직원 호출은 그대로 칠해진다)
+    const [mentionTargets, setMentionTargets] = useState<MentionTargets | null>(null);
+    useEffect(() => {
+        setMentionTargets(null);
+        if (!roomId) return;
+        let alive = true;
+        getChatMentionTargets(roomId)
+            .then((t) => { if (alive) setMentionTargets(t as MentionTargets); })
+            .catch(() => { /* 팀·어르신 색만 빠진다 */ });
+        return () => { alive = false; };
+    }, [roomId]);
+    const myName = typeof window !== "undefined" ? localStorage.getItem("userName") : null;
+    const mentionNames = useMemo(() => ({
+        members: participants.map((p) => p.userName),
+        teams: mentionTargets?.teams.map((t) => t.name),
+        elders: mentionTargets?.elders.map((e) => e.name),
+        myName,
+    }), [participants, mentionTargets, myName]);
+    const assignPeople = useMemo(
+        () => participants.map((p) => ({ userId: p.userId, userName: p.userName, position: p.role })),
+        [participants],
+    );
+    /** 업무 띠 동작이 실패했을 때 잠깐 보여 주는 한 줄 */
+    const [taskError, setTaskError] = useState<string | null>(null);
+    useEffect(() => {
+        if (!taskError) return;
+        const t = setTimeout(() => setTaskError(null), 4000);
+        return () => clearTimeout(t);
+    }, [taskError]);
 
     const fetchParticipants = useCallback(async () => {
         if (!roomId) return;
@@ -816,8 +849,8 @@ export function FloatingChatMessages({
                 <Text type="supporting" color="inherit" weight="semibold">
                     {message.replyToSenderName}
                 </Text>
-                {/* 한 줄로 잘라 "..."을 붙이지 않는다 — 무슨 말에 답한 건지 읽는 자리다 */}
-                <div className="carev-keep-all" style={{ opacity: 0.8, whiteSpace: "pre-wrap" }}>
+                {/* 3줄에서 "..."으로 줄인다 — 긴 글을 통째로 끌고 오지 않는다 (전체는 눌러서 원본으로) */}
+                <div className="carev-keep-all carev-reply-clamp-3" style={{ opacity: 0.8 }}>
                     <Text type="supporting" color="inherit">
                         {/* 동영상은 저장된 type이 FILE이라 파생 필드(replyToMediaType)로만 구분된다 */}
                         {message.replyToMediaType === "VIDEO" ? <ChatAttachmentLabel kind="VIDEO">동영상</ChatAttachmentLabel>
@@ -830,6 +863,7 @@ export function FloatingChatMessages({
     };
 
     return (
+        <ChatMentionProvider {...mentionNames}>
         <div
             style={{ display: "flex", flexDirection: "column", height: "100%", position: "relative" }}
             onDragEnter={handleDragEnter}
@@ -1290,6 +1324,17 @@ export function FloatingChatMessages({
                                                       </span>
                                                     </Text>
                                                 )}
+                                                {/* 팀 호출이 만든 업무 — 담당·완료를 말풍선 안 띠에서 바로 다룬다 */}
+                                                {message.task && !message.isDeleted && (
+                                                    <ChatTaskStrip
+                                                        message={message}
+                                                        isMine={isMyMessage}
+                                                        participants={assignPeople}
+                                                        myId={userId}
+                                                        onUpdated={(updated: ChatMessage) => onMessagesUpdate?.(applyTaskUpdate(messages, updated))}
+                                                        onError={setTaskError}
+                                                    />
+                                                )}
                                             </div>
                                             {!isMyMessage && (
                                                 <>
@@ -1423,7 +1468,7 @@ export function FloatingChatMessages({
                     <div style={{ flex: 1, minWidth: 0, borderLeft: `2px solid ${C.accent}`, paddingLeft: 'var(--spacing-2)' }}>
                         <Text type="supporting" weight="semibold" color="accent" maxLines={1}>{replyTo.senderName}</Text>
                         <div>
-                            <Text type="supporting" color="secondary" maxLines={1}>
+                            <Text type="supporting" color="secondary" maxLines={2}>
                                 {replyTo.type === "IMAGE" ? <ChatAttachmentLabel kind="IMAGE">사진</ChatAttachmentLabel> : replyTo.type === "FILE" ? <ChatAttachmentLabel kind="FILE">파일</ChatAttachmentLabel> : replyTo.content}
                             </Text>
                         </div>
@@ -1688,6 +1733,12 @@ export function FloatingChatMessages({
                     width={720}
                 />
             )}
+            {taskError && (
+                <div role="status" style={{ position: "absolute", left: 'var(--spacing-3)', right: 'var(--spacing-3)', bottom: 'var(--spacing-3)', zIndex: 20, padding: 'var(--spacing-2) var(--spacing-3)', borderRadius: 'var(--radius-element)', background: 'var(--color-background-card)', border: '1px solid var(--color-text-red)', boxShadow: 'var(--shadow-high)' }}>
+                    <Text type="supporting" color="primary">{taskError}</Text>
+                </div>
+            )}
         </div>
+        </ChatMentionProvider>
     );
 }
