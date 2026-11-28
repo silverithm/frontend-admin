@@ -117,10 +117,12 @@ import {
     IconNotes,
     IconSparkles,
     IconFlask,
+    IconClockCheck,
 } from "@tabler/icons-react";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import OnboardingTour from "@/components/OnboardingTour";
+import AttendanceManagement from "@/components/attendance/AttendanceManagement";
 import AiPostWriter from "@/components/AiPostWriter";
 import MeetingMinutes from "@/components/meetingMinutes/MeetingMinutes";
 import LabHome from "@/components/lab/LabHome";
@@ -130,7 +132,7 @@ import { hasSeenTour } from "@/lib/onboarding";
 import { useTabBadges } from "@/lib/useTabBadges";
 import { formatListDate, formatListDateTime } from "@/lib/formatDate";
 
-type MainTab = "dashboard" | "notice" | "chat" | "schedule" | "approval" | "work" | "members" | "plaza" | "voice" | "tools" | "library" | "lab";
+type MainTab = "dashboard" | "notice" | "chat" | "schedule" | "approval" | "work" | "attendance" | "members" | "plaza" | "voice" | "tools" | "library" | "lab";
 
 /** 알림 카드의 '열기'로 이 화면에서 갈 수 있는 곳 (업무진행도·채팅은 늘 열 수 있다) */
 const ADMIN_NOTIFICATION_TARGETS: NotificationTarget[] = ["approval", "notice", "vacation", "schedule", "members"];
@@ -1340,6 +1342,8 @@ export default function AdminPage() {
                 { key: "schedule", label: "일정", icon: IconCalendar },
                 { key: "approval", label: "전자결재", icon: IconFileText },
                 { key: "work", label: "근무조정", icon: IconCalendarStats },
+                // QR 출퇴근 — 오늘 현황·월별 기록·QR 인쇄와 위치 설정 (관리자 전용)
+                ...(isAdmin ? [{ key: "attendance", label: "출퇴근", icon: IconClockCheck }] : []),
                 // 고충·건의함은 기관 관리자 전용 (백엔드도 403으로 강제하지만 탭 자체를 숨긴다)
                 ...(isAdmin ? [{ key: "voice", label: "고충·건의함", icon: IconMailbox }] : []),
                 { key: "library", label: "자료실", icon: IconFolder },
@@ -1501,6 +1505,7 @@ export default function AdminPage() {
                         { key: "plaza", label: "커뮤니티" },
                         { key: "dashboard", label: "대시보드" }, { key: "notice", label: "공지" }, { key: "chat", label: "채팅" },
                         { key: "schedule", label: "일정" }, { key: "approval", label: "결재" }, { key: "work", label: "근무" },
+                        ...(isAdmin ? [{ key: "attendance" as const, label: "출퇴근" as const }] : []),
                         ...(isAdmin ? [{ key: "voice" as const, label: "고충·건의" as const }] : []),
                         { key: "library" as const, label: "자료실" as const },
                         ...(isAdmin ? [{ key: "members" as const, label: "회원" as const }] : []),
@@ -2045,6 +2050,14 @@ export default function AdminPage() {
                                     </Card>
                                 </div>
                             </div>
+                        </div>
+                    ) : activeMainTab === "attendance" && isAdmin ? (
+                        <div
+                            key="attendance"
+                            className="carev-enter"
+                            style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
+                        >
+                            <AttendanceManagement orgName={companyName} onNotification={showNotification} />
                         </div>
                     ) : activeMainTab === "library" ? (
                         <div

@@ -1,0 +1,140 @@
+/** 출퇴근 화면의 순수 표시 규칙 — 거리·반경·시간·달 계산. 시간대는 한국(Asia/Seoul) 기준 문자열을 그대로 쓴다. */
+
+/** 서버가 허용하는 반경(m) */
+export const RADIUS_OPTIONS = [50, 100, 200, 300, 500] as const;
+export const DEFAULT_RADIUS_M = 100;
+
+export function formatDistance(m: number | null | undefined): string {
+  if (m == null || !Number.isFinite(m)) return '-';
+  const v = Math.max(0, Math.round(m));
+  if (v < 1000) return `${v}m`;
+  const km = v / 1000;
+  return `${km >= 10 ? Math.round(km) : Math.round(km * 10) / 10}km`;
+}
+
+export function formatRadius(m: number): string {
+  return formatDistance(m);
+}
+
+/** 두 좌표 사이 거리(m) — 서버와 같은 haversine, 정수로 반올림 */
+export function haversineM(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const R = 6371000;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(bLat - aLat);
+  const dLng = rad(bLng - aLng);
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(h))));
+}
+
+/** 거리·반경 한 줄 — "42m (반경 100m 안)" / "320m (반경 100m 밖)" */
+export function distanceVerdict(distanceM: number | null | undefined, radiusM: number): string {
+  if (distanceM == null) return '-';
+  return `${formatDistance(distanceM)} (반경 ${formatRadius(radiusM)} ${distanceM <= radiusM ? '안' : '밖'})`;
+}
+
+export function isInsideRadius(distanceM: number | null | undefined, radiusM: number): boolean {
+  return distanceM != null && distanceM <= radiusM;
+}
+
+/** 좌표 문자열을 숫자로 — 위도 -90~90, 경도 -180~180. 잘못되면 null */
+export function parseCoord(raw: string, kind: 'lat' | 'lng'): number | null {
+  const s = raw.trim();
+  if (!s) return null;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return null;
+  const limit = kind === 'lat' ? 90 : 180;
+  return Math.abs(n) <= limit ? n : null;
+}
+
+export function formatCoord(n: number | null | undefined): string {
+  return n == null || !Number.isFinite(n) ? '' : String(Math.round(n * 1e7) / 1e7);
+}
+
+/** "HH:mm"만 허용 (직접 고치기). 빈 값은 null(시간 없음)로 */
+export function parseHm(raw: string): { ok: true; value: string | null } | { ok: false } {
+  const s = raw.trim();
+  if (!s) return { ok: true, value: null };
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s);
+  return m ? { ok: true, value: `${m[1].padStart(2, '0')}:${m[2]}` } : { ok: false };
+}
+
+/** 서버가 주는 시각("HH:mm" 또는 "HH:mm:ss" 또는 ISO)을 "HH:mm"로 */
+export function toHm(value: string | null | undefined): string {
+  if (!value) return '';
+  const iso = /T(\d{2}:\d{2})/.exec(value);
+  if (iso) return iso[1];
+  const m = /^(\d{1,2}):(\d{2})/.exec(value);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : value;
+}
+
+export function methodLabel(method: string | null | undefined): string {
+  if (method === 'QR') return 'QR';
+  if (method === 'MANUAL') return '직접 입력';
+  return '';
+}
+
+/** 오늘 현황 표의 실패 기록 설명 */
+export function scanResultLabel(result: string): string {
+  switch (result) {
+    case 'OUT_OF_RANGE': return '장소 밖에서 시도';
+    case 'LOW_ACCURACY': return '위치가 부정확';
+    case 'BAD_QR': return '옛 QR 또는 잘못된 QR';
+    case 'SITE_NOT_SET': return '장소가 아직 없음';
+    default: return result;
+  }
+}
+
+/** 'YYYY-MM' 의 날짜 목록('YYYY-MM-DD') */
+export function monthDayKeys(month: string): string[] {
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!m) return [];
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const last = new Date(y, mo, 0).getDate();
+  return Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+}
+
+export function shiftMonth(month: string, delta: number): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!m) return month;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function shiftDate(date: string, delta: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return date;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + delta);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** 한국 시간 기준 오늘 'YYYY-MM-DD' */
+export function seoulToday(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return parts;
+}
+
+export function seoulMonth(now: Date = new Date()): string {
+  return seoulToday(now).slice(0, 7);
+}
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+/** 'YYYY-MM-DD'의 요일(일~토) */
+export function weekdayOf(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return '';
+  return WEEKDAYS[new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay()];
+}
+
+/** 일(1~31) 라벨 */
+export function dayNumber(date: string): number {
+  return Number(date.slice(8, 10));
+}
+
+/** 출퇴근 포스터 안내 문구(두 가지 인쇄 형식이 같이 쓴다) */
+export const ATTEND_STEPS = [
+  '케어브이 앱을 열어요',
+  '출퇴근 → QR 찍기를 눌러요',
+  '이 QR을 비추면 끝! (센터 안에서만 돼요)',
+] as const;

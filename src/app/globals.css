@@ -2415,3 +2415,23 @@ html {
 .carev-chat-files-rows { display: flex; flex-direction: column; gap: var(--spacing-1); }
 .carev-chat-files-row { display: flex; align-items: center; gap: var(--spacing-2); width: 100%; padding: var(--spacing-2); text-align: left; cursor: pointer; background: var(--color-background-card); border: 1px solid var(--color-border); border-radius: var(--radius-inner); }
 .carev-chat-files-more { padding: var(--spacing-3) 0; text-align: center; }
+
+/* ── 출퇴근 관리 (관리자) ─────────────────────────────────── */
+.carev-attend-settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--spacing-4); align-items: start; }
+@media (max-width: 900px) { .carev-attend-settings { grid-template-columns: minmax(0, 1fr); } }
+.carev-attend-coords { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-3); }
+.carev-attend-qrbox { width: min(100%, 240px); aspect-ratio: 1 / 1; margin: 0 auto; padding: var(--spacing-3); background: #ffffff; border: 1px solid var(--color-border); border-radius: var(--radius-container); display: flex; align-items: center; justify-content: center; }
+.carev-attend-qrbox svg { width: 100%; height: 100%; display: block; }
+/* 월별 기록 표 — 첫 열(이름)은 가로로 밀어도 남는다 */
+.carev-attend-matrix-wrap { overflow: auto; max-height: calc(100vh - 280px); border: 1px solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-card); }
+.carev-attend-matrix { border-collapse: separate; border-spacing: 0; font-size: var(--font-size-sm); min-width: 100%; }
+.carev-attend-matrix th, .carev-attend-matrix td { border-bottom: 1px solid var(--color-border); border-right: 1px solid var(--color-border); padding: 0; text-align: center; white-space: nowrap; background: var(--color-background-card); }
+.carev-attend-matrix thead th { position: sticky; top: 0; z-index: 2; padding: var(--spacing-1) var(--spacing-2); font-weight: var(--font-weight-semibold); background: var(--color-background-muted); }
+.carev-attend-matrix .carev-attend-namecell { position: sticky; left: 0; z-index: 1; min-width: 112px; max-width: 160px; padding: var(--spacing-2) var(--spacing-3); text-align: left; background: var(--color-background-card); }
+.carev-attend-matrix thead .carev-attend-namecell { z-index: 3; background: var(--color-background-muted); }
+.carev-attend-matrix .is-weekend { color: var(--color-text-red); }
+.carev-attend-cell { appearance: none; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; width: 100%; min-width: 52px; padding: var(--spacing-1) var(--spacing-1); line-height: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; }
+.carev-attend-cell:hover { background: var(--color-background-muted); }
+.carev-attend-cell:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.carev-attend-cell .is-manual { color: var(--color-text-yellow); }
+.carev-attend-cell .is-empty { color: var(--color-text-disabled); }
