@@ -106,6 +106,8 @@ export function FloatingChat() {
 
     const stompClientRef = useRef<Client | null>(null);
     const subscriptionRef = useRef<{ unsubscribe: () => void } | null>(null);
+    /** 대화창이 검색 결과로 옛 구간에 점프해 있다 — 그동안 새 메시지를 목록 끝에 붙이지 않는다 */
+    const isJumpedToOlderRef = useRef(false);
     // WS 콜백에서 최신 상태를 참조하기 위한 ref들
     const selectedRoomIdRef = useRef<number | null>(null);
     const isOpenRef = useRef(false);
@@ -322,7 +324,8 @@ export function FloatingChat() {
                 if (cancelled) return;
                 const latest = readAscendingMessages<ChatMessage>(data);
                 if (latest.length === 0) return;
-                setMessages(prev => mergeMissedMessages(prev, latest));
+                // 옛 구간에 점프해 있으면 목록을 건드리지 않는다 — '최신 대화로 돌아가기'가 최신을 다시 받는다
+                if (!isJumpedToOlderRef.current) setMessages(prev => mergeMissedMessages(prev, latest));
                 markAsRead(roomId, latest[latest.length - 1].id);
             } catch (error) {
                 console.error("[FloatingChat WebSocket] 재연결 후 놓친 메시지 보충 실패:", error);
@@ -369,7 +372,9 @@ export function FloatingChat() {
                     // 내가 보낸 것의 에코면 재전송 시계를 멈춘다 (방을 나가 있어도)
                     if (isMine) ack(msg.clientMessageId);
                     if (isViewing) {
-                        setMessages(prev => applyIncoming(prev, msg));
+                        // 남의 메시지는 옛 구간에 점프해 있는 동안 붙이지 않는다(사이 구간이 빈 채 이어져 보인다).
+                        // 내 메시지는 대화창이 보내기 전에 먼저 최신으로 돌아온다.
+                        if (isMine || !isJumpedToOlderRef.current) setMessages(prev => applyIncoming(prev, msg));
                         if (!isMine) markAsRead(roomId, msg.id);
                     }
 
@@ -462,6 +467,11 @@ export function FloatingChat() {
         setSelectedRoomId(roomId);
         setCurrentView("messages");
     };
+
+    /** 대화창이 알려 주는 점프 상태 — 함수가 매번 바뀌면 대화창 effect가 다시 돌므로 고정한다 */
+    const handleJumpedChange = useCallback((jumped: boolean) => {
+        isJumpedToOlderRef.current = jumped;
+    }, []);
 
     const handleBack = () => {
         setCurrentView("rooms");
@@ -749,6 +759,7 @@ export function FloatingChat() {
                                             onDiscardMessage={discard}
                                             onMessagesUpdate={setMessages}
                                             onPrependOlder={(older) => setMessages(prev => prependUniqueMessages(prev, older))}
+                                            onJumpedChange={handleJumpedChange}
                                         />
                                     </motion.div>
                                 )}

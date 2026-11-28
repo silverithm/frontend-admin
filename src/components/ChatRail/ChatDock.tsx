@@ -61,6 +61,11 @@ export default function ChatDock({
     const [connectionEpoch, setConnectionEpoch] = useState(0);
 
     const stompClientRef = useRef<Client | null>(null);
+    /** 대화창이 검색 결과로 옛 구간에 점프해 있다 — 그동안 새 메시지를 목록 끝에 붙이지 않는다 */
+    const isJumpedToOlderRef = useRef(false);
+    const handleJumpedChange = useCallback((jumped: boolean) => {
+        isJumpedToOlderRef.current = jumped;
+    }, []);
 
     const [userId] = useState(() => getMyChatUserId());
     const [userName] = useState(() => (typeof window !== "undefined" ? localStorage.getItem("userName") : null));
@@ -141,7 +146,8 @@ export default function ChatDock({
                 if (cancelled) return;
                 const latest = readAscendingMessages<ChatMessage>(data);
                 if (latest.length === 0) return;
-                setMessages((prev) => mergeMissedMessages(prev, latest));
+                // 옛 구간에 점프해 있으면 목록을 건드리지 않는다 — '최신 대화로 돌아가기'가 최신을 다시 받는다
+                if (!isJumpedToOlderRef.current) setMessages((prev) => mergeMissedMessages(prev, latest));
                 markAsRead(latest[latest.length - 1].id);
             })
             .catch((error) => {
@@ -181,7 +187,10 @@ export default function ChatDock({
                         const msg = wsMessage.message;
                         // 내가 보낸 것의 에코면 재전송 시계를 멈추고 '전송 중' 말풍선을 이 메시지로 바꾼다
                         ack(msg.clientMessageId);
-                        setMessages((prev) => applyIncoming(prev, msg));
+                        // 남의 메시지는 옛 구간에 점프해 있는 동안 붙이지 않는다(사이 구간이 빈 채 이어져 보인다).
+                        // 내 메시지는 대화창이 보내기 전에 먼저 최신으로 돌아온다.
+                        const isMine = String(msg.senderId) === String(userId);
+                        if (isMine || !isJumpedToOlderRef.current) setMessages((prev) => applyIncoming(prev, msg));
                         // 창이 열려 있는 동안 온 메시지는 바로 읽은 것으로 둔다
                         if (String(msg.senderId) !== String(userId)) markAsRead(msg.id);
                     } catch (error) {
@@ -266,6 +275,7 @@ export default function ChatDock({
                 onSendMessage={sendMessage}
                 onMessagesUpdate={setMessages}
                 onPrependOlder={(older) => setMessages(prev => prependUniqueMessages(prev, older))}
+                onJumpedChange={handleJumpedChange}
             />
         </motion.div>
     );

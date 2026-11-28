@@ -82,6 +82,11 @@ interface FloatingChatMessagesProps {
      */
     onPrependOlder?: (older: ChatMessage[]) => void;
     /**
+     * 검색 결과로 옛 구간에 점프했는지 알린다. 부모는 그동안 웹소켓 새 메시지를 목록에 붙이지 않는다
+     * (붙이면 그 사이 구간이 빠진 채 이어져 보인다 — 관리자 채팅 화면과 같은 규칙).
+     */
+    onJumpedChange?: (jumped: boolean) => void;
+    /**
      * 머리줄 오른쪽, '채팅방 정보' 왼쪽에 끼워 넣을 버튼.
      * 관리자 셸의 도크는 여기에 '크게 보기'를 넣는다 — 예전처럼 머리 위에 절대좌표로 얹으면
      * 다른 버튼들과 높이가 어긋난다. 안 넘기면 아무것도 안 그린다(직원 플로팅 채팅).
@@ -119,6 +124,7 @@ export function FloatingChatMessages({
     onRetryMessage,
     onDiscardMessage,
     onPrependOlder,
+    onJumpedChange,
     headerAction,
 }: FloatingChatMessagesProps) {
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -172,7 +178,11 @@ export function FloatingChatMessages({
     /** 검색 결과로 옛 구간에 점프해 있다 — 지금 화면이 대화의 꼬리가 아니다 */
     const [isJumpedToOlder, setIsJumpedToOlder] = useState(false);
     const isJumpedToOlderRef = useRef(false);
-    useEffect(() => { isJumpedToOlderRef.current = isJumpedToOlder; }, [isJumpedToOlder]);
+    useEffect(() => {
+        isJumpedToOlderRef.current = isJumpedToOlder;
+        // 부모(웹소켓을 받는 쪽)도 알아야 점프해 있는 동안 새 메시지를 옛 구간 끝에 붙이지 않는다
+        onJumpedChange?.(isJumpedToOlder);
+    }, [isJumpedToOlder, onJumpedChange]);
 
     /** 안내를 목록 위에 잠깐 붙인다 */
     const showJumpHint = (text: string) => {
