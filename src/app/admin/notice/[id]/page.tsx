@@ -34,6 +34,9 @@ import {
   getNoticeReaders,
 } from '@/lib/apiService';
 import RichTextEditor from '@/components/plaza/RichTextEditor';
+import { NoticeAttachmentTray } from '@/components/notice/NoticeAttachmentTray';
+import { NoticeAttachmentView } from '@/components/notice/NoticeAttachmentView';
+import { useNoticeAttachments } from '@/components/notice/useNoticeAttachments';
 import { sanitizeRichText, normalizeEditorHtml, isRichText, richTextToPlain } from '@/lib/richText';
 import { toEditorHtml } from '@/lib/noticeContent';
 import { Notice, NoticeComment, NoticeReader, NoticePriority } from '@/types/notice';
@@ -51,6 +54,8 @@ export default function NoticeDetailPage({ params }: { params: Promise<{ id: str
   const { id } = use(params);
   const router = useRouter();
   const { showAlert, AlertContainer } = useAlert();
+  // 첨부함 — 폼 어디서든 붙여넣기(Ctrl+V)·끌어놓기, 단추로 사진·파일을 넣는다 (본문에는 끼우지 않는다)
+  const attach = useNoticeAttachments([], (message) => showAlert({ type: 'warning', title: '첨부', message }));
   const { confirm, ConfirmContainer } = useConfirm();
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -98,6 +103,7 @@ export default function NoticeDetailPage({ params }: { params: Promise<{ id: str
       setContent(normalizeEditorHtml(toEditorHtml(data.content || '')));
       setPriority(data.priority || 'NORMAL');
       setIsPinned(data.isPinned || false);
+      attach.reset(data.attachments || []);
     } catch (error) {
       console.error('공지사항 로드 실패:', error);
       showAlert({ type: 'error', title: '오류', message: '공지사항을 불러오는데 실패했습니다.' });
@@ -131,6 +137,11 @@ export default function NoticeDetailPage({ params }: { params: Promise<{ id: str
       return;
     }
 
+    if (attach.isUploading) {
+      showAlert({ type: 'warning', title: '잠시만요', message: '첨부를 올리는 중이에요. 끝난 뒤에 저장해 주세요.' });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await updateNotice(id, {
@@ -139,6 +150,8 @@ export default function NoticeDetailPage({ params }: { params: Promise<{ id: str
         content: normalizeEditorHtml(sanitizeRichText(content)).trim(),
         priority,
         isPinned,
+        // 첨부를 건드렸을 때만 보낸다 — 보내면 첨부 전체가 이 목록으로 바뀐다
+        ...(attach.touched ? { attachments: attach.toPayload() } : {}),
       });
 
       showAlert({ type: 'success', title: '수정 완료', message: '공지사항이 수정되었습니다.' });
@@ -268,7 +281,7 @@ export default function NoticeDetailPage({ params }: { params: Promise<{ id: str
             <>
               {isEditing ? (
                 <>
-                  <Button label="취소" variant="secondary" size="sm" onClick={() => setIsEditing(false)} />
+                  <Button label="취소" variant="secondary" size="sm" onClick={() => { setIsEditing(false); attach.reset(notice?.attachments || []); }} />
                   <Button
                     label={isSubmitting ? '저장 중...' : '저장'}
                     variant="primary"
@@ -306,7 +319,7 @@ export default function NoticeDetailPage({ params }: { params: Promise<{ id: str
               {isEditing ? (
                 /* 수정 모드 */
                 <Card padding={6}>
-                  <VStack gap={4} align="start" width="100%">
+                  <VStack gap={4} align="start" width="100%" {...attach.bind}>
                     <div style={{ width: '100%' }}>
                       <TextInput label="제목" value={title} onChange={(value) => setTitle(value)} />
                     </div>
@@ -314,6 +327,7 @@ export default function NoticeDetailPage({ params }: { params: Promise<{ id: str
                       <Text type="label" weight="medium" color="primary">내용</Text>
                       <RichTextEditor value={content} onChange={(html) => setContent(html)} minHeight={320} />
                     </VStack>
+                    <NoticeAttachmentTray items={attach.items} isDragging={attach.isDragging} onPickFiles={attach.addFiles} onRemove={attach.remove} />
                     <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--spacing-4)', alignItems: 'end' }}>
                       <Selector
                         label="우선순위"
@@ -374,6 +388,10 @@ export default function NoticeDetailPage({ params }: { params: Promise<{ id: str
                         <Text type="body" color="secondary" display="block">{notice.content}</Text>
                       </div>
                     )}
+                    {/* 첨부 — 사진 격자 + 파일 목록 */}
+                    <div style={{ width: '100%', paddingTop: 'var(--spacing-3)' }}>
+                      <NoticeAttachmentView attachments={notice.attachments} />
+                    </div>
                   </VStack>
                 </Card>
               )}

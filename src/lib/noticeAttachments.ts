@@ -89,3 +89,12 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)}KB`;
   return `${Math.round((bytes / (1024 * 1024)) * 10) / 10}MB`;
 }
+
+/**
+ * 이 붙여넣기를 첨부로 가로챌지 — 사진이 있고, 글자(text/plain)가 같이 오지 않았을 때만.
+ * 스크린샷·'이미지 복사'는 글자 없이 오고, 엑셀 셀·워드 복사는 글자와 함께 미리보기 사진이 딸려 온다.
+ * 후자를 가로채면 글을 붙여 넣었는데 사진 첨부가 생긴다.
+ */
+export function shouldCaptureImagePaste(clipboardTypes: readonly string[], imageCount: number): boolean {
+  return imageCount > 0 && !clipboardTypes.includes('text/plain');
+}

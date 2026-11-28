@@ -46,6 +46,9 @@ import { useConfirm } from './ConfirmDialog';
 import { sanitizeRichText, normalizeEditorHtml, isRichText, richTextToPlain } from '@/lib/richText';
 import { toEditorHtml } from '@/lib/noticeContent';
 import RichTextEditor from '@/components/plaza/RichTextEditor';
+import { NoticeAttachmentTray } from '@/components/notice/NoticeAttachmentTray';
+import { NoticeAttachmentView } from '@/components/notice/NoticeAttachmentView';
+import { useNoticeAttachments } from '@/components/notice/useNoticeAttachments';
 import { formatListDateTime } from '@/lib/formatDate';
 import MemberAvatar from '@/components/MemberAvatar';
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
@@ -134,6 +137,8 @@ export default function NoticeManagement({ canManage = true, onOpenPlazaPost }: 
   const [isEditing, setIsEditing] = useState(false);
 
   // 수정 폼 상태
+  // 첨부함 — 수정 중 붙여넣기·끌어놓기·단추로 사진·파일을 넣는다 (본문에는 끼우지 않는다)
+  const attach = useNoticeAttachments([], (message) => showAlert({ type: 'warning', title: '첨부', message }));
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [priority, setPriority] = useState<NoticePriority>('NORMAL');
@@ -199,6 +204,7 @@ export default function NoticeManagement({ canManage = true, onOpenPlazaPost }: 
       setContent(normalizeEditorHtml(toEditorHtml(data.content || '')));
       setPriority(data.priority || 'NORMAL');
       setIsPinned(data.isPinned || false);
+      attach.reset(data.attachments || []);
 
       // 댓글과 읽은 사람 로드
       loadComments(id);
@@ -282,6 +288,11 @@ export default function NoticeManagement({ canManage = true, onOpenPlazaPost }: 
       return;
     }
 
+    if (attach.isUploading) {
+      showAlert({ type: 'warning', title: '잠시만요', message: '첨부를 올리는 중이에요. 끝난 뒤에 저장해 주세요.' });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await updateNotice(selectedNoticeId, {
@@ -290,6 +301,8 @@ export default function NoticeManagement({ canManage = true, onOpenPlazaPost }: 
         content: normalizeEditorHtml(sanitizeRichText(content)).trim(),
         priority,
         isPinned,
+        // 첨부를 건드렸을 때만 보낸다 — 보내면 첨부 전체가 이 목록으로 바뀐다
+        ...(attach.touched ? { attachments: attach.toPayload() } : {}),
       });
 
       showAlert({ type: 'success', title: '수정 완료', message: '공지사항이 수정되었습니다.' });
@@ -589,7 +602,7 @@ export default function NoticeManagement({ canManage = true, onOpenPlazaPost }: 
               />
               {isEditing ? (
                 <HStack gap={2} vAlign="center">
-                  <Button label="취소" variant="secondary" onClick={() => setIsEditing(false)} isDisabled={isSubmitting} />
+                  <Button label="취소" variant="secondary" onClick={() => { setIsEditing(false); attach.reset(notice?.attachments || []); }} isDisabled={isSubmitting} />
                   <Button label="저장" variant="primary" onClick={handleUpdate} isLoading={isSubmitting} isDisabled={isSubmitting} />
                 </HStack>
               ) : (
@@ -613,8 +626,8 @@ export default function NoticeManagement({ canManage = true, onOpenPlazaPost }: 
               <Loading size="inline" height={160} label="공지 내용을 불러오는 중..." />
             ) : notice ? (
               isEditing ? (
-                /* 수정 모드 */
-                <VStack gap={4} align="start" width="100%">
+                /* 수정 모드 — 폼 어디서든 사진을 붙여넣거나 끌어다 놓을 수 있다 */
+                <VStack gap={4} align="start" width="100%" {...attach.bind}>
                   <div style={{ width: '100%' }}>
                     <TextInput label="제목" value={title} onChange={(value) => setTitle(value)} />
                   </div>
@@ -622,6 +635,7 @@ export default function NoticeManagement({ canManage = true, onOpenPlazaPost }: 
                     {/* 작성 화면과 같은 서식 에디터 — 평문 TextArea로 열면 서식 공지의 HTML 소스가 그대로 보인다 */}
                     <RichTextEditor value={content} onChange={(html) => setContent(html)} minHeight={220} />
                   </div>
+                  <NoticeAttachmentTray items={attach.items} isDragging={attach.isDragging} onPickFiles={attach.addFiles} onRemove={attach.remove} />
                   <HStack gap={4} vAlign="end" wrap="wrap" width="100%">
                     <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                       <Selector
@@ -684,6 +698,9 @@ export default function NoticeManagement({ canManage = true, onOpenPlazaPost }: 
                       <Text type="body">{notice.content}</Text>
                     </div>
                   )}
+
+                  {/* 첨부 — 사진 격자 + 파일 목록 */}
+                  <NoticeAttachmentView attachments={notice.attachments} />
 
                   {/* 읽은 사람 섹션 */}
                   <div style={{ width: '100%' }}>

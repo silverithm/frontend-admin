@@ -17,6 +17,8 @@ import { FieldLabel } from '@astryxdesign/core/Field';
 import { StandaloneTopBar } from '@/components/StandaloneTopBar';
 import { createNotice } from '@/lib/apiService';
 import RichTextEditor from '@/components/plaza/RichTextEditor';
+import { NoticeAttachmentTray } from '@/components/notice/NoticeAttachmentTray';
+import { useNoticeAttachments } from '@/components/notice/useNoticeAttachments';
 import { sanitizeRichText, normalizeEditorHtml, richTextToPlain } from '@/lib/richText';
 import { NoticePriority } from '@/types/notice';
 import { useAlert } from '@/components/Alert';
@@ -24,6 +26,8 @@ import { useAlert } from '@/components/Alert';
 export default function NewNoticePage() {
   const router = useRouter();
   const { showAlert, AlertContainer } = useAlert();
+  // 첨부함 — 폼 어디서든 붙여넣기(Ctrl+V)·끌어놓기, 단추로 사진·파일을 넣는다 (본문에는 끼우지 않는다)
+  const attach = useNoticeAttachments([], (message) => showAlert({ type: 'warning', title: '첨부', message }));
 
   // 관리자만 접근 가능
   useEffect(() => {
@@ -51,6 +55,11 @@ export default function NewNoticePage() {
       return;
     }
 
+    if (attach.isUploading) {
+      showAlert({ type: 'warning', title: '잠시만요', message: '첨부를 올리는 중이에요. 끝난 뒤에 등록해 주세요.' });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await createNotice({
@@ -60,6 +69,7 @@ export default function NewNoticePage() {
         priority,
         isPinned,
         sendPushNotification,
+        ...(attach.items.length > 0 ? { attachments: attach.toPayload() } : {}),
       });
 
       showAlert({
@@ -106,6 +116,7 @@ export default function NewNoticePage() {
 
         {/* 본문 */}
         <div
+          {...attach.bind}
           style={{
             maxWidth: 896,
             margin: '0 auto',
@@ -144,6 +155,9 @@ export default function NewNoticePage() {
                       minHeight={320}
                     />
                   </VStack>
+
+                  {/* 첨부 — 사진은 본문이 아니라 여기에 쌓인다 (붙여넣기·끌어놓기·단추) */}
+                  <NoticeAttachmentTray items={attach.items} isDragging={attach.isDragging} onPickFiles={attach.addFiles} onRemove={attach.remove} />
 
                   {/* 우선순위 & 상단고정 */}
                   <HStack gap={4} vAlign="end">

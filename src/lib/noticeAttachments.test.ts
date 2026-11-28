@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  classifyAttachment, pickPastedImages, pickDroppedFiles, pastedImageName, admitAttachments, rejectionMessage, formatFileSize,
+  classifyAttachment, shouldCaptureImagePaste, pickPastedImages, pickDroppedFiles, pastedImageName, admitAttachments, rejectionMessage, formatFileSize,
   MAX_NOTICE_ATTACHMENTS, MAX_NOTICE_ATTACHMENT_BYTES,
 } from './noticeAttachments.ts';
 
@@ -58,4 +58,12 @@ test('거절 문구와 크기 표기', () => {
   assert.equal(formatFileSize(512), '512B');
   assert.equal(formatFileSize(2048), '2KB');
   assert.equal(formatFileSize(5.5 * 1024 * 1024), '5.5MB');
+});
+
+test('붙여넣기를 가로채는 때 — 사진만 올 때, 글이 같이 오면 글을 살린다', () => {
+  assert.equal(shouldCaptureImagePaste(['Files'], 1), true);
+  assert.equal(shouldCaptureImagePaste(['text/html', 'Files'], 1), true); // 웹에서 '이미지 복사'
+  assert.equal(shouldCaptureImagePaste(['text/plain', 'text/html', 'Files'], 1), false); // 엑셀·워드
+  assert.equal(shouldCaptureImagePaste(['text/plain'], 0), false);
+  assert.equal(shouldCaptureImagePaste([], 0), false);
 });
