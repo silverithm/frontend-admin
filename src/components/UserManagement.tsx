@@ -952,7 +952,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                     <StackItem size="fill">
                       <TextInput
                         label="어르신 검색"
-                        isLabelHidden
+                        isLabelHidden width="100%"
                         placeholder="어르신 이름으로 검색..."
                         value={seniorSearchTerm}
                         onChange={(v) => setSeniorSearchTerm(v)}
@@ -993,7 +993,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                     <StackItem size="fill">
                       <TextInput
                         label="검색"
-                        isLabelHidden
+                        isLabelHidden width="100%"
                         placeholder="이름 또는 이메일로 검색..."
                         value={searchTerm}
                         onChange={(v) => setSearchTerm(v)}

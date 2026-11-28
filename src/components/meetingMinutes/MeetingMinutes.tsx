@@ -136,8 +136,8 @@ export default function MeetingMinutes({ onNotification }: MeetingMinutesProps) 
         />
       ) : (
         <>
-          <div style={{ maxWidth: 360 }}>
-            <TextInput label="회의록 검색" isLabelHidden placeholder="회의록 제목 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
+          <div style={{ width: '100%' }}>
+            <TextInput label="회의록 검색" isLabelHidden width="100%" placeholder="회의록 제목 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
           </div>
           {sections.length === 0 && (
             <EmptyState

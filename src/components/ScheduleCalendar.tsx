@@ -1694,9 +1694,8 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
             {/* 일정 검색 — 제목·내용. 입력하면 아래 달력 대신 달별 결과가 나온다 */}
             {!isDispatchMode && (
               <div style={{ padding: 'var(--spacing-3) var(--spacing-6)', borderBottom: GRID_LINE, flexShrink: 0 }}>
-                <div style={{ maxWidth: 360 }}>
-                  <TextInput label="일정 검색" isLabelHidden placeholder="일정 제목·내용 검색" startIcon={FiSearch} hasClear value={scheduleSearch} onChange={(v) => setScheduleSearch(v)} />
-                </div>
+                {/* 줄 전체를 채운다 — 달력 카드 양끝과 선이 맞는다 */}
+                <TextInput label="일정 검색" isLabelHidden width="100%" placeholder="일정 제목·내용 검색" startIcon={FiSearch} hasClear value={scheduleSearch} onChange={(v) => setScheduleSearch(v)} />
               </div>
             )}
 

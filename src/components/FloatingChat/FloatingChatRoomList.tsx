@@ -201,7 +201,7 @@ export function FloatingChatRoomList({
             {/* 방 목록 검색 */}
             {listTab === "rooms" && rooms.length > 0 && (
                 <div style={{ padding: "var(--spacing-2) var(--spacing-3)", borderBottom: "1px solid var(--color-border)", flexShrink: 0 }}>
-                    <TextInput label="채팅방 검색" isLabelHidden placeholder="채팅방·참여자 이름 검색" startIcon={FiSearch} hasClear value={roomSearch} onChange={(v) => setRoomSearch(v)} />
+                    <TextInput label="채팅방 검색" isLabelHidden width="100%" placeholder="채팅방·참여자 이름 검색" startIcon={FiSearch} hasClear value={roomSearch} onChange={(v) => setRoomSearch(v)} />
                 </div>
             )}
 

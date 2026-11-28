@@ -482,7 +482,7 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
             <div style={{ flex: 1, minWidth: 200 }}>
               <TextInput
                 label="검색"
-                isLabelHidden
+                isLabelHidden width="100%"
                 startIcon={FiSearch}
                 value={searchQuery}
                 onChange={(value) => setSearchQuery(value)}

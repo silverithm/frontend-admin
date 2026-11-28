@@ -60,8 +60,8 @@ export function ChatMessageSearchPanel<T extends ChatSearchHit>({
     };
 
     return (
-        <div style={{ padding: 'var(--spacing-3)' }}>
-            <VStack gap={2}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+            <div style={{ padding: 'var(--spacing-3) var(--spacing-3) var(--spacing-2)', flexShrink: 0 }}>
                 <TextInput
                     label="메시지 검색"
                     isLabelHidden
@@ -75,7 +75,10 @@ export function ChatMessageSearchPanel<T extends ChatSearchHit>({
                     }}
                     placeholder="찾을 말을 입력하고 Enter"
                     hasClear
+                    width="100%"
                 />
+            </div>
+            <div style={{ padding: '0 var(--spacing-3) var(--spacing-2)', flexShrink: 0 }}>
                 {isSearching ? (
                     <Text type="supporting" color="secondary">검색 중...</Text>
                 ) : hasError ? (
@@ -85,8 +88,13 @@ export function ChatMessageSearchPanel<T extends ChatSearchHit>({
                 ) : results.length === 0 ? (
                     <Text type="supporting" color="secondary">일치하는 메시지가 없습니다.</Text>
                 ) : (
+                    <Text type="supporting" color="secondary">{results.length}건</Text>
+                )}
+            </div>
+            {/* 결과는 이 칸 안에서만 스크롤한다 — 마지막 줄이 잘리지 않게 아래 여백을 둔다 */}
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 var(--spacing-3) var(--spacing-3)', overscrollBehavior: 'contain' }}>
+                {!isSearching && results && results.length > 0 && (
                     <VStack gap={1}>
-                        <Text type="supporting" color="secondary">{results.length}건</Text>
                         {results.map((m) => (
                             <button
                                 key={m.id}
@@ -107,7 +115,7 @@ export function ChatMessageSearchPanel<T extends ChatSearchHit>({
                         ))}
                     </VStack>
                 )}
-            </VStack>
+            </div>
         </div>
     );
 }

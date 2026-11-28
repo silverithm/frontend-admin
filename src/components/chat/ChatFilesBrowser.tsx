@@ -189,7 +189,7 @@ export function ChatFilesBrowser<T extends ChatFileItem>({
             <div className="carev-chat-files-head">
                 <TextInput
                     label="파일 검색"
-                    isLabelHidden
+                    isLabelHidden width="100%"
                     placeholder="파일 이름·보낸 사람으로 찾기"
                     startIcon={FiSearch}
                     hasClear

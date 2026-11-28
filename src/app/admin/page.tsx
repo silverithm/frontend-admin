@@ -1766,7 +1766,7 @@ export default function AdminPage() {
                                             {/* 직원 검색 — 이름으로 바로 필터 */}
                                             <TextInput
                                                 label="직원 검색"
-                                                isLabelHidden
+                                                isLabelHidden width="100%"
                                                 placeholder="직원 이름 검색"
                                                 value={nameFilter ?? ""}
                                                 onChange={(value) => setNameFilter(value.trim() ? value : null)}

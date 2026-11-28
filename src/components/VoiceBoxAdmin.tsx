@@ -268,7 +268,7 @@ export default function VoiceBoxAdmin() {
           <div style={{ flex: 1, minWidth: 200 }}>
             <TextInput
               label="검색"
-              isLabelHidden
+              isLabelHidden width="100%"
               startIcon={FiSearch}
               value={searchQuery}
               onChange={(value) => setSearchQuery(value)}

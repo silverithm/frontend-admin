@@ -430,10 +430,11 @@ export default function NoticeManagement({ canManage = true, onOpenPlazaPost }: 
 
               {/* 검색 */}
               <div style={{ padding: 'var(--spacing-4)' }}>
-                <div style={{ maxWidth: 420 }}>
+                <div style={{ width: '100%' }}>
                   <TextInput
                     label="검색"
                     isLabelHidden
+                    width="100%"
                     value={searchQuery}
                     onChange={(value) => setSearchQuery(value)}
                     placeholder="제목, 내용 검색"

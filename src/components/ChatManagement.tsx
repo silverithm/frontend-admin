@@ -1887,7 +1887,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                 {/* 방 목록 검색 */}
                 {listTab === 'rooms' && rooms.length > 0 && (
                     <div style={{ padding: 'var(--spacing-2) var(--spacing-3)', borderBottom: `1px solid ${C.border}` }}>
-                        <TextInput label="채팅방 검색" isLabelHidden placeholder="채팅방·참여자 이름 검색" startIcon={FiSearch} hasClear value={roomSearch} onChange={(v) => setRoomSearch(v)} />
+                        <TextInput label="채팅방 검색" isLabelHidden width="100%" placeholder="채팅방·참여자 이름 검색" startIcon={FiSearch} hasClear value={roomSearch} onChange={(v) => setRoomSearch(v)} />
                     </div>
                 )}
 
@@ -2212,7 +2212,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                         <VStack gap={2}>
                                             <TextInput
                                                 label="메시지 검색"
-                                                isLabelHidden
+                                                isLabelHidden width="100%"
                                                 startIcon={FiSearch}
                                                 value={searchKeyword}
                                                 onChange={setSearchKeyword}

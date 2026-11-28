@@ -947,14 +947,15 @@ export function FloatingChatMessages({
 
             {/* 검색 / 파일함 패널 — 관리자 채팅 화면과 같은 부품. 파일함은 안쪽 목록이 스스로 스크롤한다 */}
             {sidePanel && (
-                <div style={{ borderBottom: `1px solid ${C.border}`, background: C.bgGray50, flexShrink: 0, maxHeight: sidePanel === 'search' ? 280 : undefined, overflowY: sidePanel === 'search' ? "auto" : "hidden" }}>
+                // 패널이 메시지 영역 전체를 차지한다 — 위 입력, 건수, 스크롤 목록이 입력창 바로 위까지 (대화와 겹치지 않는다)
+                <div style={{ borderBottom: `1px solid ${C.border}`, background: C.bgGray50, flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflowY: sidePanel === 'search' ? "hidden" : "auto" }}>
                     {sidePanel === 'search' ? (
                         <ChatMessageSearchPanel<ChatMessage> roomId={roomId} onSelect={goToSearchResult} />
                     ) : (
                         <ChatFilesBrowser<ChatMessage>
                             key={roomId}
                             roomId={roomId}
-                            maxHeight="min(320px, 45vh)"
+                            maxHeight="none"
                             onOpenPhoto={(photos, index) => setImagePreview({
                                 items: photos.filter(p => p.fileUrl).map(p => ({ fileUrl: p.fileUrl!, fileName: p.fileName || "이미지" })),
                                 index: Math.max(0, index),
@@ -1034,7 +1035,8 @@ export function FloatingChatMessages({
                     flex: 1,
                     overflowY: "auto",
                     padding: "var(--spacing-2) var(--spacing-3)",
-                    display: "flex",
+                    // 검색·파일함이 열려 있는 동안은 패널이 이 자리를 쓴다 — 숨기기만 해 스크롤 위치는 지킨다
+                    display: sidePanel ? "none" : "flex",
                     flexDirection: "column",
                 }}
             >

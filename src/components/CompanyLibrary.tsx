@@ -282,8 +282,8 @@ export default function CompanyLibrary({ canManage = true, onNotification }: Com
 
         {/* 자료 검색 — 분류 탭과 함께 걸린다 */}
         {!isLoading && items.length > 0 && (
-          <div style={{ maxWidth: 360, flexShrink: 0 }}>
-            <TextInput label="자료 검색" isLabelHidden placeholder="제목·설명 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
+          <div style={{ width: '100%', flexShrink: 0 }}>
+            <TextInput label="자료 검색" isLabelHidden width="100%" placeholder="제목·설명 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
           </div>
         )}
 

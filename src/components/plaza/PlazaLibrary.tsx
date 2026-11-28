@@ -389,7 +389,7 @@ export default function PlazaLibrary({ variant = 'full' }: PlazaLibraryProps) {
               </HStack>
             </div>
             <div style={{ padding: '0 var(--spacing-4) var(--spacing-2)' }}>
-              <TextInput label="자료 검색" isLabelHidden placeholder="자료 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
+              <TextInput label="자료 검색" isLabelHidden width="100%" placeholder="자료 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
             </div>
             <div style={{ padding: '0 var(--spacing-2) var(--spacing-2)', maxHeight: 400, overflowY: 'auto' }}>
               {isLoading || items.length === 0 ? emptyOrLoading : (
@@ -498,9 +498,9 @@ export default function PlazaLibrary({ variant = 'full' }: PlazaLibraryProps) {
               <SegmentedControlItem key={c.value} value={c.value} label={c.label} />
             ))}
           </SegmentedControl>
-          <HStack gap={2} vAlign="center" wrap="wrap">
-            <div style={{ width: 220 }}>
-              <TextInput label="자료 검색" isLabelHidden placeholder="제목·설명·파일명 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
+          <HStack gap={2} vAlign="center" wrap="wrap" style={{ flex: '1 1 320px', minWidth: 0 }}>
+            <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+              <TextInput label="자료 검색" isLabelHidden width="100%" placeholder="제목·설명·파일명 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
             </div>
             <Button variant="primary" size="md" label="자료 올리기" icon={<Icon icon={IconUpload} size="sm" />} onClick={openUpload} />
           </HStack>

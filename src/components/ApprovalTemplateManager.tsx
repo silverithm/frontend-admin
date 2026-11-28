@@ -723,7 +723,7 @@ export default function ApprovalTemplateManager({
         {!isLoading && templates.length > 5 && (
           <TextInput
             label="양식 검색"
-            isLabelHidden
+            isLabelHidden width="100%"
             startIcon={FiSearch}
             hasClear
             value={searchQuery}

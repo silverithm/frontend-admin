@@ -970,7 +970,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
               {templates.length > 5 && (
                 <TextInput
                   label="양식 검색"
-                  isLabelHidden
+                  isLabelHidden width="100%"
                   startIcon={FiSearch}
                   hasClear
                   value={templateSearch}
@@ -1177,7 +1177,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <TextInput
                     label="검색"
-                    isLabelHidden
+                    isLabelHidden width="100%"
                     startIcon={FiSearch}
                     hasClear
                     value={searchQuery}

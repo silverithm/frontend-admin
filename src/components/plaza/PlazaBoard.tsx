@@ -702,7 +702,8 @@ export default function PlazaBoard({ board, category = null, onCategoryChange, o
               </HStack>
             )}
           </HStack>
-          <HStack gap={2} vAlign="center" wrap="wrap">
+          {/* 검색칸이 남는 폭을 채운다 — 정렬·글쓰기는 제 폭, 좁으면 줄바꿈 */}
+          <HStack gap={2} vAlign="center" wrap="wrap" style={{ flex: '1 1 360px', minWidth: 0 }}>
             <div style={{ width: 130 }}>
               <Selector
                 label="정렬"
@@ -716,8 +717,8 @@ export default function PlazaBoard({ board, category = null, onCategoryChange, o
                 ]}
               />
             </div>
-            <div style={{ width: 220 }}>
-              <TextInput label="검색" isLabelHidden placeholder="제목·내용 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
+            <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+              <TextInput label="검색" isLabelHidden width="100%" placeholder="제목·내용 검색" startIcon={FiSearch} hasClear value={search} onChange={(v) => setSearch(v)} />
             </div>
             <Button variant="primary" size="md" label="글쓰기" icon={<Icon icon={IconPlus} size="sm" />} onClick={openWrite} />
           </HStack>
