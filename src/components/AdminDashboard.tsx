@@ -92,6 +92,7 @@ import CalendarVacationPane from '@/components/CalendarVacationPane';
 import type { ScheduleTask } from '@/types/schedule';
 import { loadNews, getNewsCategoryMeta, type NewsItem } from '@/components/plaza/newsMock';
 import { dedupeNews } from '@/components/plaza/newsDedup';
+import { orderDashboardNotices } from '@/lib/dashboardNotices';
 import { fetchOfficialNotices, type ApiOfficialNotice } from '@/components/plaza/plazaApi';
 import { duration } from '@/theme/motion';
 import { getDailyGreeting } from '@/lib/dailyGreeting';
@@ -130,6 +131,8 @@ interface NoticeItem {
   title: string;
   content?: string;
   priority?: string;
+  /** 상단 고정 — 대시보드 공지 칸에서 케어브이 [운영] 글보다 앞에 놓는다 */
+  isPinned?: boolean;
   status?: string;
   createdAt?: string;
   authorName?: string;
@@ -371,6 +374,12 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
   const [monthVacations, setMonthVacations] = useState<Map<string, VacationPerson[]>>(new Map());
   // 케어브이 시스템 공지 — 광장에 [운영]으로 올린 글을 기관 공지 위에 함께 보여준다
   const [officialNotices, setOfficialNotices] = useState<ApiOfficialNotice[]>([]);
+
+  // 공지 칸 줄 순서 — 기관 고정·긴급 → [운영] 1개(14일 안) → 나머지 기관 공지 (lib/dashboardNotices)
+  const dashboardNoticeRows = useMemo(
+    () => orderDashboardNotices(notices, officialNotices, PANEL_ROW_LIMIT),
+    [notices, officialNotices],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -1327,18 +1336,21 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                 </div>
               ) : (
                 <VStack gap={1}>
-                  {/* 케어브이 시스템 공지 — 광장 [운영] 글.
-                      admin 안에 광장 탭이 있으므로 새 탭으로 나가지 않고 그 탭에서 연다.
-                      PlazaManagement가 마운트될 때 ?post= 를 읽으므로 먼저 주소에 심어둔다. */}
-                  {officialNotices.slice(0, PANEL_ROW_LIMIT).map((notice) => (
-                    <ClickableRow
-                      key={`official-${notice.id}`}
-                      label={`케어브이 공지 열기: ${notice.title}`}
+                  {/* 줄 순서: 기관의 고정·긴급 공지 → 케어브이 [운영] 글 1개(14일 안) → 나머지 기관 공지.
+                      [운영] 글이 자리를 먼저 차지해 기관 공지가 가려지던 문제를 고쳤다. */}
+                  {dashboardNoticeRows.map((row) =>
+                    row.source === 'official' ? (
+                      /* 케어브이 시스템 공지 — 광장 [운영] 글.
+                         admin 안에 광장 탭이 있으므로 새 탭으로 나가지 않고 그 탭에서 연다.
+                         PlazaManagement가 마운트될 때 ?post= 를 읽으므로 먼저 주소에 심어둔다. */
+                      <ClickableRow
+                      key={`official-${row.notice.id}`}
+                      label={`케어브이 공지 열기: ${row.notice.title}`}
                       className="carev-dash-row"
                       style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--spacing-2)', borderRadius: 'var(--radius-element)' }}
                       onClick={() => {
                         const url = new URL(window.location.href);
-                        url.searchParams.set('post', String(notice.id));
+                        url.searchParams.set('post', String(row.notice.id));
                         window.history.replaceState(null, '', url);
                         onTabChange('plaza');
                       }}
@@ -1346,46 +1358,46 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <HStack gap={2} vAlign="center">
                           <Badge variant="neutral" label="운영" />
-                          <Text type="body" weight="semibold" color="primary" maxLines={1}>{notice.title}</Text>
+                          <Text type="body" weight="semibold" color="primary" maxLines={1}>{row.notice.title}</Text>
                         </HStack>
                         <Text type="supporting" color="secondary">
-                          {notice.displayAuthor} · {notice.createdAt ? formatListDate(notice.createdAt) : ''}
+                          {row.notice.displayAuthor} · {row.notice.createdAt ? formatListDate(row.notice.createdAt) : ''}
                         </Text>
                       </div>
-                    </ClickableRow>
-                  ))}
-                  {/* 운영 공지가 자리를 먼저 차지하고, 남는 줄만 기관 공지로 채운다 */}
-                  {notices.slice(0, Math.max(0, PANEL_ROW_LIMIT - officialNotices.length)).map((notice) => (
-                    <ClickableRow
-                      key={notice.id}
-                      label={`공지사항으로 이동: ${notice.title}`}
+                    </ClickableRow> 
+                    ) : (
+                      <ClickableRow
+                      key={row.notice.id}
+                      label={`공지사항으로 이동: ${row.notice.title}`}
                       className="carev-dash-row"
                       style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--spacing-2)', borderRadius: 'var(--radius-element)' }}
                       onClick={() => onTabChange('notice')}
                     >
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <HStack gap={2} vAlign="center">
-                          {notice.priority === 'HIGH' && <Badge variant="red" label="긴급" />}
-                          <Text type="body" weight="semibold" color="primary" maxLines={1}>{notice.title}</Text>
+                          {row.notice.isPinned && <Badge variant="neutral" label="고정" />}
+                          {row.notice.priority === 'HIGH' && <Badge variant="red" label="긴급" />}
+                          <Text type="body" weight="semibold" color="primary" maxLines={1}>{row.notice.title}</Text>
                         </HStack>
                         <HStack gap={1} vAlign="center">
                           {/* 서버가 작성자를 '관리자'로 고정하는 때는 사진을 붙이지 않는다(공지 화면과 같은 규칙) */}
-                          {notice.authorName && notice.authorName !== '관리자' && (
+                          {row.notice.authorName && row.notice.authorName !== '관리자' && (
                             <MemberAvatar
-                              name={notice.authorName}
-                              id={notice.authorId?.includes('@') ? undefined : notice.authorId}
-                              email={notice.authorId?.includes('@') ? notice.authorId : undefined}
+                              name={row.notice.authorName}
+                              id={row.notice.authorId?.includes('@') ? undefined : row.notice.authorId}
+                              email={row.notice.authorId?.includes('@') ? row.notice.authorId : undefined}
                               size={20}
                             />
                           )}
                           <Text type="supporting" color="secondary">
-                            {notice.authorName && `${notice.authorName} · `}
-                            {notice.createdAt ? formatListDate(notice.createdAt) : ''}
+                            {row.notice.authorName && `${row.notice.authorName} · `}
+                            {row.notice.createdAt ? formatListDate(row.notice.createdAt) : ''}
                           </Text>
                         </HStack>
                       </div>
                     </ClickableRow>
-                  ))}
+                    ),
+                  )}
                 </VStack>
               )}
             </div>
