@@ -1582,13 +1582,7 @@ export async function createNotice(data: {
     priority: string;
     isPinned: boolean;
     sendPushNotification: boolean;
-    attachments?: {
-        fileName: string;
-        fileUrl: string;
-        fileSize: number;
-        fileType: 'IMAGE' | 'FILE';
-        mimeType: string;
-    }[];
+    attachments?: NoticeAttachmentUpload[];
 }) {
     const companyId = getCompanyId();
     if (!companyId) {
@@ -1608,13 +1602,7 @@ export async function updateNotice(id: string, data: {
     priority?: string;
     isPinned?: boolean;
     status?: string;
-    attachments?: {
-        fileName: string;
-        fileUrl: string;
-        fileSize: number;
-        fileType: 'IMAGE' | 'FILE';
-        mimeType: string;
-    }[];
+    attachments?: NoticeAttachmentUpload[];
 }) {
     return fetchWithAuth(`/api/v1/notices/${id}`, {
         method: 'PUT',
@@ -3411,4 +3399,166 @@ export async function markMyNotificationsRead(ids: number[]): Promise<number> {
         body: JSON.stringify({ ids }),
     });
     return typeof response?.updated === 'number' ? response.updated : 0;
+}
+
+// ================== QR 출퇴근 (관리자) ==================
+// 회사는 서버가 토큰으로 정한다 — companyId를 보내지 않는다.
+
+export interface AttendanceSite {
+    /** 포스터에 인쇄하는 QR이 가리키는 주소 — https://carev.kr/attend?t=… */
+    qrUrl: string;
+    /** 서버가 그려 준 QR(SVG 문자열) — 화면에 그대로 끼운다 */
+    qrSvg: string;
+    latitude: number | null;
+    longitude: number | null;
+    radiusM: number;
+    addressLabel: string | null;
+    updatedAt: string | null;
+    /** 위치가 아직 없으면 false — 찍어도 거절된다 */
+    configured: boolean;
+}
+
+export async function getAttendanceSite(): Promise<AttendanceSite> {
+    return fetchWithAuth('/api/v1/attendance/site');
+}
+
+export async function saveAttendanceSite(data: {
+    latitude: number;
+    longitude: number;
+    radiusM: number;
+    addressLabel: string;
+}): Promise<AttendanceSite> {
+    return fetchWithAuth('/api/v1/attendance/site', { method: 'PUT', body: JSON.stringify(data) });
+}
+
+/** QR 새로 만들기 — 벽에 붙인 옛 QR은 바로 쓸 수 없게 된다 */
+export async function reissueAttendanceQr(): Promise<AttendanceSite> {
+    return fetchWithAuth('/api/v1/attendance/site/qr/reissue', { method: 'POST' });
+}
+
+export interface AttendanceDailyRow {
+    memberId: number;
+    name: string;
+    position?: string | null;
+    team?: string | null;
+    checkInTime?: string | null;
+    checkInMethod?: 'QR' | 'MANUAL' | null;
+    checkInDistanceM?: number | null;
+    checkOutTime?: string | null;
+    checkOutMethod?: 'QR' | 'MANUAL' | null;
+    checkOutDistanceM?: number | null;
+    /** 승인된 휴가가 그날을 덮으면 "연차" 같은 이름 */
+    vacation?: string | null;
+    note?: string | null;
+}
+
+export interface AttendanceDaily {
+    date: string;
+    radiusM: number;
+    counts: { total: number; checkedIn: number; checkedOut: number; notYet: number; onVacation: number };
+    rows: AttendanceDailyRow[];
+    /** 오늘 거절된 시도 */
+    rejected: { memberName: string; time: string; result: string; distanceM?: number | null }[];
+}
+
+export async function getAttendanceDaily(date: string): Promise<AttendanceDaily> {
+    return fetchWithAuth(`/api/v1/attendance/daily?date=${encodeURIComponent(date)}`);
+}
+
+export interface AttendanceMonthlyDay {
+    in?: string | null;
+    out?: string | null;
+    inMethod?: 'QR' | 'MANUAL' | null;
+    outMethod?: 'QR' | 'MANUAL' | null;
+}
+
+export interface AttendanceMonthly {
+    month: string;
+    members: {
+        memberId: number;
+        name: string;
+        position?: string | null;
+        workedDays: number;
+        days: Record<string, AttendanceMonthlyDay>;
+    }[];
+}
+
+export async function getAttendanceMonthly(month: string): Promise<AttendanceMonthly> {
+    return fetchWithAuth(`/api/v1/attendance/monthly?month=${encodeURIComponent(month)}`);
+}
+
+/** 출퇴근 시간을 관리자가 직접 고친다 (HH:mm, 비우면 null). 기록 방법은 '직접 입력'이 된다 */
+export async function saveAttendanceRecord(data: {
+    memberId: number;
+    date: string;
+    checkInTime: string | null;
+    checkOutTime: string | null;
+    note?: string;
+}): Promise<unknown> {
+    return fetchWithAuth('/api/v1/attendance/records', { method: 'PUT', body: JSON.stringify(data) });
+}
+
+// ================== 직원 팀 ==================
+
+/**
+ * 직원의 팀(members.department)을 바꾼다. 빈 문자열은 '직책 기준(자동)' — 직접 지정을 지운다.
+ * 다른 칸은 보내지 않는다(서버는 null인 칸을 건드리지 않는다).
+ */
+export async function updateMemberDepartment(memberId: string, department: string) {
+    return fetchWithAuth(`/api/v1/members/${memberId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ department }),
+    });
+}
+
+// ================== 채팅: 팀 호출 업무 · 호출 후보 ==================
+
+/** 이 방에서 부를 수 있는 팀(방에 참여자가 있는 팀만)과 어르신 */
+export async function getChatMentionTargets(roomId: number) {
+    return fetchWithAuth(`/api/v1/chat/rooms/${roomId}/mention-targets`);
+}
+
+/** 내가 할게요 */
+export async function takeChatTask(messageId: number) {
+    return fetchWithAuth(`/api/v1/chat/messages/${messageId}/task/take`, {
+        method: 'POST',
+    });
+}
+
+/** 전달 — 방 참여자에게 */
+export async function assignChatTask(messageId: number, userId: string, userName: string) {
+    return fetchWithAuth(`/api/v1/chat/messages/${messageId}/task/assign`, {
+        method: 'POST',
+        body: JSON.stringify({ userId, userName }),
+    });
+}
+
+export async function completeChatTask(messageId: number) {
+    return fetchWithAuth(`/api/v1/chat/messages/${messageId}/task/complete`, {
+        method: 'POST',
+    });
+}
+
+export async function reopenChatTask(messageId: number) {
+    return fetchWithAuth(`/api/v1/chat/messages/${messageId}/task/reopen`, {
+        method: 'POST',
+    });
+}
+
+// ================== 공지 첨부 ==================
+
+export interface NoticeAttachmentUpload {
+    fileUrl: string;
+    fileName: string;
+    fileSize: number;
+    mimeType: string;
+    kind: 'IMAGE' | 'FILE';
+}
+
+/** 공지 첨부 한 개 올리기 — 큰 파일이 프록시 한도(~4.5MB)에 걸리지 않게 백엔드로 직접 보낸다 */
+export async function uploadNoticeAttachment(file: File | Blob, fileName?: string): Promise<NoticeAttachmentUpload> {
+    const formData = new FormData();
+    if (fileName) formData.append('file', file, fileName);
+    else formData.append('file', file);
+    return uploadFormDataDirect('/api/v1/notices/attachments', formData);
 }

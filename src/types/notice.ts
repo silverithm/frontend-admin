@@ -7,13 +7,24 @@ export type NoticeStatus = 'PUBLISHED' | 'ARCHIVED';
 // 공지사항 첨부파일
 export interface NoticeAttachment {
   id: string;
-  noticeId: string;
+  noticeId?: string;
   fileName: string;
   fileUrl: string;
   fileSize: number;
-  fileType: 'IMAGE' | 'FILE'; // 이미지 또는 일반 파일
+  /** 서버 계약의 이름은 kind다. 옛 코드는 fileType을 썼으므로 둘 다 받는다 */
+  kind?: 'IMAGE' | 'FILE';
+  fileType?: 'IMAGE' | 'FILE'; // 이미지 또는 일반 파일
   mimeType: string;
-  createdAt: string;
+  createdAt?: string;
+}
+
+// 공지 첨부를 저장할 때 보내는 한 건 (업로드 응답 그대로)
+export interface NoticeAttachmentInput {
+  fileUrl: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  kind: 'IMAGE' | 'FILE';
 }
 
 // 공지사항 댓글
@@ -72,13 +83,8 @@ export interface CreateNoticeRequest {
   priority: NoticePriority;
   isPinned: boolean;
   sendPushNotification: boolean; // FCM 알림 발송 여부
-  attachments?: {
-    fileName: string;
-    fileUrl: string;
-    fileSize: number;
-    fileType: 'IMAGE' | 'FILE';
-    mimeType: string;
-  }[];
+  /** 있으면 첨부 전체를 이 목록으로 바꾼다 (없으면 그대로) */
+  attachments?: NoticeAttachmentInput[];
 }
 
 // 공지사항 수정 요청
@@ -88,13 +94,8 @@ export interface UpdateNoticeRequest {
   priority?: NoticePriority;
   isPinned?: boolean;
   status?: NoticeStatus;
-  attachments?: {
-    fileName: string;
-    fileUrl: string;
-    fileSize: number;
-    fileType: 'IMAGE' | 'FILE';
-    mimeType: string;
-  }[];
+  /** 있으면 첨부 전체를 이 목록으로 바꾼다 (없으면 그대로) */
+  attachments?: NoticeAttachmentInput[];
 }
 
 // 공지사항 필터
