@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { FiUsers, FiUserPlus, FiUserX, FiUserCheck, FiTrash2, FiSearch, FiMail, FiShield, FiHeart, FiPlus, FiEdit2, FiBriefcase, FiCheck, FiCamera, FiUpload } from 'react-icons/fi';
-import { getPendingUsers, getMemberUsers, approveUser, rejectUser, deleteUser, updateUserStatus, getCompanyElders, addCompanyElder, updateCompanyElder, deleteCompanyElder, revealElderResidentNumber, getPositions, assignPositionToMember, getMemberPermissions, updateMemberPermissions, getCompanyAdmins, updateMyPosition, uploadMyProfileImage, deleteMyProfileImage, type PendingUser } from '@/lib/apiService';
+import { getPendingUsers, getMemberUsers, approveUser, rejectUser, deleteUser, updateUserStatus, getCompanyElders, addCompanyElder, updateCompanyElder, deleteCompanyElder, revealElderResidentNumber, getPositions, assignPositionToMember, updateMemberDepartment, getMemberPermissions, updateMemberPermissions, getCompanyAdmins, updateMyPosition, uploadMyProfileImage, deleteMyProfileImage, type PendingUser } from '@/lib/apiService';
 import { uploadMemberProfileImage, deleteMemberProfileImage } from '@/lib/memberProfileApi';
 import type { ElderlyInfo, ElderCareProfileInput, CareGrade, CognitionLevel, DiaperType, Gender, MealType } from '@/types/elderly';
 import {
@@ -27,6 +27,8 @@ import {
 import type { Position } from '@/types/position';
 import { ALL_PERMISSIONS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS, type Permission } from '@/types/auth';
 import PositionManagement from '@/components/PositionManagement';
+import { MemberTeamDialog, type TeamTarget } from '@/components/members/MemberTeamDialog';
+import { effectiveTeam } from '@/lib/memberTeam';
 import ElderBulkUploadDialog from '@/components/ElderBulkUploadDialog';
 import {
   ALL_ROLE_FILTER,
@@ -79,6 +81,8 @@ interface User {
   organizationId?: string;
   position?: string;
   positionId?: number;
+  /** 관리자가 직접 정한 팀 — 비어 있으면 직책 기준(lib/memberTeam) */
+  department?: string | null;
   profileImageUrl?: string | null;
   /**
    * 관리자 계정(app_user) 행. 직원(members)과 다른 테이블이라 상태·권한·가입일 같은
@@ -671,6 +675,25 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
 
   // ==================== 직책 관리 핸들러 ====================
   // (역할 생성/수정/삭제 모달은 죽은 코드라 제거했다 — '역할 관리' 탭은 PositionManagement 컴포넌트를 쓴다)
+
+  // 팀 — 직책에서 따온 기본값 위에 관리자가 직접 덮어쓸 수 있다
+  const [teamTarget, setTeamTarget] = useState<TeamTarget | null>(null);
+  const [isSavingTeam, setIsSavingTeam] = useState(false);
+
+  const handleSaveTeam = async (target: TeamTarget, department: string) => {
+    setIsSavingTeam(true);
+    try {
+      await updateMemberDepartment(target.id, department);
+      await fetchMembers();
+      setTeamTarget(null);
+      onNotification(department ? `${target.name}님의 팀을 ${department}으로 정했습니다.` : `${target.name}님의 팀을 직책 기준으로 되돌렸습니다.`, 'success');
+    } catch (error) {
+      console.error('팀 변경 오류:', error);
+      onNotification(error instanceof Error ? error.message : '팀을 바꾸지 못했습니다.', 'error');
+    } finally {
+      setIsSavingTeam(false);
+    }
+  };
 
   const handleAssignPosition = async (memberId: string, positionId: number | null) => {
     setProcessingId(memberId);
@@ -1351,6 +1374,38 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                           },
                         },
                         {
+                          key: 'team',
+                          header: '팀',
+                          renderCell: (u) => {
+                            // 관리자 계정은 팀이 없다 — @팀 호출은 직원 기준이다
+                            if (u.isAdminAccount) return <Text type="supporting" color="disabled">-</Text>;
+                            const team = effectiveTeam({ department: u.department, position: u.position });
+                            return (
+                              <HStack gap={1} vAlign="center" wrap="wrap">
+                                {team.name ? (
+                                  <Text type="supporting">
+                                    {team.name}
+                                    {team.derived && <Text as="span" type="supporting" color="secondary"> (직책 기준)</Text>}
+                                  </Text>
+                                ) : (
+                                  <Text type="supporting" color="disabled">-</Text>
+                                )}
+                                {canManage && (
+                                  <Button
+                                    label={`${u.name} 팀 정하기`}
+                                    isIconOnly
+                                    variant="ghost"
+                                    size="sm"
+                                    icon={<Icon icon={FiEdit2} size="sm" />}
+                                    onClick={() => setTeamTarget({ id: u.id, name: u.name, position: u.position, department: u.department })}
+                                    isDisabled={processingId === u.id}
+                                  />
+                                )}
+                              </HStack>
+                            );
+                          },
+                        },
+                        {
                           key: 'joined',
                           header: '가입/로그인',
                           renderCell: (u) => (
@@ -1407,6 +1462,13 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
           </div>
         </VStack>
       </Card>
+
+      <MemberTeamDialog
+        target={teamTarget}
+        isSaving={isSavingTeam}
+        onClose={() => setTeamTarget(null)}
+        onSave={handleSaveTeam}
+      />
 
       {/* 삭제 확인 모달 */}
       {selectedUser && (
