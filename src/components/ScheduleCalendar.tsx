@@ -23,6 +23,8 @@ import { VStack, HStack, StackItem } from '@astryxdesign/core/Stack';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { FiSearch } from 'react-icons/fi';
+import ScheduleSearchResults from '@/components/ScheduleSearchResults';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { Selector } from '@astryxdesign/core/Selector';
 import { MultiSelector } from '@astryxdesign/core/MultiSelector';
@@ -316,6 +318,9 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
   // 기관별로 localStorage에 저장해 새로고침·재방문 시에도 유지한다.
   const [scheduleFilterValues, setScheduleFilterValues] = useState<string[]>([]);
   const [isScheduleFilterOpen, setIsScheduleFilterOpen] = useState(false);
+  // 일정 검색어 — 비어 있지 않으면 달력 대신 검색 결과(달별)를 보여 준다
+  const [scheduleSearch, setScheduleSearch] = useState('');
+  const isScheduleSearching = !isDispatchMode && scheduleSearch.trim().length > 0;
   const scheduleFilterStorageKey = () => {
     if (typeof window === 'undefined') return null;
     const companyId = localStorage.getItem('companyId');
@@ -931,6 +936,16 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
     e?.stopPropagation();
     setSelectedSchedule(schedule);
     setShowDetailModal(true);
+  };
+
+  // 검색 결과를 누르면 그 날짜로 달력을 옮기고 상세를 연다. 검색어는 지워 달력으로 돌아간다.
+  const handleSearchResultSelect = (schedule: Schedule) => {
+    const [y, m, d] = schedule.startDate.slice(0, 10).split('-').map(Number);
+    const target = new Date(y, m - 1, d);
+    setScheduleSearch('');
+    setCurrentDate(target);
+    setSelectedDate(target);
+    handleScheduleClick(null, schedule);
   };
 
   // 대시보드에서 눌러 들어온 일정 — 그 달 일정을 다 받은 뒤 한 번만 상세를 연다.
@@ -1676,6 +1691,19 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
               </div>
             </div>
 
+            {/* 일정 검색 — 제목·내용. 입력하면 아래 달력 대신 달별 결과가 나온다 */}
+            {!isDispatchMode && (
+              <div style={{ padding: 'var(--spacing-3) var(--spacing-6)', borderBottom: GRID_LINE, flexShrink: 0 }}>
+                <div style={{ maxWidth: 360 }}>
+                  <TextInput label="일정 검색" isLabelHidden placeholder="일정 제목·내용 검색" startIcon={FiSearch} hasClear value={scheduleSearch} onChange={(v) => setScheduleSearch(v)} />
+                </div>
+              </div>
+            )}
+
+            {isScheduleSearching && (
+              <ScheduleSearchResults keyword={scheduleSearch} categoryText={(s) => s.label?.name || getCategoryText(s.category)} onSelect={handleSearchResultSelect} />
+            )}
+            <div style={{ display: isScheduleSearching ? 'none' : 'contents' }}>
             {/* 요일 헤더 */}
             <div className="carev-schedcal-cols" style={{ borderBottom: GRID_LINE, flexShrink: 0, background: 'var(--color-background-muted)' }}>
               {WEEKDAYS.map((day, index) => (
@@ -1831,6 +1859,7 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
                 })}
               </div>
             )}
+            </div>
             </div>
           </div>
         </div>

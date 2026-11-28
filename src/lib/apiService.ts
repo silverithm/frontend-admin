@@ -2337,6 +2337,18 @@ export async function getSchedules(startDate: string, endDate: string) {
     return fetchWithAuth(`/api/v1/schedules?companyId=${companyId}&startDate=${startDate}&endDate=${endDate}`);
 }
 
+// 일정 검색 — 제목·내용에 검색어가 든 일정을 넓은 날짜 범위에서 찾는다.
+// 서버는 날짜 범위(startDate·endDate)가 있어야 검색 분기를 탄다.
+export async function searchSchedules(startDate: string, endDate: string, searchQuery: string) {
+    const companyId = getCompanyId();
+    if (!companyId) {
+        throw new Error('Company ID가 필요합니다. 다시 로그인해주세요.');
+    }
+    return fetchWithAuth(
+        `/api/v1/schedules?companyId=${companyId}&startDate=${startDate}&endDate=${endDate}&searchQuery=${encodeURIComponent(searchQuery)}`
+    );
+}
+
 // 일정 상세 조회
 export async function getScheduleById(id: string) {
     return fetchWithAuth(`/api/v1/schedules/${id}`);

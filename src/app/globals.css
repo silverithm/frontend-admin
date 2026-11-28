@@ -741,6 +741,13 @@ html {
    96px는 일정 바 3줄(38 + 2*18) + 아래 여백이 들어가는 최소치다. */
 .carev-schedcal-scroll { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
 .carev-schedcal-weeks { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.carev-schedsearch-list { flex: 1; min-height: 0; overflow-y: auto; }
+.carev-schedsearch-month { position: sticky; top: 0; padding: var(--spacing-2) var(--spacing-6); background: var(--color-background-muted); border-bottom: 1px solid var(--color-border); }
+.carev-schedsearch-item { display: flex; align-items: center; gap: var(--spacing-3); width: 100%; min-height: 44px; padding: var(--spacing-2) var(--spacing-6); background: transparent; border: 0; border-bottom: 1px solid var(--color-border); text-align: left; cursor: pointer; }
+.carev-schedsearch-item:hover { background: var(--color-background-muted); }
+.carev-schedsearch-item:focus-visible { outline: 2px solid var(--color-border-focus, currentColor); outline-offset: -2px; }
+.carev-schedsearch-date { flex-shrink: 0; min-width: 76px; }
+.carev-schedsearch-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 1280px) {
   .carev-schedcal-weeks > .carev-schedcal-week { flex: 1; min-height: 96px; }
   /* 주가 높이를 나눠 갖는 동안 칸 자체의 고정 최소높이가 방해하지 않도록 푼다 */
