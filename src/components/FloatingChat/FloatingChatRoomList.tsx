@@ -3,6 +3,9 @@
 import { subheaderStyle } from '@/components/subheaderStyle';
 import { lastMessagePreview } from "@/lib/chatMessageGrouping";
 import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { useState } from "react";
+import { filterRoomsBySearch } from "@/lib/chatRoomSearch";
 import { ChatRoomAvatarStack } from "@/components/chat/ChatRoomAvatarStack";
 import { chatRoomRowLabel, chatRoomRowDescription } from "@/components/chat/ChatRoomRow";
 import { Item } from "@astryxdesign/core/Item";
@@ -13,7 +16,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
-import { FiMessageCircle, FiUsers } from "react-icons/fi";
+import { FiMessageCircle, FiSearch, FiUsers } from "react-icons/fi";
 import { Loading } from "@/components/Loading";
 import MemberItem from "@/components/MemberItem";
 import { DirectChatMember } from "@/lib/directChat";
@@ -68,6 +71,9 @@ export function FloatingChatRoomList({
     directError,
     onDismissDirectError,
 }: FloatingChatRoomListProps) {
+    // 방 목록 검색어 — 방 이름·참여자 이름으로 거른다
+    const [roomSearch, setRoomSearch] = useState("");
+    const visibleRooms = filterRoomsBySearch(rooms, roomSearch);
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
             {/* Header */}
@@ -192,6 +198,13 @@ export function FloatingChatRoomList({
                 </div>
             )}
 
+            {/* 방 목록 검색 */}
+            {listTab === "rooms" && rooms.length > 0 && (
+                <div style={{ padding: "var(--spacing-2) var(--spacing-3)", borderBottom: "1px solid var(--color-border)", flexShrink: 0 }}>
+                    <TextInput label="채팅방 검색" isLabelHidden placeholder="채팅방·참여자 이름 검색" startIcon={FiSearch} hasClear value={roomSearch} onChange={(v) => setRoomSearch(v)} />
+                </div>
+            )}
+
             {/* 대화 목록 */}
             {listTab === "rooms" && (
                 <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
@@ -206,8 +219,17 @@ export function FloatingChatRoomList({
                                 description="직원 탭에서 이름을 누르면 1:1 대화가 열립니다."
                             />
                         </div>
+                    ) : visibleRooms.length === 0 ? (
+                        <div style={{ padding: "var(--spacing-6)" }}>
+                            <EmptyState
+                                isCompact
+                                icon={<Icon icon={FiSearch} size="lg" color="tertiary" />}
+                                title="검색 결과가 없습니다"
+                                description="다른 이름으로 찾아보세요."
+                            />
+                        </div>
                     ) : (
-                        rooms.map((room) => (
+                        visibleRooms.map((room) => (
                             <div key={room.id} style={{ borderBottom: "1px solid var(--color-border)" }}>
                                 {/* 채팅 화면의 대화방 목록과 같은 모양 — 참여자 얼굴, 한국어 시간, 빨간 안 읽은 수 */}
                                 <Item

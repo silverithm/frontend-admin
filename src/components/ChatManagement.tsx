@@ -10,6 +10,7 @@ import { openOrCreateDirectRoom } from '@/lib/directChat';
 import { getMyChatUserId } from '@/lib/chatIdentity';
 import { createChatClient } from '@/lib/chatSocket';
 import { applyIncoming, isLocalOnly } from '@/lib/chatSend';
+import { filterRoomsBySearch } from '@/lib/chatRoomSearch';
 import { CHAT_ROOM_PIN_EVENT, keepLocalPins, mergeRoomKeepingPin, setRoomPinned, sortRoomsPinnedFirst, type ChatRoomPinChange } from '@/lib/chatRoomPin';
 import { useReliableChatSend } from '@/lib/useReliableChatSend';
 import { useOlderChatMessages, CHAT_PAGE_SIZE, prependUniqueMessages } from '@/lib/useOlderChatMessages';
@@ -369,6 +370,8 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
     const [mentionQuery, setMentionQuery] = useState<string | null>(null);
     /** 왼쪽 목록 전환 — 대화방 / 직원 */
     const [listTab, setListTab] = useState<'rooms' | 'people'>('rooms');
+    // 방 목록 검색어 — 방 이름·참여자 이름으로 거른다
+    const [roomSearch, setRoomSearch] = useState('');
     const [isOpeningDirect, setIsOpeningDirect] = useState(false);
     // 기관 인원 명단과 접속 상태는 플로팅 채팅과 스토어를 함께 쓴다 (둘 다 떠 있을 수 있다)
     const orgMembers = useOrgPresenceStore(s => s.members);
@@ -1815,6 +1818,13 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                     </div>
                 )}
 
+                {/* 방 목록 검색 */}
+                {listTab === 'rooms' && rooms.length > 0 && (
+                    <div style={{ padding: 'var(--spacing-2) var(--spacing-3)', borderBottom: `1px solid ${C.border}` }}>
+                        <TextInput label="채팅방 검색" isLabelHidden placeholder="채팅방·참여자 이름 검색" startIcon={FiSearch} hasClear value={roomSearch} onChange={(v) => setRoomSearch(v)} />
+                    </div>
+                )}
+
                 {/* Room List */}
                 {listTab === 'rooms' && (
                 <div style={{ flex: 1, overflowY: "auto" }}>
@@ -1828,8 +1838,17 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                 title="채팅방이 없습니다"
                             />
                         </div>
+                    ) : filterRoomsBySearch(rooms, roomSearch).length === 0 ? (
+                        <div style={{ padding: 'var(--spacing-6)' }}>
+                            <EmptyState
+                                isCompact
+                                icon={<Icon icon={FiSearch} size="lg" color="tertiary" />}
+                                title="검색 결과가 없습니다"
+                                description="다른 이름으로 찾아보세요."
+                            />
+                        </div>
                     ) : (
-                        rooms.map((room) => {
+                        filterRoomsBySearch(rooms, roomSearch).map((room) => {
                             const isSelected = selectedRoom === room.id;
                             const roomTime = room.lastMessageAt || room.lastMessage?.createdAt;
                             return (
