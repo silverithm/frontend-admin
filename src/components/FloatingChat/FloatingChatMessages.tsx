@@ -3,7 +3,7 @@
 import { subheaderStyle } from '@/components/subheaderStyle';
 import { ChatAttachmentLabel } from '@/components/chat/ChatAttachmentLabel';
 import { Fragment, useRef, useEffect, useState, useCallback, useMemo, type ReactNode } from "react";
-import { FiSend, FiCornerUpLeft, FiPaperclip, FiTrash2, FiEdit2, FiCheck } from "react-icons/fi";
+import { FiSend, FiCornerUpLeft, FiPaperclip, FiTrash2, FiEdit2, FiCheck, FiSearch, FiFolder } from "react-icons/fi";
 import { Text } from "@astryxdesign/core/Text";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Button } from "@astryxdesign/core/Button";
@@ -20,13 +20,15 @@ import { ChatImage } from "@/components/chat/ChatImage";
 import { ChatVideoBubble } from "@/components/chat/ChatVideoBubble";
 import { ChatMessage, ReactionSummary } from "./floatingChatTypes";
 import { isLocalOnly } from "@/lib/chatSend";
-import { fetchChatParticipants, toggleChatReaction, uploadChatFile, deleteChatMessage, editChatMessage } from '@/lib/apiService';
+import { fetchChatParticipants, toggleChatReaction, uploadChatFile, deleteChatMessage, editChatMessage, fetchChatMessages, fetchChatMessagesAround } from '@/lib/apiService';
+import { ChatMessageSearchPanel } from '@/components/chat/ChatMessageSearchPanel';
+import { ChatFilesBrowser } from '@/components/chat/ChatFilesBrowser';
 import { MAX_CHAT_FILE_SIZE, isViewableDocument, chatListImageUrl, chatMediaType } from '@/lib/chatAttachments';
 import { describeUploadFailures, type ChatUploadFailure } from '@/lib/chatUploadFailures';
 import { buildChatRenderItems, formatDateSeparator } from '@/lib/chatMessageGrouping';
 import { ChatMessageText } from "@/components/chat/ChatMessageText";
 import { ChatScrollDateBadge, chatDateMarkerProps, useChatScrollDateBadge } from '@/components/chat/ChatScrollDateBadge';
-import { useOlderChatMessages } from '@/lib/useOlderChatMessages';
+import { useOlderChatMessages, CHAT_PAGE_SIZE } from '@/lib/useOlderChatMessages';
 import { useMessageMenuPosition } from '@/hooks/useMessageMenuPosition';
 
 interface ChatParticipant {
@@ -165,6 +167,70 @@ export function FloatingChatMessages({
         setTimeout(() => setHighlightedMessageId(null), 2000);
     };
 
+    /** 머리줄의 검색·파일 버튼으로 여는 패널 — 대화 위에 얹지 않고 머리 아래에 펼친다 */
+    const [sidePanel, setSidePanel] = useState<'search' | 'files' | null>(null);
+    /** 검색 결과로 옛 구간에 점프해 있다 — 지금 화면이 대화의 꼬리가 아니다 */
+    const [isJumpedToOlder, setIsJumpedToOlder] = useState(false);
+    const isJumpedToOlderRef = useRef(false);
+    useEffect(() => { isJumpedToOlderRef.current = isJumpedToOlder; }, [isJumpedToOlder]);
+
+    /** 안내를 목록 위에 잠깐 붙인다 */
+    const showJumpHint = (text: string) => {
+        setJumpHint(text);
+        setTimeout(() => setJumpHint(null), 2500);
+    };
+
+    /**
+     * 검색 결과를 눌러 그 메시지로 이동한다 — 관리자 채팅 화면과 같은 길이다.
+     * 지금 받아 둔 목록에 있으면 스크롤·강조만, 더 오래된 것이면 `/messages/around`로
+     * 그 주변을 받아 목록을 그 구간으로 바꿔친다(목록은 부모가 들고 있어 onMessagesUpdate로 넘긴다).
+     */
+    const goToSearchResult = async (message: ChatMessage) => {
+        setSidePanel(null);
+        if (messagesRef.current.some(m => m.id === message.id)) {
+            setTimeout(() => jumpToMessageId(message.id), 120);
+            return;
+        }
+        if (!onMessagesUpdate) {
+            showJumpHint("더 오래된 대화에 있는 메시지라 지금은 이동할 수 없습니다. 잠시 후 다시 시도해주세요");
+            return;
+        }
+        try {
+            const data = await fetchChatMessagesAround(roomId, message.id, CHAT_PAGE_SIZE);
+            const list: ChatMessage[] = Array.isArray(data) ? data : (data.messages || []);
+            if (list.length === 0) throw new Error("빈 응답");
+            // 기존 /messages와 같은 최신순(DESC) — 뒤집어야 오래된 메시지가 위로 온다
+            onMessagesUpdate([...list].reverse());
+            setIsJumpedToOlder(Boolean(data?.hasAfter));
+            setTimeout(() => jumpToMessageId(message.id), 150);
+        } catch (error) {
+            console.error("[FloatingChat] 메시지 주변 조회 실패:", error);
+            showJumpHint("더 오래된 대화에 있는 메시지라 지금은 이동할 수 없습니다. 잠시 후 다시 시도해주세요");
+        }
+    };
+
+    /** 점프해 있던 구간을 접고 최신 대화로 돌아간다 — 끝난 뒤에야 점프 상태가 풀린다 */
+    const returnToLatest = async () => {
+        if (!onMessagesUpdate) return;
+        try {
+            const data = await fetchChatMessages(roomId, 0, CHAT_PAGE_SIZE);
+            const list: ChatMessage[] = Array.isArray(data) ? data : (data.messages || data.content || data.data || []);
+            onMessagesUpdate([...list].reverse());
+            resetOlderWindow();
+            setIsJumpedToOlder(false);
+            setTimeout(() => scrollToBottom(false), 50);
+        } catch (error) {
+            console.error("[FloatingChat] 최신 대화 불러오기 실패:", error);
+            showJumpHint("최신 대화를 불러오지 못했습니다. 잠시 후 다시 시도해주세요");
+        }
+    };
+
+    // 방을 옮기면 패널·점프 상태를 접는다
+    useEffect(() => {
+        setSidePanel(null);
+        setIsJumpedToOlder(false);
+    }, [roomId]);
+
     /** 삭제를 누른 메시지 — 같은 메뉴 안에서 한 번 더 확인받는다 */
     const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
@@ -267,7 +333,7 @@ export function FloatingChatMessages({
      * 옛 대화 이어 붙이기 — 관리자 채팅 탭과 같은 훅을 쓴다. [[useOlderChatMessages]]
      * 목록 상태는 부모가 들고 있어서 받아온 메시지는 onPrependOlder로 넘긴다.
      */
-    const { isLoadingOlder, hasMoreOlder, scrollAreaProps: olderScrollProps } = useOlderChatMessages<ChatMessage>({
+    const { isLoadingOlder, hasMoreOlder, resetWindow: resetOlderWindow, scrollAreaProps: olderScrollProps } = useOlderChatMessages<ChatMessage>({
         roomId: onPrependOlder ? roomId : null,
         messages,
         containerRef: messagesContainerRef,
@@ -382,6 +448,13 @@ export function FloatingChatMessages({
             void submitEditingMessage();
             return;
         }
+        // 옛 구간에 점프해 있으면 새 메시지가 엉뚱한 자리에 붙는다 — 최신 대화로 돌아온 뒤 보낸다
+        if (isJumpedToOlderRef.current) {
+            const replyId = replyTo?.id;
+            setReplyTo(null);
+            void returnToLatest().then(() => onSendMessage(replyId));
+            return;
+        }
         onSendMessage(replyTo?.id);
         setReplyTo(null);
     };
@@ -432,6 +505,7 @@ export function FloatingChatMessages({
      * 한 번의 동작으로 보낸 것이므로 같은 묶음 표시를 달아 알림도 한 번만 가게 한다.
      */
     const sendFiles = async (files: File[]) => {
+        if (isJumpedToOlderRef.current) await returnToLatest();
         const batch = files.length > 1
             ? { id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`, size: files.length }
             : undefined;
@@ -802,6 +876,22 @@ export function FloatingChatMessages({
                 </div>
                 {headerAction}
                 <Button
+                    label="대화 검색"
+                    isIconOnly
+                    variant={sidePanel === 'search' ? 'secondary' : 'ghost'}
+                    size="sm"
+                    icon={<Icon icon={FiSearch} size="sm" />}
+                    onClick={() => setSidePanel(p => (p === 'search' ? null : 'search'))}
+                />
+                <Button
+                    label="파일 모아보기"
+                    isIconOnly
+                    variant={sidePanel === 'files' ? 'secondary' : 'ghost'}
+                    size="sm"
+                    icon={<Icon icon={FiFolder} size="sm" />}
+                    onClick={() => setSidePanel(p => (p === 'files' ? null : 'files'))}
+                />
+                <Button
                     label="채팅방 정보"
                     isIconOnly
                     variant="ghost"
@@ -810,6 +900,39 @@ export function FloatingChatMessages({
                     onClick={toggleDrawer}
                 />
             </div>
+
+            {/* 검색 / 파일함 패널 — 관리자 채팅 화면과 같은 부품. 파일함은 안쪽 목록이 스스로 스크롤한다 */}
+            {sidePanel && (
+                <div style={{ borderBottom: `1px solid ${C.border}`, background: C.bgGray50, flexShrink: 0, maxHeight: sidePanel === 'search' ? 280 : undefined, overflowY: sidePanel === 'search' ? "auto" : "hidden" }}>
+                    {sidePanel === 'search' ? (
+                        <ChatMessageSearchPanel<ChatMessage> roomId={roomId} onSelect={goToSearchResult} />
+                    ) : (
+                        <ChatFilesBrowser<ChatMessage>
+                            key={roomId}
+                            roomId={roomId}
+                            maxHeight="min(320px, 45vh)"
+                            onOpenPhoto={(photos, index) => setImagePreview({
+                                items: photos.filter(p => p.fileUrl).map(p => ({ fileUrl: p.fileUrl!, fileName: p.fileName || "이미지" })),
+                                index: Math.max(0, index),
+                            })}
+                            onOpenOther={(m) => {
+                                if (!m.fileUrl) return;
+                                // 동영상은 뷰어가 그릴 줄 모른다 — 새 탭에서 브라우저 기본 재생기로 연다
+                                if (chatMediaType(m) === "VIDEO") window.open(m.fileUrl, "_blank", "noopener");
+                                else if (isViewableDocument(m.fileName)) setViewerFile({ fileUrl: m.fileUrl, fileName: m.fileName || "문서" });
+                                else window.open(m.fileUrl, "_blank", "noopener");
+                            }}
+                        />
+                    )}
+                </div>
+            )}
+
+            {/* 옛 대화로 점프해 있으면 최신으로 돌아갈 길 */}
+            {isJumpedToOlder && (
+                <div style={{ display: "flex", justifyContent: "center", padding: "var(--spacing-1-5) var(--spacing-3)", borderBottom: `1px solid ${C.border}`, flexShrink: 0 }}>
+                    <Button size="sm" variant="secondary" label="최신 대화로 돌아가기 ↓" onClick={() => void returnToLatest()} />
+                </div>
+            )}
 
             {/* Overlay for menus */}
             {(longPressMenuMessageId !== null || activeEmojiPickerMessageId !== null) && (
