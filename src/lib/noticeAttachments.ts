@@ -54,9 +54,15 @@ export function pastedImageName(file: Pick<FileLike, 'name' | 'type'>, now: Date
   return `붙여넣은 사진-${stamp}${seq > 0 ? `-${seq + 1}` : ''}.${ext}`;
 }
 
+/** 서버가 받는 파일 — 사진 전부 + 문서·압축 몇 가지 */
+const ALLOWED_FILE_EXT = /\.(hwp|hwpx|doc|docx|pdf|xls|xlsx|ppt|pptx|txt|csv|zip)$/i;
+export function isAllowedAttachment(file: Pick<FileLike, 'name' | 'type'>): boolean {
+  return classifyAttachment(file) === 'IMAGE' || ALLOWED_FILE_EXT.test(file.name);
+}
+
 export interface AttachmentRejection {
   name: string;
-  reason: 'TOO_MANY' | 'TOO_BIG' | 'EMPTY';
+  reason: 'TOO_MANY' | 'TOO_BIG' | 'EMPTY' | 'TYPE';
 }
 
 /** 지금 N개가 있을 때 files를 더하면 — 받을 것과 못 받을 것(이유 포함) */
@@ -68,6 +74,7 @@ export function admitAttachments<F extends FileLike>(
   const rejected: AttachmentRejection[] = [];
   for (const f of files) {
     if (f.size <= 0) rejected.push({ name: f.name, reason: 'EMPTY' });
+    else if (!isAllowedAttachment(f)) rejected.push({ name: f.name, reason: 'TYPE' });
     else if (f.size > MAX_NOTICE_ATTACHMENT_BYTES) rejected.push({ name: f.name, reason: 'TOO_BIG' });
     else if (existingCount + accepted.length >= MAX_NOTICE_ATTACHMENTS) rejected.push({ name: f.name, reason: 'TOO_MANY' });
     else accepted.push(f);
@@ -79,6 +86,7 @@ export function rejectionMessage(r: AttachmentRejection): string {
   switch (r.reason) {
     case 'TOO_BIG': return `${r.name}: 파일은 20MB까지 올릴 수 있어요`;
     case 'TOO_MANY': return `${r.name}: 첨부는 최대 ${MAX_NOTICE_ATTACHMENTS}개까지예요`;
+    case 'TYPE': return `${r.name}: 사진, 한글·워드·엑셀·파워포인트·PDF·텍스트·CSV·ZIP 파일만 올릴 수 있어요`;
     default: return `${r.name}: 빈 파일이에요`;
   }
 }

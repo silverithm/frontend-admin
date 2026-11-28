@@ -67,3 +67,12 @@ test('붙여넣기를 가로채는 때 — 사진만 올 때, 글이 같이 오�
   assert.equal(shouldCaptureImagePaste(['text/plain'], 0), false);
   assert.equal(shouldCaptureImagePaste([], 0), false);
 });
+
+test('서버가 받는 형식만 — 사진과 문서·압축', async () => {
+  const { isAllowedAttachment, admitAttachments: admit } = await import('./noticeAttachments.ts');
+  assert.equal(isAllowedAttachment({ name: 'a.hwpx', type: '' }), true);
+  assert.equal(isAllowedAttachment({ name: 'a.ZIP', type: 'application/zip' }), true);
+  assert.equal(isAllowedAttachment({ name: 'a.heic', type: '' }), true);
+  assert.equal(isAllowedAttachment({ name: 'a.exe', type: 'application/x-msdownload' }), false);
+  assert.deepEqual(admit(0, [{ name: 'a.exe', size: 5, type: '' }]).rejected.map((r) => r.reason), ['TYPE']);
+});
