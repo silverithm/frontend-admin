@@ -8,6 +8,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 
+import MemberAvatar from '@/components/MemberAvatar';
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
 import type { Team } from '@/lib/teams';
 
@@ -60,9 +61,12 @@ export function MemberTeamDialog({ target, teams, isSaving, onClose, onSave }: P
         content={
           <LayoutContent>
             <VStack gap={3}>
-              <Text type="body" color="secondary">
-                <Text as="span" weight="bold" color="primary">{target.name}</Text>님{target.position ? ` · ${target.position}` : ''}
-              </Text>
+              <HStack gap={2} vAlign="center">
+                <MemberAvatar name={target.name} id={target.id} type="MEMBER" size={32} />
+                <Text type="body" color="secondary">
+                  <Text as="span" weight="bold" color="primary">{target.name}</Text>님{target.position ? ` · ${target.position}` : ''}
+                </Text>
+              </HStack>
               {teams.length === 0 ? (
                 <Text type="supporting" color="secondary">
                   아직 팀이 없어요. 회원 관리의 ‘팀’ 탭에서 먼저 팀을 만들어 주세요.

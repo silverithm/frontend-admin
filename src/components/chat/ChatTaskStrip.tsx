@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
-import { Avatar } from '@astryxdesign/core/Avatar';
 import { FiCheckCircle, FiUser, FiClipboard } from 'react-icons/fi';
 import { Loading } from '@/components/Loading';
+import MemberAvatar from '@/components/MemberAvatar';
 
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
 import {
@@ -214,7 +214,7 @@ function AssignDialog({
                     {(i === 0 && inTeam) && <div className="carev-mention-picker-head">{teamLabel}</div>}
                     {i > 0 && !inTeam && ordered[i - 1].inTeam && <div className="carev-mention-picker-head">그 밖의 참여자</div>}
                     <button type="button" className="carev-mention-picker-row" onClick={() => onPick(person)} aria-label={`${person.userName}에게 전달`}>
-                      <Avatar name={person.userName} size="small" />
+                      <MemberAvatar name={person.userName} id={person.userId} size="small" />
                       <Text type="body" weight="semibold">{person.userName}</Text>
                       {person.position && <Text type="supporting" color="secondary">{person.position}</Text>}
                     </button>

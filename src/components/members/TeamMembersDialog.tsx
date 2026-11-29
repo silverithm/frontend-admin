@@ -8,9 +8,9 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
-import { Avatar } from '@astryxdesign/core/Avatar';
 import { FiSearch } from 'react-icons/fi';
 
+import MemberAvatar from '@/components/MemberAvatar';
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
 import { buildPickerRows, type Team, type TeamPerson } from '@/lib/teams';
 
@@ -84,7 +84,7 @@ export function TeamMembersDialog({ team, teams, unassigned, isSaving, onClose, 
                         value={picked.has(person.memberId)}
                         onChange={(on: boolean) => toggle(person.memberId, on)}
                       />
-                      <Avatar name={person.name} size="small" />
+                      <MemberAvatar name={person.name} id={person.memberId} type="MEMBER" size="small" />
                       <Text type="body" weight="semibold">{person.name}</Text>
                       {person.position && <Text type="supporting" color="secondary">{person.position}</Text>}
                       {otherTeams.length > 0 && (

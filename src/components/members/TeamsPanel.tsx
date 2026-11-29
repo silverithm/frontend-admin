@@ -8,11 +8,11 @@ import { Button } from '@astryxdesign/core/Button';
 import { Badge } from '@astryxdesign/core/Badge';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Avatar } from '@astryxdesign/core/Avatar';
 import { Icon } from '@astryxdesign/core/Icon';
 import { FiPlus, FiChevronUp, FiChevronDown, FiUsers } from 'react-icons/fi';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import MemberAvatar from '@/components/MemberAvatar';
 import { OutlineDangerButton } from '@/components/ui/OutlineDangerButton';
 import { TeamMembersDialog } from '@/components/members/TeamMembersDialog';
 import {
@@ -35,7 +35,7 @@ interface Props {
 function PersonChip({ p, onClick }: { p: TeamPerson; onClick?: () => void }) {
   const body = (
     <>
-      <Avatar name={p.name} size="small" />
+      <MemberAvatar name={p.name} id={p.memberId} type="MEMBER" size="small" />
       <span className="carev-team-chip2-name">{p.name}</span>
       {p.position && <span className="carev-team-chip2-pos">{p.position}</span>}
     </>
