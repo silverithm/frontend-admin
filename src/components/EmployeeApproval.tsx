@@ -1135,7 +1135,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                 수밖에 없었다. 같은 자리에 같은 손잡이를 둔다. */}
             <Card padding={3}>
               <HStack gap={3} vAlign="end" hAlign="between" wrap="wrap">
-                <HStack gap={2} vAlign="end">
+                <HStack gap={2} vAlign="end" wrap="wrap">
                   <DateInput
                     label="시작일"
                     placeholder="시작일 선택"

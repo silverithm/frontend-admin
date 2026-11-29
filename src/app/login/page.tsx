@@ -216,6 +216,12 @@ export default function LoginPage() {
           setError('인증에 실패했습니다. 이메일과 비밀번호를 확인해주세요.');
         } else if (error.message.includes('500')) {
           setError('서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+        } else if (error instanceof TypeError) {
+          // fetch 자체가 실패(오프라인·연결 끊김) — 예전엔 '로그인 오류: Failed to fetch'가 그대로 떴다
+          setError('인터넷 연결을 확인한 뒤 다시 로그인해 주세요.');
+        } else if (/로그인 실패: 5\d\d/.test(error.message)) {
+          // 502·503·504 — 예전엔 '로그인 오류: 로그인 실패: 502 Bad Gateway'
+          setError('서버가 잠시 응답하지 않아요. 잠시 후 다시 로그인해 주세요.');
         } else {
           setError(`로그인 오류: ${error.message}`);
         }

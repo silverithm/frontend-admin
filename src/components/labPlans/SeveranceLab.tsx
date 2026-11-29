@@ -20,6 +20,7 @@ import { SeveranceIntro, SeveranceVerify } from './SeveranceNotes';
 import SeverancePrint from './SeverancePrint';
 import SeveranceTable from './SeveranceTable';
 import styles from './labPlans.module.css';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 export default function SeveranceLab() {
   const today = todayString();
@@ -45,7 +46,7 @@ export default function SeveranceLab() {
 
   const pick = (id: number | null) => {
     setActiveId(id);
-    if (id !== null) requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (id !== null) requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }));
   };
 
   const loading = profilesLoading || (linesLoading && lines.length === 0);

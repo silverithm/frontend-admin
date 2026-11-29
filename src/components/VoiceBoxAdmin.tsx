@@ -76,13 +76,15 @@ function VoiceBoxItemComponent({
   return (
     <div className="carev-row" style={{ padding: 'var(--spacing-4)' }}>
       <VStack gap={2}>
-        <HStack gap={2} vAlign="center" hAlign="between">
-          <HStack gap={2} vAlign="center">
+        <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+          {/* 좁은 폭(320px)에서는 상태·단추 묶음이 아랫줄로 내려가고 제목이 한 줄을 다 쓴다.
+              390px처럼 다 들어가는 폭에서는 예전처럼 한 줄 — 제목은 낱말 단위로만 꺾인다 */}
+          <HStack gap={2} vAlign="center" style={{ flex: '1 1 160px', minWidth: 0 }}>
             <Badge
               variant="neutral"
               label={item.type === 'GRIEVANCE' ? '고충·신고' : '건의'}
             />
-            <Text weight="semibold">{item.title}</Text>
+            <Text weight="semibold" className="carev-keep-all" style={{ minWidth: 0 }}>{item.title}</Text>
           </HStack>
           <HStack gap={2} vAlign="center">
             <Badge variant={STATUS_VARIANT[item.status] ?? 'neutral'} label={statusLabel(item)} />

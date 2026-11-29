@@ -25,6 +25,12 @@
   --carev-badge-error: light-dark(#d6343f, #ff705d);
 }
 
+/* Astryx <Text color="disabled">(#a3a3a3, 흰 바탕 2.52:1)를 파일명·날짜·'팀 없음'처럼 읽어야 하는 정보에 42곳 썼다.
+   실제로 꺼진 컨트롤에 쓴 곳은 없다(단추의 비활성 글자는 다른 클래스라 영향 없음). 한 단계 옅은 글씨 토큰으로 —
+   흰 바탕 4.74:1 (2026-11-30 웹 전수 조사, better-colors "Measure the rendered pair"). */
+.astryx-text.disabled,
+.astryx-heading.disabled { color: var(--carev-text-tertiary); }
+
 /* 전역 라이트 모드 고정 (Astryx light-dark() 토큰이 라이트값으로 해석되도록) */
 :root {
   color-scheme: light;
@@ -356,8 +362,9 @@ html {
 /* 줄바꿈 여부는 flex-basis로 정해진다 — 두 글자 남짓(글씨 크기×2.2)을 바탕으로 두고 남는 자리만큼 늘어나되
    글자 길이(max-content)를 넘지 않는다. 그래서 자리가 있으면 '요양…'처럼 말줄임으로라도 남는다. */
 .carev-cal-vacrole { flex: 1 1 calc(2.2 * var(--text-supporting-size)); min-width: 0; max-width: max-content; overflow: hidden; }
-/* 이름보다 한 단계 옅은 글씨(직무·+N). Astryx 'disabled'(#a3a3a3)는 흰 바탕 2.5:1이라 못 쓴다 — 4.74:1 */
-.carev-cal-vacrole-text { color: var(--carev-text-tertiary); }
+/* 이름보다 옅은 글씨(직무·+N). 승인 휴무 필(틸 페일 #cae1df) 위에도 놓이므로 tertiary(#737373, 필 위 3.47:1)가
+   아니라 secondary(#595959 — 흰 바탕 7.0:1, 필 위 5.12:1). 이름과는 굵기·자리로 구분된다(2026-11-30 웹 전수 조사). */
+.carev-cal-vacrole-text { color: var(--color-text-secondary); }
 /* 꽉 찬 빨간 배지(안 읽은 수·결재 수) — 흰 글자 대비를 4.5:1 위로 */
 .astryx-badge.error { background-color: var(--carev-badge-error); }
 
@@ -596,7 +603,7 @@ html {
 /* SeniorAbsenceManagement hover */
 .carev-seniorabs-row { background-color: var(--color-background-muted); }
 @media (hover: hover) { .carev-seniorabs-row:hover { background-color: var(--color-background-muted); } }
-.carev-seniorabs-day-absent { background-color: var(--color-error); color: var(--color-on-error); box-shadow: var(--shadow-med); }
+.carev-seniorabs-day-absent { background-color: var(--color-error); color: var(--color-on-error); }
 @media (hover: hover) { .carev-seniorabs-day-absent:hover { background-color: var(--color-icon-red); } }
 .carev-seniorabs-day { background-color: var(--color-background-muted); border: 1px solid var(--color-border); }
 @media (hover: hover) { .carev-seniorabs-day:hover { background-color: var(--color-background-surface); border-color: var(--color-border); } }
@@ -744,7 +751,7 @@ html {
 .carev-schedsearch-list { flex: 1; min-height: 0; overflow-y: auto; }
 .carev-schedsearch-month { position: sticky; top: 0; padding: var(--spacing-2) var(--spacing-6); background: var(--color-background-muted); border-bottom: 1px solid var(--color-border); }
 .carev-schedsearch-item { display: flex; align-items: center; gap: var(--spacing-3); width: 100%; min-height: 44px; padding: var(--spacing-2) var(--spacing-6); background: transparent; border: 0; border-bottom: 1px solid var(--color-border); text-align: left; cursor: pointer; }
-.carev-schedsearch-item:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-schedsearch-item:hover { background: var(--color-background-muted); } }
 .carev-schedsearch-item:focus-visible { outline: 2px solid var(--color-border-focus, currentColor); outline-offset: -2px; }
 .carev-schedsearch-date { flex-shrink: 0; min-width: 76px; }
 .carev-schedsearch-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -826,7 +833,6 @@ html {
 }
 .carev-annual-month-current {
   border-color: var(--color-text-accent);
-  box-shadow: var(--shadow-low);
 }
 .carev-annual-month-head {
   display: flex;
@@ -1051,7 +1057,7 @@ html {
   border-radius: var(--radius-full);
   font-size: var(--font-size-sm);
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.4;
 }
 .carev-wt-imp-red { background: var(--color-background-red); color: var(--color-text-red); }
 .carev-wt-imp-yellow { background: var(--color-background-yellow); color: var(--color-text-yellow); }
@@ -1535,12 +1541,9 @@ html {
 @media (hover: hover) { .carev-fchatroom-item:hover { background-color: var(--color-background-muted); } }
 @media (hover: hover) { .carev-fieldtype-option:hover { border-color: var(--color-border-teal); background: var(--color-background-teal); color: var(--color-text-accent); } }
 
-/* SubscriptionStatus 상태 점 pulse */
-@keyframes carev-substatus-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-.carev-substatus-dot-pulse { animation: carev-substatus-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+/* SubscriptionStatus 상태 점 — 예전엔 2초마다 깜빡였다(무한 반복). 하루 종일 켜 두는 사이드바에서
+   가만히 있는 화면이 계속 움직였다(DESIGN "가만히 있으면 그대로"). 점 색과 글자가 이미 상태를 말한다. */
+.carev-substatus-dot-pulse { animation: none; }
 
 /* CalendarSkeleton 반응형 */
 .carev-calskel-root { width: 100%; }
@@ -1944,7 +1947,7 @@ html {
   cursor: pointer;
   color: var(--color-text-primary);
 }
-.carev-richtext-color-btn:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-richtext-color-btn:hover { background: var(--color-background-muted); } }
 /* 상세 화면에서 리치 텍스트 본문 렌더 */
 .carev-richtext-view ul { list-style: disc; padding-left: 1.5em; margin: 0.4em 0; }
 .carev-richtext-view ol { list-style: decimal; padding-left: 1.5em; margin: 0.4em 0; }
@@ -1970,7 +1973,7 @@ html {
   font-size: 13px;
   cursor: pointer;
 }
-.carev-richtext-size-btn:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-richtext-size-btn:hover { background: var(--color-background-muted); } }
 .carev-richtext-size-menu {
   position: absolute;
   top: 100%;
@@ -1995,7 +1998,7 @@ html {
   text-align: left;
   cursor: pointer;
 }
-.carev-richtext-size-menu button:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-richtext-size-menu button:hover { background: var(--color-background-muted); } }
 
 /* 채팅 사진 묶음(격자) 칸 — 마우스를 올리면 살짝 어두워져 누를 수 있음을 알린다 */
 .carev-chat-gridphoto { transition: filter var(--duration-fast-min) var(--ease-standard); }
@@ -2031,8 +2034,10 @@ html {
     transition: background var(--duration-fast) var(--ease-standard);
 }
 
-.carev-dispatch-chip:hover {
-    background: var(--color-background-accent-muted, var(--color-background-muted));
+@media (hover: hover) {
+    .carev-dispatch-chip:hover {
+        background: var(--color-background-accent-muted, var(--color-background-muted));
+    }
 }
 
 .carev-dispatch-chip:active {
@@ -2127,7 +2132,8 @@ html {
 .carev-public-page { word-break: keep-all; overflow-wrap: break-word; }
 /* 블로그 카드 제목 — 두 줄 말줄임(maxLines)이 낱말 단위 줄바꿈을 풀어 '전자/결재'처럼 낱말 가운데서 끊겼다.
    낱말 단위로 끊고 두 줄 길이를 고르게(balance) 해 마지막 줄에 한두 글자만 남지 않게 한다. */
-.carev-public-page .carev-blog-card-title { word-break: keep-all; overflow-wrap: break-word; }
+.carev-public-page .carev-blog-card-title,
+.carev-public-page .carev-blog-card-excerpt { word-break: keep-all; overflow-wrap: break-word; }
 /* 공개 홈(설득하는 화면)만 — 테마는 제목 크기를 단계(level)로 정해 h1 22px·h2 19px·h3 16px였다.
    첫 화면 제목이 섹션 제목과 거의 같아 눈이 머물 곳이 없었다(크기 차 1.19배).
    h1은 39px까지, h2는 27px까지 키우고 큰 글씨는 자간을 살짝 좁힌다(-0.02em). 문구는 그대로. */
@@ -2431,7 +2437,7 @@ html {
 .carev-attend-matrix thead .carev-attend-namecell { z-index: 3; background: var(--color-background-muted); }
 .carev-attend-matrix .is-weekend { color: var(--color-text-red); }
 .carev-attend-cell { appearance: none; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; width: 100%; min-width: 52px; padding: var(--spacing-1) var(--spacing-1); line-height: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; }
-.carev-attend-cell:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-attend-cell:hover { background: var(--color-background-muted); } }
 .carev-attend-cell:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .carev-attend-cell .is-manual { color: var(--color-text-yellow); }
 .carev-attend-cell .is-empty { color: var(--color-text-disabled); }
@@ -2439,7 +2445,7 @@ html {
 /* ── 직원 팀 고르기 ───────────────────────────────────────── */
 .carev-team-chips { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
 .carev-team-chip { appearance: none; font: inherit; cursor: pointer; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 40px; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-element); border: 1px solid var(--color-border); background: var(--color-background-card); color: var(--color-text-primary); transition: background var(--duration-fast-min) var(--ease-standard), border-color var(--duration-fast-min) var(--ease-standard); }
-.carev-team-chip:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-team-chip:hover { background: var(--color-background-muted); } }
 .carev-team-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .carev-team-chip[data-selected="true"] { border-color: var(--color-accent); background: var(--color-accent-muted); color: var(--color-text-accent, var(--color-accent)); font-weight: var(--font-weight-semibold); }
 .carev-team-chip-hint { font-size: var(--font-size-xs, 11px); font-weight: var(--font-weight-regular); color: var(--color-text-secondary); }
@@ -2451,14 +2457,14 @@ html {
 .carev-notice-tray-item { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; padding: var(--spacing-1) var(--spacing-2) var(--spacing-1) var(--spacing-1); border: 1px solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); }
 .carev-notice-tray-item[data-status="uploading"] { opacity: 0.7; }
 .carev-notice-tray-item[data-status="error"] { border-color: var(--color-text-red); }
-.carev-notice-tray-thumb { width: 44px; height: 44px; flex: none; object-fit: cover; border-radius: var(--radius-inner); background: var(--color-background-muted); }
+.carev-notice-tray-thumb { width: 44px; height: 44px; flex: none; object-fit: cover; border-radius: var(--radius-inner); background: var(--color-background-muted); outline: 1px solid rgb(0 0 0 / 0.1); outline-offset: -1px; }
 .carev-notice-tray-file { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-inner); background: var(--color-background-muted); }
 .carev-notice-tray-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .carev-notice-tray-name { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .carev-notice-tray-sub { font-size: var(--font-size-xs, 11px); color: var(--color-text-secondary); display: inline-flex; align-items: center; gap: 4px; }
 .carev-notice-tray-item[data-status="error"] .carev-notice-tray-sub { color: var(--color-text-red); }
 .carev-notice-tray-remove { appearance: none; border: 0; background: transparent; color: var(--color-text-secondary); cursor: pointer; width: 32px; height: 32px; flex: none; border-radius: var(--radius-inner); display: inline-flex; align-items: center; justify-content: center; }
-.carev-notice-tray-remove:hover { background: var(--color-background-muted); color: var(--color-text-primary); }
+@media (hover: hover) { .carev-notice-tray-remove:hover { background: var(--color-background-muted); color: var(--color-text-primary); } }
 .carev-notice-tray-remove:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .carev-notice-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--spacing-2); width: 100%; }
 .carev-notice-photo { appearance: none; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-element); overflow: hidden; background: var(--color-background-muted); cursor: zoom-in; aspect-ratio: 4 / 3; display: block; }
@@ -2466,7 +2472,7 @@ html {
 .carev-notice-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .carev-notice-files { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: var(--spacing-1); }
 .carev-notice-filerow { appearance: none; font: inherit; width: 100%; cursor: pointer; display: flex; align-items: center; gap: var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); border: 1px solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); color: var(--color-text-primary); text-decoration: none; min-height: 44px; }
-.carev-notice-filerow:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-notice-filerow:hover { background: var(--color-background-muted); } }
 .carev-notice-filerow:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* ── 채팅: 호출(@) 칩 — 시안 B(옅은 바탕 칩) ─────────────────── */
@@ -2500,22 +2506,22 @@ html {
 /* ── 채팅: 팀 호출 업무 띠 ─────────────────────────────────── */
 .carev-task-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-2); margin-top: var(--spacing-2); padding-top: var(--spacing-2); border-top: 1px solid var(--color-border); font-size: var(--font-size-sm); line-height: 1.3; }
 .carev-task-footer[data-mine="true"] { border-top-color: rgba(255, 255, 255, 0.22); }
-.carev-task-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 var(--spacing-2) 0 6px; border-radius: 999px; font-size: 12.5px; font-weight: var(--font-weight-semibold); background: var(--color-background-muted); color: var(--color-text-secondary); }
+.carev-task-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 var(--spacing-2) 0 6px; border-radius: 999px; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); background: var(--color-background-muted); color: var(--color-text-secondary); }
 .carev-task-pill[data-status="ASSIGNED"] { background: color-mix(in srgb, var(--color-accent) 13%, transparent); color: var(--color-accent); }
 .carev-task-pill[data-status="DONE"] { background: var(--color-success-muted); color: var(--color-success); }
 .carev-task-footer[data-mine="true"] .carev-task-pill { background: rgba(255, 255, 255, 0.18); color: var(--color-on-accent); }
 .carev-task-actions { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--spacing-1) var(--spacing-2); margin-left: auto; }
 .carev-task-btn { appearance: none; font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); cursor: pointer; min-height: 28px; padding: 0 var(--spacing-3); border-radius: 999px; border: 1px solid var(--color-accent); background: transparent; color: var(--color-accent); }
-.carev-task-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+@media (hover: hover) { .carev-task-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 10%, transparent); } }
 .carev-task-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .carev-task-btn:disabled { opacity: 0.6; cursor: default; }
 .carev-task-btn[data-primary="true"] { background: var(--color-accent); color: var(--color-on-accent); }
-.carev-task-btn[data-primary="true"]:hover:not(:disabled) { background: var(--color-accent); filter: brightness(0.94); }
+@media (hover: hover) { .carev-task-btn[data-primary="true"]:hover:not(:disabled) { background: var(--color-accent); filter: brightness(0.94); } }
 .carev-task-btn[data-quiet="true"] { border-color: transparent; background: transparent; font-weight: var(--font-weight-regular); padding: 0 var(--spacing-1); color: var(--color-text-secondary); }
 .carev-task-btn[data-quiet="true"]:hover:not(:disabled), .carev-task-btn[data-quiet="true"]:focus-visible { text-decoration: underline; text-underline-offset: 2px; background: transparent; }
 .carev-task-footer[data-mine="true"] .carev-task-btn { border-color: rgba(255, 255, 255, 0.85); color: var(--color-on-accent); }
-.carev-task-footer[data-mine="true"] .carev-task-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
-.carev-task-footer[data-mine="true"] .carev-task-btn[data-primary="true"] { background: rgba(255, 255, 255, 0.95); color: #0f766e; border-color: transparent; }
+@media (hover: hover) { .carev-task-footer[data-mine="true"] .carev-task-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); } }
+.carev-task-footer[data-mine="true"] .carev-task-btn[data-primary="true"] { background: rgba(255, 255, 255, 0.95); color: var(--color-accent); border-color: transparent; }
 .carev-task-footer[data-mine="true"] .carev-task-btn[data-quiet="true"] { border-color: transparent; color: rgba(255, 255, 255, 0.85); }
 /* 호출 후보 목록 */
 .carev-mention-picker { position: absolute; bottom: 100%; left: var(--spacing-4); right: var(--spacing-4); margin-bottom: var(--spacing-1); z-index: 40; max-height: 320px; overflow-y: auto; background: var(--color-background-card); border: 1px solid var(--color-border); border-radius: var(--radius-element); box-shadow: var(--shadow-high); }
@@ -2530,17 +2536,17 @@ html {
 .carev-team-chip2-name { font-weight: var(--font-weight-semibold); white-space: nowrap; }
 .carev-team-chip2-pos { color: var(--color-text-secondary); white-space: nowrap; }
 .carev-team-chip2[data-action="true"] { cursor: pointer; transition: background var(--duration-fast-min) var(--ease-standard), border-color var(--duration-fast-min) var(--ease-standard); }
-.carev-team-chip2[data-action="true"]:hover { background: var(--color-background-muted); border-color: var(--color-border-emphasized); }
+@media (hover: hover) { .carev-team-chip2[data-action="true"]:hover { background: var(--color-background-muted); border-color: var(--color-border-emphasized); } }
 .carev-team-chip2[data-action="true"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .carev-team-picker { display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; margin: 0 calc(var(--spacing-3) * -1); }
 .carev-team-picker-row { display: flex; align-items: center; gap: var(--spacing-2); min-height: 44px; padding: var(--spacing-2) var(--spacing-3); cursor: pointer; }
-.carev-team-picker-row:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-team-picker-row:hover { background: var(--color-background-muted); } }
 .carev-task-confirm { display: inline-flex; align-items: center; gap: var(--spacing-1); flex-wrap: wrap; font-size: var(--font-size-sm); }
 
 /* 채팅 입력창 위 '업무로 등록' 칩 */
 .carev-astask { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); padding: var(--spacing-2) var(--spacing-4) 0; border-top: 1px solid var(--color-border); }
 .carev-astask-chip { appearance: none; font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); display: inline-flex; align-items: center; gap: var(--spacing-1); min-height: 32px; padding: 2px var(--spacing-3); border-radius: var(--radius-full, 999px); border: 1px solid var(--color-border-emphasized); background: var(--color-background-card); color: var(--color-text-primary); cursor: pointer; }
-.carev-astask-chip:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-astask-chip:hover { background: var(--color-background-muted); } }
 .carev-astask-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .carev-astask-chip[data-on="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
 .carev-astask-hint { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
@@ -2549,18 +2555,35 @@ html {
 .carev-due { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-1); }
 .carev-due-label { font-size: var(--font-size-sm); color: var(--color-text-secondary); margin-right: var(--spacing-1); }
 .carev-due-chip { appearance: none; font: inherit; font-size: var(--font-size-sm); min-height: 28px; padding: 0 var(--spacing-3); border-radius: 999px; border: 1px solid var(--color-border-emphasized); background: var(--color-background-card); color: var(--color-text-primary); cursor: pointer; }
-.carev-due-chip:hover { background: var(--color-background-muted); }
+@media (hover: hover) { .carev-due-chip:hover { background: var(--color-background-muted); } }
 .carev-due-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .carev-due-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--color-accent) 13%, transparent); border-color: var(--color-accent); color: var(--color-accent); font-weight: var(--font-weight-semibold); }
 .carev-due-date { position: relative; display: inline-flex; }
 .carev-due-input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .carev-maketask { display: flex; flex-direction: column; gap: var(--spacing-3); }
 .carev-maketask-preview { margin: 0; padding: var(--spacing-2) var(--spacing-3); border-left: 2px solid var(--color-border-emphasized); color: var(--color-text-secondary); font-size: var(--font-size-sm); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.carev-task-due { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--spacing-2); border-radius: 999px; font-size: 12.5px; color: var(--color-text-secondary); }
+.carev-task-due { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--spacing-2); border-radius: 999px; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
 .carev-task-due[data-overdue="true"] { color: var(--color-error, #b3261e); font-weight: var(--font-weight-semibold); }
 .carev-task-footer[data-mine="true"] .carev-task-due { color: rgba(255, 255, 255, 0.9); }
 .carev-task-footer[data-mine="true"] .carev-task-due[data-overdue="true"] { color: #ffd5d0; }
 .carev-task-left { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-1); min-width: 0; }
 button.carev-task-pill { appearance: none; font-family: inherit; border: 0; cursor: pointer; }
-button.carev-task-pill:hover { filter: brightness(0.96); }
+@media (hover: hover) { button.carev-task-pill:hover { filter: brightness(0.96); } }
 button.carev-task-pill:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+/* ── 2026-11-30 웹 전수 조사(jakubkrehel/skills interfaces 1.23.0) ───────────────────────── */
+/* 본문으로 건너뛰기 — 키보드 첫 정지점. 평소엔 화면 밖, 포커스를 받을 때만 왼쪽 위에 보인다(2.4.1 Bypass Blocks). */
+.carev-skip {
+  position: fixed; left: var(--spacing-2); top: var(--spacing-2); z-index: 10000;
+  padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-inner);
+  background: var(--color-accent); color: var(--color-on-accent);
+  font-weight: var(--font-weight-semibold); text-decoration: none;
+  transform: translateY(calc(-100% - var(--spacing-4)));
+}
+.carev-skip:focus-visible { transform: none; outline: 2px solid var(--color-on-accent); outline-offset: -4px; }
+/* 사진 가장자리 — 흰 바탕을 찍은 서류 사진이 흰 말풍선·카드에서 경계가 사라졌다. 박스 크기를 바꾸지 않는
+   안쪽 1px 윤곽(검정 10%). 서명·직인처럼 투명한 그림에는 달지 않는다(better-ui "Image outlines"). */
+.carev-photo { outline: 1px solid rgb(0 0 0 / 0.1); outline-offset: -1px; }
+/* 좁은 폭에서 표를 짓누르지 않고 표 안에서 가로로 밀리게 한다 — 최소 폭을 표 자체에 주어야 Astryx 표의
+   스크롤 상자가 화면 폭에 맞고, 끝에 붙인(sticky) 단추 칸이 화면 오른쪽에 보인다(회원 관리 가입 신청·종사자 표). */
+.carev-table-minw .astryx-base-table { min-width: 640px; }

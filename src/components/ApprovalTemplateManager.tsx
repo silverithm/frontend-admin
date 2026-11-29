@@ -786,6 +786,7 @@ export default function ApprovalTemplateManager({
             <Loading label="기본 양식을 준비하는 중..." />
           ) : templates.length > 0 ? (
             <div style={{ overflowX: 'auto' }}>
+              <div style={{ minWidth: 880 }}>
               <Table hasHover dividers="rows">
                 <thead>
                   {/* 열 너비를 정하지 않으면 모든 열이 같은 폭으로 나뉘어, 아이콘 네 개가 든
@@ -983,6 +984,7 @@ export default function ApprovalTemplateManager({
                   ))}
                 </tbody>
               </Table>
+              </div>
               {/* 필터 결과가 비었을 때 — 표 머리글만 남으면 왜 비었는지 알 수 없다 */}
               {filteredTemplates.length === 0 && (
                 <div style={{ padding: 'var(--spacing-10) var(--spacing-6)' }}>

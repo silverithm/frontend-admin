@@ -1154,7 +1154,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                             color: stat.tone === 'alert' && stat.value > 0 ? 'var(--color-text-red)' : undefined,
                           }}
                         >
-                          <Text type="large" weight="bold" color={stat.tone === 'alert' && stat.value > 0 ? 'inherit' : 'primary'}>
+                          <Text type="large" weight="bold" hasTabularNumbers color={stat.tone === 'alert' && stat.value > 0 ? 'inherit' : 'primary'}>
                             {/* 처음 보일 때만 0에서 값까지 센다(400ms). 갱신·동작 줄이기·0은 바로 값 */}
                             <CountUp value={stat.value} />
                           </Text>
@@ -1721,7 +1721,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                           // 격자선 — 마지막 열·마지막 주는 바깥 테두리와 겹치므로 긋지 않는다
                           borderRight: dayOfWeek === 6 ? 'none' : GRID_LINE,
                           borderBottom: isLastWeek ? 'none' : GRID_LINE,
-                          opacity: inMonth ? 1 : 0.4,
+                          opacity: inMonth ? 1 : 0.6,
                           cursor: !inMonth ? 'default' : 'pointer',
                         }}
                         disabled={!inMonth}
@@ -1781,7 +1781,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                                 />
                               ))}
                               {!isCalExpanded && scheduleCount > 3 && (
-                                <span style={{ fontSize: 'var(--font-size-3xs)', fontWeight: 'var(--font-weight-bold)', lineHeight: 'var(--text-display-1-leading)', color: 'var(--color-text-gray)' }}>+{scheduleCount - 3}</span>
+                                <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-bold)', lineHeight: 'var(--text-display-1-leading)', color: 'var(--color-text-gray)' }}>+{scheduleCount - 3}</span>
                               )}
                             </div>
                             {/* 데스크탑: 일정 제목은 주 단위 바 오버레이가 그린다(여러 날 일정을 한 줄로 잇기 위해).
@@ -1791,7 +1791,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                               // 바 위에서도 읽히게 한다. 안 그러면 "숨은 일정이 있다"는 표시 자체가 숨는다.
                               <div className="carev-dash-cal-chips" style={{ position: 'relative', zIndex: 1, marginTop: 'auto', justifyContent: 'flex-start', width: `calc(${schedulePaneFraction(pane) * 100}% - var(--spacing-1))` }}>
                                 {/* 문구는 월간일정 달력과 같게 — 같은 뜻인데 다르게 적으면 다른 수로 읽힌다 */}
-                                <span style={{ fontSize: 'var(--font-size-3xs)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-text-gray)', background: 'var(--color-background-card)', borderRadius: 'var(--radius-inner)', padding: '0 var(--spacing-0-5)' }}>
+                                <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-text-gray)', background: 'var(--color-background-card)', borderRadius: 'var(--radius-inner)', padding: '0 var(--spacing-0-5)' }}>
                                   +{hiddenCount}개
                                 </span>
                               </div>
@@ -1979,7 +1979,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                         )}
                         {/* 담당자 사진 + 이름(2026-11-16) */}
                         {schedule.managerName && (
-                          <div style={{ marginTop: 'var(--spacing-1-5)', fontSize: 13 }}>
+                          <div style={{ marginTop: 'var(--spacing-1-5)', fontSize: 'var(--font-size-base)' }}>
                             <MemberName
                               name={schedule.managerName}
                               id={schedule.managerId}

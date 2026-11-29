@@ -19,6 +19,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Popover } from "@astryxdesign/core/Popover";
+import { DropdownMenu, type DropdownMenuOption } from "@astryxdesign/core/DropdownMenu";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
@@ -30,6 +31,7 @@ import {
   IconPencil,
   IconArrowBackUp,
   IconGripVertical,
+  IconArrowsExchange,
 } from "@tabler/icons-react";
 import type {
   DispatchAssignmentOverride,
@@ -454,6 +456,7 @@ export default function DispatchBoard({
                     key={rd.routeId}
                     dispatch={rd}
                     isEditing={isEditing}
+                    allDispatches={dispatches}
                     onMove={moveSenior}
                   />
                 ))}
@@ -504,10 +507,12 @@ interface DragPayload {
 function RouteBlock({
   dispatch: rd,
   isEditing,
+  allDispatches,
   onMove,
 }: {
   dispatch: RouteDispatch;
   isEditing: boolean;
+  allDispatches: RouteDispatch[];
   onMove: (
     seniorId: string,
     routeId: string,
@@ -642,30 +647,18 @@ function RouteBlock({
                     }}
                   >
                     {group.seniors.map((senior) => (
-                      <span
+                      <DispatchChip
                         key={senior.id}
-                        draggable
-                        onDragStart={(event) => {
-                          event.dataTransfer.effectAllowed = "move";
-                          event.dataTransfer.setData(
-                            "application/x-carev-senior",
-                            JSON.stringify({ seniorId: senior.id, name: senior.name } as DragPayload)
-                          );
-                        }}
+                        senior={senior}
+                        currentRouteId={rd.routeId}
+                        currentTripOrder={group.tripOrder}
+                        highlighted={dropHint === `s${senior.id}`}
+                        allDispatches={allDispatches}
+                        onMove={onMove}
                         onDragOver={(event) => allowDrop(event, `s${senior.id}`)}
                         onDragLeave={() => setDropHint(null)}
                         onDrop={(event) => handleDrop(event, group.tripOrder, senior.id)}
-                        className="carev-dispatch-chip"
-                        style={{
-                          borderLeft:
-                            dropHint === `s${senior.id}`
-                              ? "2px solid var(--color-accent)"
-                              : "2px solid transparent",
-                        }}
-                      >
-                        <Icon icon={IconGripVertical} size="xsm" color="inherit" />
-                        {senior.name}
-                      </span>
+                      />
                     ))}
                   </div>
                 ) : (
@@ -683,5 +676,117 @@ function RouteBlock({
         )}
       </VStack>
     </Card>
+  );
+}
+
+/**
+ * 끌 수 있는 어르신 칩 + "옮기기" 메뉴.
+ * 끌기만으로는 키보드·터치패드·손 떨림이 있는 사용자가 옮길 수 없어(WCAG 2.5.7),
+ * 같은 이동 함수(onMove)를 부르는 메뉴를 칩에 붙였다. 밀도를 위해 단추는
+ * 칩에 마우스를 올리거나 포커스가 들어올 때(또는 칩을 눌렀을 때)만 폭을 차지한다.
+ */
+function DispatchChip({
+  senior,
+  currentRouteId,
+  currentTripOrder,
+  highlighted,
+  allDispatches,
+  onMove,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+}: {
+  senior: Senior;
+  currentRouteId: string;
+  currentTripOrder: TripOrder | undefined;
+  highlighted: boolean;
+  allDispatches: RouteDispatch[];
+  onMove: (
+    seniorId: string,
+    routeId: string,
+    tripOrder: TripOrder | undefined,
+    beforeSeniorId: string | null
+  ) => void;
+  onDragOver: (event: React.DragEvent) => void;
+  onDragLeave: () => void;
+  onDrop: (event: React.DragEvent) => void;
+}) {
+  const [active, setActive] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const show = active || menuOpen;
+
+  // 운행하는 차마다 회차별로 한 항목 — 지금 있는 자리는 비활성
+  const items: DropdownMenuOption[] = allDispatches
+    .filter((d) => d.status !== "운행없음" && d.status !== "휴일")
+    .map((d) => {
+      const name = d.driver?.vehicleName?.trim() || d.routeName;
+      const targets: { tripOrder: TripOrder | undefined; label: string }[] =
+        d.tripGroups.length === 0
+          ? [{ tripOrder: undefined, label: `${name}로 옮기기` }]
+          : d.tripGroups.map((g) => ({
+              tripOrder: g.tripOrder,
+              label: g.tripOrder ? `${name} ${g.tripOrder}차로 옮기기` : `${name}로 옮기기`,
+            }));
+      return {
+        type: "section" as const,
+        title: name,
+        items: targets.map((t) => ({
+          label: t.label,
+          isDisabled: d.routeId === currentRouteId && t.tripOrder === currentTripOrder,
+          onClick: () => onMove(senior.id, d.routeId, t.tripOrder, null),
+        })),
+      };
+    });
+
+  return (
+    <span
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(
+          "application/x-carev-senior",
+          JSON.stringify({ seniorId: senior.id, name: senior.name } as DragPayload)
+        );
+      }}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      onMouseEnter={() => setActive(true)}
+      onMouseLeave={() => setActive(false)}
+      onFocus={() => setActive(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setActive(false);
+      }}
+      onClick={() => setActive(true)}
+      className="carev-dispatch-chip"
+      style={{
+        borderLeft: highlighted ? "2px solid var(--color-accent)" : "2px solid transparent",
+      }}
+    >
+      <Icon icon={IconGripVertical} size="xsm" color="inherit" />
+      {senior.name}
+      <span
+        style={{
+          display: "inline-flex",
+          width: show ? 22 : 0,
+          overflow: show ? "visible" : "hidden",
+        }}
+      >
+        <DropdownMenu
+          onOpenChange={setMenuOpen}
+          menuWidth={200}
+          button={{
+            label: `${senior.name} 옮기기`,
+            tooltip: `${senior.name} 옮기기`,
+            variant: "ghost",
+            size: "sm",
+            icon: <Icon icon={IconArrowsExchange} size="xsm" />,
+            isIconOnly: true,
+            style: { height: 22, minWidth: 22, padding: 0 },
+          }}
+          items={items}
+        />
+      </span>
+    </span>
   );
 }

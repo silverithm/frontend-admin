@@ -132,7 +132,6 @@ const EMPTY_CELL_STYLE: CSSProperties = {
 const CARD_STYLE: CSSProperties = {
   background: 'var(--color-background-card)',
   borderRadius: 'var(--radius-element)',
-  boxShadow: 'var(--shadow-low)',
   border: '1px solid var(--color-border)',
   overflow: 'hidden',
 };
@@ -1330,7 +1329,8 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
           position: 'relative',
           textAlign: 'left',
           transition: 'background var(--duration-fast)',
-          opacity: !isCurrentMonth ? 0.3 : 1,
+          // 이전·다음 달 칸 — 0.3이면 날짜가 1.7:1이라 읽히지 않았다. 0.6이면 #171717 날짜가 흰 바탕 4.6:1
+          opacity: !isCurrentMonth ? 0.6 : 1,
           cursor: isCurrentMonth ? 'pointer' : 'default',
           background: isCurrentMonth && statusColors.bg ? statusColors.bg : undefined,
           boxShadow: isToday(date) ? 'inset 0 0 0 2px var(--color-border-teal)' : undefined,
@@ -1413,7 +1413,7 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
           // 'all'은 .carev-schedcal-cell의 스코프된 전이(background, box-shadow)를 인라인이 항상 이겨서 덮어썼다.
           // 실제로 바뀌는 두 속성만 같은 지속시간으로 맞춘다.
           transition: 'background var(--duration-fast-min) var(--ease-standard), box-shadow var(--duration-fast-min) var(--ease-standard)',
-          opacity: !isCurrentMonth ? 0.3 : 1,
+          opacity: !isCurrentMonth ? 0.6 : 1,
           background: isSelected ? 'var(--color-background-teal)' : undefined,
           boxShadow: isSelected ? 'inset 0 0 0 2px var(--color-border-teal)' : undefined,
         }}
@@ -1985,7 +1985,7 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
                                 )}
                                 {/* 담당자 사진 + 이름(2026-11-16 — 목록에서 누구 일인지 바로 보이게) */}
                                 {schedule.managerName && (
-                                  <div style={{ marginTop: 'var(--spacing-1-5)', fontSize: 13 }}>
+                                  <div style={{ marginTop: 'var(--spacing-1-5)', fontSize: 'var(--font-size-base)' }}>
                                     <MemberName
                                       name={schedule.managerName}
                                       id={schedule.managerId}
@@ -2450,7 +2450,7 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
                         </Text>
                       )}
                       {selectedSchedule.isCompleted && (selectedSchedule.completedByName || selectedSchedule.completedAt) && (
-                        <div style={{ marginTop: 2, fontSize: 13 }}>
+                        <div style={{ marginTop: 2, fontSize: 'var(--font-size-base)' }}>
                           {selectedSchedule.completedByName ? (
                             <MemberName
                               name={selectedSchedule.completedByName}
@@ -2580,7 +2580,7 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
                                     <div className="carev-task-text" data-done={task.isCompleted ? 'true' : undefined}>
                                       <Text type="body" weight="medium" color="primary"><span className="carev-strike">{task.content}</span></Text>
                                     </div>
-                                    <div style={{ marginTop: 'var(--spacing-1-5)', fontSize: 13 }}>
+                                    <div style={{ marginTop: 'var(--spacing-1-5)', fontSize: 'var(--font-size-base)' }}>
                                       <HStack gap={2} vAlign="center" wrap="wrap">
                                         {task.assigneeName ? (
                                           <MemberName name={task.assigneeName} id={task.assigneeMemberId} type="MEMBER" size={20} />

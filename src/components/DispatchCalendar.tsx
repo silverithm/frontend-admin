@@ -15,7 +15,6 @@ import {
   isWeekend,
 } from "date-fns";
 import { ko } from "date-fns/locale";
-import { motion } from "framer-motion";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -37,7 +36,6 @@ const CARD_STYLE: CSSProperties = {
   position: "relative",
   background: 'var(--color-background-card)',
   borderRadius: 'var(--radius-element)',
-  boxShadow: 'var(--shadow-low)',
   border: "1px solid var(--color-border)",
   padding: 'var(--spacing-6)',
 };
@@ -222,11 +220,9 @@ export default function DispatchCalendar({
           };
 
           return (
-            <motion.button
+            <button
               key={dateStr}
               onClick={() => onDateSelect(day)}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
               disabled={!isCurrentMonth}
               style={{
                 position: "relative",
@@ -234,7 +230,7 @@ export default function DispatchCalendar({
                 padding: 'var(--spacing-2)',
                 borderRadius: 'var(--radius-inner)',
                 textAlign: "left",
-                transition: 'all var(--duration-fast)',
+                transition: 'background-color var(--duration-fast-min) var(--ease-standard)',
                 background: isCurrentMonth ? statusColors.bg : 'var(--color-background-muted)',
                 border: `1px solid ${isCurrentMonth ? statusColors.border : "var(--color-border)"}`,
                 boxShadow: isToday
@@ -296,7 +292,7 @@ export default function DispatchCalendar({
                   <Text type="supporting" color="disabled">미설정</Text>
                 </div>
               )}
-            </motion.button>
+            </button>
           );
         })}
       </div>

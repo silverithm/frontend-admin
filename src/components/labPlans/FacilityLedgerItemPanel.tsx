@@ -13,6 +13,7 @@ import FacilityLedgerLogList from './FacilityLedgerLogList';
 import { useItemLogs } from './FacilityLedgerLoad';
 import { itemHints } from './FacilityLedgerNotes';
 import styles from './facilityLedger.module.css';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 interface Props {
   item: FacilityItem;
@@ -44,7 +45,7 @@ export default function FacilityLedgerItemPanel({ item, profile, today, onLogs, 
     const go = () => {
       setEditing(l);
       setFormKey((k) => k + 1);
-      if (l) setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+      if (l) setTimeout(() => formRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' }), 0);
     };
     if (!guard(go)) go();
   };

@@ -25,6 +25,7 @@ import { DIRECTION_LABEL, DRIVER_KEY, ESCORT_KEY, LOG_NOTE_MAX, MAX_RIDERS, draf
 import type { LogDraft, RiderDraft } from './TransportDraft';
 import styles from './labRecords.module.css';
 import own from './Transport.module.css';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 interface Props {
   date: string;
@@ -99,7 +100,7 @@ export default function TransportLogEditor(props: Props) {
     if (riderBoxRef.current?.contains(document.activeElement)) return;
     const nextUp = draft.riders.find((r) => !isRiderDone(r, direction));
     const el = nextUp ? rowRefs.current.get(nextUp.elderlyId) : null;
-    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
   }, [draft.riders, direction]);
   const outsideRiders = draft.riders.filter((r) => !elders.some((e) => e.id === r.elderlyId));
 

@@ -19,6 +19,7 @@ import TransportLogList from './TransportLogList';
 import TransportLogSheet from './TransportLogSheet';
 import styles from './labRecords.module.css';
 import own from './Transport.module.css';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 interface Props {
   vehicles: TransportVehicle[];
@@ -58,11 +59,11 @@ export default function TransportLogView({ vehicles, staff, staffError, elders, 
   const edit = (log: TransportLog) => {
     setDirection(log.direction);
     setPickedVehicle(log.vehicleNo);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
   const pickDate = (next: string) => {
     setDate(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
   const ready = !baseLoading && !logs.isLoading && !attendance.isLoading && date !== '' && vehicleNo !== '';
 

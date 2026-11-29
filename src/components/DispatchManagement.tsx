@@ -25,7 +25,7 @@ import DispatchCalendar from "./DispatchCalendar";
 import DispatchSettings from "./DispatchSettings";
 import DispatchBoard from "./DispatchBoard";
 import DispatchAttendancePanel from "./DispatchAttendancePanel";
-import { duration } from '@/theme/motion';
+import { duration, easeStandard } from '@/theme/motion';
 
 interface DispatchManagementProps {
   onNotification: (message: string, type: "success" | "error" | "info") => void;
@@ -253,14 +253,13 @@ export default function DispatchManagement({ onNotification }: DispatchManagemen
 
       {/* 메인 컨텐츠 */}
       {!isSettingsEmpty && (
-        <AnimatePresence mode="wait">
+        <AnimatePresence>
           {activeSubTab === "board" && (
             <motion.div
               key="board"
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: duration.fast }}
+              transition={{ duration: 0.2, ease: easeStandard }}
             >
               <div className="carev-dispatch-board-layout">
                 <DispatchBoard
@@ -294,10 +293,9 @@ export default function DispatchManagement({ onNotification }: DispatchManagemen
           {activeSubTab === "calendar" && (
             <motion.div
               key="calendar"
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: duration.fast }}
+              transition={{ duration: 0.2, ease: easeStandard }}
             >
               <DispatchCalendar
                 currentDate={currentDate}

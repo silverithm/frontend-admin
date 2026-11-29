@@ -861,7 +861,6 @@ export function FloatingChatMessages({
                             border: reaction.myReaction ? "1px solid var(--color-accent)" : `1px solid ${C.border}`,
                             background: reaction.myReaction ? 'var(--color-accent-muted)' : 'var(--color-background-surface)',
                             color: reaction.myReaction ? 'var(--color-text-accent, var(--color-accent))' : 'var(--color-text-primary)',
-                            boxShadow: 'var(--shadow-low)',
                         }}
                     >
                         <span>{reaction.emoji}</span>

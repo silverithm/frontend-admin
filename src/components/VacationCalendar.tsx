@@ -41,6 +41,7 @@ import {
   type RoleLookup,
 } from '@/lib/roleUtils';
 import { duration } from '@/theme/motion';
+import { useAlert } from '@/components/Alert';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -98,6 +99,8 @@ const VacationCalendar: React.FC<VacationCalendarProps> = ({
   const matchesRoleFilter = (resolvedRole: string | null | undefined) =>
     isAllRoles || (resolvedRole != null && effectiveRoleFilters.includes(resolvedRole));
 
+  // 근무표 캡처 결과 알림 — 예전엔 손으로 만든 div를 body에 붙였다(스크린리더에 안 읽히고 다른 알림과 모양·자리가 달랐다)
+  const { showAlert } = useAlert();
   const [calendarData, setCalendarData] = useState<VacationData>({});
 
   const [isLoading, setIsLoading] = useState(true);
@@ -702,32 +705,10 @@ const VacationCalendar: React.FC<VacationCalendarProps> = ({
       link.href = dataUrl;
       link.click();
       
-      // 성공 메시지 표시
-      const successMessage = document.createElement('div');
-      successMessage.textContent = '캡처가 완료되었습니다!';
-      successMessage.style.cssText = 'position:fixed;top:80px;left:50%;transform:translateX(-50%);background:var(--color-success);color:var(--color-on-success);padding:var(--spacing-3) var(--spacing-6);border-radius:var(--radius-element);box-shadow:var(--shadow-med);z-index:500;transition:opacity var(--duration-medium-min) var(--ease-standard);';
-      document.body.appendChild(successMessage);
-      
-      setTimeout(() => {
-        successMessage.style.opacity = '0';
-        setTimeout(() => {
-          document.body.removeChild(successMessage);
-        }, 300);
-      }, 2000);
+      showAlert({ type: 'success', message: '캡처가 완료되었습니다!', duration: 2000 });
     } catch (error) {
       console.error('캡처 실패:', error);
-      // 실패 메시지 표시
-      const errorMessage = document.createElement('div');
-      errorMessage.textContent = '캡처에 실패했습니다. 다시 시도해주세요.';
-      errorMessage.style.cssText = 'position:fixed;top:80px;left:50%;transform:translateX(-50%);background:var(--color-error);color:var(--color-on-error);padding:var(--spacing-3) var(--spacing-6);border-radius:var(--radius-element);box-shadow:var(--shadow-med);z-index:500;transition:opacity var(--duration-medium-min) var(--ease-standard);';
-      document.body.appendChild(errorMessage);
-      
-      setTimeout(() => {
-        errorMessage.style.opacity = '0';
-        setTimeout(() => {
-          document.body.removeChild(errorMessage);
-        }, 300);
-      }, 3000);
+      showAlert({ type: 'error', message: '캡처에 실패했습니다. 다시 시도해주세요.', duration: 3000 });
     } finally {
       card?.classList.remove('carev-vaccal-capturing');
       setIsCapturing(false);
@@ -735,7 +716,7 @@ const VacationCalendar: React.FC<VacationCalendarProps> = ({
   };
 
   return (
-    <div className="carev-vaccal-card" style={{ width: '100%', background: 'var(--color-background-card)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-element)', boxShadow: 'var(--shadow-low)', overflow: 'hidden' }}>
+    <div className="carev-vaccal-card" style={{ width: '100%', background: 'var(--color-background-card)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-element)', overflow: 'hidden' }}>
       {showMonthError && (
         <div style={{ margin: 'var(--spacing-3)', padding: 'var(--spacing-3)', background: 'var(--color-background-red)', border: '1px solid var(--color-border-red)', borderRadius: 'var(--radius-inner)', color: 'var(--color-text-red)' }}>
           <VStack gap={0.5}>
@@ -923,7 +904,7 @@ const VacationCalendar: React.FC<VacationCalendarProps> = ({
               // 선택도 칸 전체를 칠하지 않고 테두리(border·boxShadow)로만 표시한다(#3)
               background: dayColor.bg,
               boxShadow: isSelected ? '0 0 0 2px var(--color-border-teal), 0 1px 2px rgba(0,0,0,0.05)' : undefined,
-              opacity: !isCurrentMonth ? 0.3 : (isPast && isCurrentMonth ? 0.7 : 1),
+              opacity: !isCurrentMonth ? 0.6 : (isPast && isCurrentMonth ? 0.7 : 1),
               overflow: isExpanded ? undefined : 'hidden',
               zIndex: isSelected ? 10 : undefined,
               ['--carev-cell-hover']: dayColor.hoverBg,

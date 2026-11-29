@@ -26,7 +26,7 @@ import {
     getMemberUsers,
     getPositions,
 } from "@/lib/apiService";
-import {AnimatePresence, LayoutGroup, motion, useAnimationControls} from "framer-motion";
+import {AnimatePresence, LayoutGroup, motion} from "framer-motion";
 import { spring } from "@/theme/springs";
 import "@/styles/shell.css";
 import { useBottomSheetDialog } from "@/hooks/useBottomSheetDialog";
@@ -47,6 +47,7 @@ import VoiceBoxAdmin from "@/components/VoiceBoxAdmin";
 import ExternalLinksNav from "@/components/ExternalLinksNav";
 import { ChatManagement } from "@/components/ChatManagement";
 import NoticeRollingBanner from "@/components/NoticeRollingBanner";
+import { withNextStep } from "@/lib/errorCopy";
 import { ChatRail } from "@/components/ChatRail/ChatRail";
 import { FloatingChat } from "@/components/FloatingChat/FloatingChat";
 import NotificationPopups from "@/components/NotificationPopups";
@@ -146,6 +147,11 @@ export default function AdminPage() {
     const sheetProps = useBottomSheetDialog();
     const router = useRouter();
     const [activeMainTab, setActiveMainTab] = useState<MainTab>("dashboard");
+    // 탭이 바뀌면 문서 제목도 따라 바꾼다 — 스크린리더·브라우저 탭·기록에서 지금 화면을 알 수 있게(포커스는 옮기지 않는다)
+    useEffect(() => {
+        const names: Record<string, string> = { plaza: '커뮤니티', dashboard: '대시보드', notice: '공지사항', chat: '채팅', schedule: '일정', approval: '전자결재', work: '근무조정', attendance: '출퇴근', voice: '고충·건의함', library: '자료실', members: '회원관리', tools: '편의기능', lab: '실험실' };
+        document.title = `${names[activeMainTab] ?? '관리'} | 케어브이`;
+    }, [activeMainTab]);
     /** 우측 레일에서 고른 대화방 — 채팅 탭이 열릴 때 이 방을 편다 */
     const [railRoomId, setRailRoomId] = useState<number | null>(null);
     /** 같은 방을 다시 지목해도 채팅 화면이 반응하도록 지목할 때마다 올린다 */
@@ -1173,7 +1179,7 @@ export default function AdminPage() {
         type: "success" | "error" | "info"
     ) => {
         // Astryx Toast는 'info'|'error' 두 타입만 지원한다 — success/info는 info로 매핑.
-        toast({ body: message, type: type === "error" ? "error" : "info" });
+        toast({ body: type === "error" ? withNextStep(message) : message, type: type === "error" ? "error" : "info" });
     }, [toast]);
 
     // 새 결재 도착·새 메시지는 예전에 여기서 검은 토스트로 띄웠다(1분 폴링). 이제 서버 알림함 → 오른쪽 위
@@ -1365,6 +1371,8 @@ export default function AdminPage() {
     ] as { key: ToolKey; label: string; icon: IconType }[]);
 
     return (
+        <>
+        <a className="carev-skip" href="#main-content">본문으로 건너뛰기</a>
         <div style={{ display: "flex", minHeight: "100vh", background: 'var(--color-background-muted)' }}>
             {/* 사이드바 (데스크탑) */}
             <aside className="carev-admin-sidebar" style={{ flexDirection: "column", width: 224, background: 'var(--color-background-card)', borderRight: "1px solid var(--color-border)", position: "fixed", top: 0, bottom: 0, left: 0, zIndex: 30 }}>
@@ -1561,7 +1569,7 @@ export default function AdminPage() {
             {/* 메인 콘텐츠 */}
             {/* 본문 + 우측 상시 채팅 레일 */}
             <div className="carev-admin-body">
-            <main className="carev-shell-main" style={{ flexGrow: 1, minWidth: 0, minHeight: 0, overflowY: "auto", padding: 'var(--spacing-4)', display: "flex", flexDirection: "column" }}>
+            <main id="main-content" tabIndex={-1} className="carev-shell-main" style={{ flexGrow: 1, minWidth: 0, minHeight: 0, overflowY: "auto", padding: 'var(--spacing-4)', display: "flex", flexDirection: "column" }}>
                 {/* 탭별 컨텐츠 — 탭 키로 래퍼가 다시 마운트될 때 .carev-enter(globals.css 반응 C)가
                     200ms 동안 6px 아래에서 떠오르며 나타난다. 나가는 쪽은 움직이지 않는다(기다리게 하지 않는다).
                     예전 AnimatePresence(mode="wait")는 옛 본문이 사라질 때까지 새 본문을 붙잡아 두었다. */}
@@ -1945,7 +1953,8 @@ export default function AdminPage() {
                                                                 {/* 신청한 직원 사진(2026-11-16) */}
                                                                 <MemberAvatar name={request.userName} id={request.userId} size={32} />
                                                                 <div>
-                                                                    <div
+                                                                    <button
+                                                                        type="button"
                                                                         className="carev-name-filter"
                                                                         style={{
                                                                             // 이름은 이 목록의 제목이다. 11px이라 바로 아래 날짜와 크기가 같아
@@ -1957,6 +1966,14 @@ export default function AdminPage() {
                                                                             color: nameFilter === request.userName ? 'var(--color-text-teal)' : 'var(--color-text-primary)',
                                                                             display: "flex",
                                                                             alignItems: "center",
+                                                                            // 버튼 기본 모양 지우기(ClickableRow 방식) — 보이는 모습은 예전 div 그대로
+                                                                            background: 'transparent',
+                                                                            border: 'none',
+                                                                            padding: 0,
+                                                                            margin: 0,
+                                                                            fontFamily: 'inherit',
+                                                                            lineHeight: 'inherit',
+                                                                            textAlign: 'left',
                                                                         }}
                                                                         onClick={(e) => {
                                                                             e.stopPropagation();
@@ -1970,7 +1987,7 @@ export default function AdminPage() {
                                                                                 <Icon icon={IconCheck} size="xsm" color="accent" />
                                                                             </span>
                                                                         )}
-                                                                    </div>
+                                                                    </button>
                                                                     {/* 9px은 본문 규격 밖이라 읽히지 않았다 — 보조설명 크기(11px)로 */}
                                                                     <div style={{ marginTop: 'var(--spacing-0-5)' }}>
                                                                         <Text type="supporting" color="secondary">
@@ -2232,6 +2249,7 @@ export default function AdminPage() {
                 <LoadingOverlay label="처리 중..." />
             )}
         </div>
+        </>
     );
 }
 
@@ -2257,19 +2275,12 @@ function SubNav({ children }: { children: React.ReactNode }) {
     );
 }
 
-/** 메뉴 숫자 배지 — 숫자가 바뀌면 한 번 살짝 튄다(1→1.2→1). 처음 그려질 때는 가만히 있는다. */
+/** 메뉴 숫자 배지 — 숫자 자체가 단서라 튀는 움직임은 두지 않는다. */
 function PopBadge({ label }: { label: string }) {
-    const controls = useAnimationControls();
-    const prev = useRef(label);
-    useEffect(() => {
-        if (prev.current === label) return;
-        prev.current = label;
-        void controls.start({ scale: 1.2, transition: spring.lead }).then(() => controls.start({ scale: 1, transition: spring.pop }));
-    }, [label, controls]);
     return (
-        <motion.span className="carev-badge-pop" animate={controls}>
+        <span className="carev-badge-pop">
             <Badge variant="error" label={label} />
-        </motion.span>
+        </span>
     );
 }
 

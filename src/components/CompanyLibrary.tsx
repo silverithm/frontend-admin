@@ -264,6 +264,7 @@ export default function CompanyLibrary({ canManage = true, onNotification }: Com
         {/* 분류 필터 */}
         {!isLoading && (usedCategories.length > 0 || hasUncategorized) && (
           <div style={{ alignSelf: 'flex-start', flexShrink: 0, maxWidth: '100%', overflowX: 'auto' }}>
+            <div style={{ minWidth: 'max-content' }}>
             <SegmentedControl
               value={categoryFilter === '' ? '__all__' : categoryFilter}
               onChange={(v) => setCategoryFilter(v === '__all__' ? '' : v)}
@@ -277,6 +278,7 @@ export default function CompanyLibrary({ canManage = true, onNotification }: Com
                 <SegmentedControlItem value={UNCATEGORIZED} label={`${UNCATEGORIZED} (${categoryCounts.get(UNCATEGORIZED) || 0})`} />
               )}
             </SegmentedControl>
+            </div>
           </div>
         )}
 
@@ -316,10 +318,10 @@ export default function CompanyLibrary({ canManage = true, onNotification }: Com
                 <Fragment key={item.id}>
                   {idx > 0 && <Divider />}
                   <div className="carev-row" style={{ padding: 'var(--spacing-4)' }}>
-                    <HStack hAlign="between" vAlign="center" gap={4}>
-                      <HStack gap={3} vAlign="start">
+                    <HStack hAlign="between" vAlign="center" gap={4} wrap="wrap">
+                      <HStack gap={3} vAlign="start" style={{ flex: '1 1 240px', minWidth: 0 }}>
                         <Icon icon={FiFileText} size="lg" color="secondary" />
-                        <VStack gap={1}>
+                        <VStack gap={1} style={{ minWidth: 0 }}>
                           <HStack gap={2} vAlign="center" wrap="wrap">
                             <Text weight="semibold" color="primary">{item.title}</Text>
                             {/* 미분류 자료만 배지가 없어서 그 줄만 높이·모양이 달라 보였다.

@@ -194,11 +194,19 @@ async function fetchWithoutAuth(url: string, options: RequestInit = {}) {
     if (contentType && contentType.includes('text/html')) {
         const htmlText = await response.text();
         console.error(`[API Error] 성공 응답이지만 HTML 받음:`, htmlText.substring(0, 200));
-        throw new Error('서버에서 JSON 대신 HTML을 반환했습니다. ngrok 설정을 확인해주세요.');
+        throw new Error(SERVER_UNREADABLE_MESSAGE);
     }
 
     return response.json();
 }
+
+// 사용자에게 보이는 서버·연결 오류 문구 — 원인(HTML 응답, 상태 코드, fetch 오류)은 console.error에만 남긴다.
+// 예전 문구는 'ngrok 설정을 확인해주세요'·'API 라우트 설정을 확인해주세요'·'네트워크 오류: Failed to fetch'처럼
+// 개발자용 말이 토스트·로그인 화면에 그대로 떴다(2026-11-30 웹 전수 조사, better-writing "Errors say how to fix").
+export const SERVER_UNREADABLE_MESSAGE = '서버 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.';
+export const SERVER_UNAVAILABLE_MESSAGE = '서버가 잠시 응답하지 않아요. 잠시 후 다시 시도해 주세요.';
+export const REQUEST_FAILED_MESSAGE = '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
+export const NETWORK_FAILED_MESSAGE = '인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
 
 // 응답 본문을 JSON으로 읽는다. HTML이 오면 프록시/엔드포인트 설정 문제다.
 async function readJsonResponse(response: Response): Promise<any> {
@@ -206,7 +214,7 @@ async function readJsonResponse(response: Response): Promise<any> {
     if (contentType && contentType.includes('text/html')) {
         const htmlText = await response.text();
         console.error(`[API Error] 성공 응답이지만 HTML 받음:`, htmlText.substring(0, 200));
-        throw new Error('서버에서 JSON 대신 HTML을 반환했습니다. ngrok 설정을 확인해주세요.');
+        throw new Error(SERVER_UNREADABLE_MESSAGE);
     }
 
     // 삭제 API 등은 본문 없이 204로 답한다. 이때 json()을 부르면 파싱 오류가 나므로 먼저 걸러낸다.
@@ -228,7 +236,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     if (contentType && contentType.includes('text/html')) {
         const htmlText = await response.text();
         console.error(`[API Error] HTML 응답 받음:`, htmlText.substring(0, 200));
-        const htmlError: ApiError = new Error(`서버에서 HTML 페이지를 반환했습니다. API 엔드포인트를 확인해주세요. (${response.status})`);
+        const htmlError: ApiError = new Error(SERVER_UNAVAILABLE_MESSAGE);
         htmlError.status = response.status;
         htmlError.isTransient = TRANSIENT_STATUSES.has(response.status);
         return htmlError;
@@ -236,7 +244,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 
     const errorData = await response.json().catch(() => null);
     const error: ApiError = new Error(
-        errorData?.error || errorData?.message || `API 오류: ${response.status} ${response.statusText}`
+        errorData?.error || errorData?.message || REQUEST_FAILED_MESSAGE
     );
     error.status = response.status;
     error.isTransient = TRANSIENT_STATUSES.has(response.status);
@@ -336,7 +344,7 @@ async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<an
             // JSON 파싱 오류 처리
             if (error instanceof SyntaxError && error.message.includes('Unexpected token')) {
                 console.error('[JSON Parse Error] 서버에서 HTML 응답을 받았습니다. API 라우트 설정 확인이 필요합니다.');
-                throw new Error('서버 응답이 올바르지 않습니다. API 라우트 설정을 확인해주세요.');
+                throw new Error(SERVER_UNREADABLE_MESSAGE);
             }
 
             // 네트워크 오류 등 fetch 자체가 실패한 경우
@@ -348,10 +356,10 @@ async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<an
                 });
 
                 if (error.message.includes('fetch') || error.message.includes('CORS')) {
-                    throw new Error(`네트워크 오류가 발생했습니다. API 라우트 설정을 확인해주세요.`);
+                    throw new Error(NETWORK_FAILED_MESSAGE);
                 }
 
-                throw new Error(`네트워크 오류: ${error.message}`);
+                throw new Error(NETWORK_FAILED_MESSAGE);
             }
 
             // 다른 오류는 그대로 전파

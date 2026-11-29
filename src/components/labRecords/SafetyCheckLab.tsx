@@ -25,6 +25,7 @@ import { useSafetySettings } from './SafetyCheckSettings';
 import SafetyCheckSummary from './SafetyCheckSummary';
 import { monthOf, yearOf } from './recordsFormat';
 import styles from './labRecords.module.css';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 interface Target {
   kind: SafetyKind;
@@ -128,7 +129,7 @@ export default function SafetyCheckLab() {
       setMonth(monthOf(next.date));
       setTarget(next);
       setEditMode(false);
-      setTimeout(() => editorBox.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+      setTimeout(() => editorBox.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 0);
     });
 
   const pickMissing = (kind: SafetyKind, missing: string) => {

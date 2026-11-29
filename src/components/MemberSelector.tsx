@@ -239,7 +239,7 @@ const MemberSelector: React.FC<MemberSelectorProps> = ({
                     padding: 'var(--spacing-4)',
                     borderRadius: 'var(--radius-inner)',
                     cursor: "pointer",
-                    transition: 'all var(--duration-fast-min) var(--ease-standard)',
+                    transition: 'border-color var(--duration-fast-min) var(--ease-standard), background-color var(--duration-fast-min) var(--ease-standard)',
                     border: isSelected
                       ? '1px solid var(--color-border-teal)'
                       : '1px solid var(--color-border)',

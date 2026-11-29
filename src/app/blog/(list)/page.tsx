@@ -91,7 +91,7 @@ export default function BlogPage() {
                                             {post.title}
                                         </Heading>
 
-                                        <Text color="secondary" maxLines={3}>
+                                        <Text color="secondary" maxLines={3} className="carev-blog-card-excerpt">
                                             {post.excerpt}
                                         </Text>
 

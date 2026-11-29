@@ -119,7 +119,8 @@ export function ChatImage({
             src={resolvedSrc}
             alt={alt}
             style={style}
-            className={className}
+            // 흰 바탕 서류 사진이 흰 말풍선·패널에서 경계가 사라지지 않게 안쪽 1px 윤곽(globals.css .carev-photo)
+            className={className ? `${className} carev-photo` : 'carev-photo'}
             onClick={onClick}
             // 다음 수단으로 넘어간다 (캐시 우회 → 같은 출처 프록시 → 포기).
             // 시도 횟수를 넘어서면 chatImageAttempt가 give-up을 돌려주고 안내 문구가 뜬다.

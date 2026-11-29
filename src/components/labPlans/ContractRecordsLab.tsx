@@ -26,6 +26,7 @@ import { reasonOfEnd } from './ContractReferralDraft';
 import type { ReferralSeed } from './ContractReferralDraft';
 import ContractTable from './ContractTable';
 import styles from './labPlans.module.css';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 interface Props {
   elders: LabElder[];
@@ -92,7 +93,7 @@ export default function ContractRecordsLab({ elders, eldersLoading, eldersError,
     setDraft(next);
     setSaveError(null);
     // 편집기가 화면 밖이면 보이는 곳으로 옮긴다
-    setTimeout(() => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    setTimeout(() => editorRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 0);
   };
 
   const applySaved = (saved: ElderContract) => setContracts((cur) => [...cur.filter((x) => x.id !== saved.id), saved]);

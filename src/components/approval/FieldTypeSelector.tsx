@@ -94,7 +94,7 @@ export default function FieldTypeSelector({ onSelect, onClose }: FieldTypeSelect
                 background: 'var(--color-background-card)',
                 color: 'var(--color-text-secondary)',
                 cursor: 'pointer',
-                transition: 'all var(--duration-fast-min) var(--ease-standard)',
+                transition: 'border-color var(--duration-fast-min) var(--ease-standard), background-color var(--duration-fast-min) var(--ease-standard), color var(--duration-fast-min) var(--ease-standard)',
               }}
             >
               {option.icon}

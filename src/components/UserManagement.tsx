@@ -54,7 +54,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Selector } from '@astryxdesign/core/Selector';
 import { SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { SegmentedControl } from '@/components/ui/SlidingSegmentedControl';
-import { Table, pixel } from '@astryxdesign/core/Table';
+import { Table, pixel, proportional, useTableStickyColumns } from '@astryxdesign/core/Table';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Loading } from '@/components/Loading';
@@ -275,6 +275,10 @@ interface UserManagementProps {
 const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNotification, canManage = true, onPendingCountChange }) => {
   // 좁은 화면(640px 미만)에서 삭제·나가기 확인 창을 화면 아래에 붙여 올린다(DESIGN.md "Motion")
   const sheetProps = useBottomSheetDialog();
+  // 좁은 폭에서 가입 신청 표가 가로로 밀릴 때도 승인·거절 칸은 오른쪽에 붙어 보이게 한다(종사자 표는 단추가 셋이라
+  // 붙이면 이름을 다 가려 그대로 밀리게 둔다) —
+  // 320px에서 단추가 스크롤 끝 너머에 숨어 있었다(2026-11-30 웹 전수 조사, 1.4.10 Reflow)
+  const stickyActions = useTableStickyColumns<UserRow>({ endKeys: ['actions'] });
   const [activeTab, setActiveTab] = useState<'pending' | 'members' | 'roles' | 'seniors' | 'teams'>('pending');
   const [pendingUsers, setPendingUsers] = useState<User[]>([]);
 
@@ -971,6 +975,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
         <VStack gap={0} height="100%">
           {/* 탭 네비게이션 */}
           <HStack style={{ padding: 'var(--spacing-4)', overflowX: 'auto' }}>
+            <div style={{ minWidth: 'max-content' }}>
             <SegmentedControl
               /* 역할 관리는 종사자 관리 안의 버튼으로 들어가는 하위 화면이라 탭에선 종사자 관리가 켜져 있게 둔다 */
               value={activeTab === 'roles' ? 'members' : activeTab}
@@ -982,6 +987,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
               <SegmentedControlItem value="teams" label={`팀 (${teamsData.teams.length})`} icon={<Icon icon={FiLayers} size="sm" />} />
               <SegmentedControlItem value="seniors" label={`수급자 관리 (${seniors.length})`} icon={<Icon icon={FiHeart} size="sm" />} />
             </SegmentedControl>
+            </div>
           </HStack>
 
           <Divider />
@@ -1275,13 +1281,19 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                       />
                     </div>
                   ) : (
+                    <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+                    {/* 열마다 폭을 주면 Astryx가 표 최소 폭(708px)을 정하고 표 안쪽 상자가 가로로 밀린다 —
+                        끝에 붙인 승인·거절 칸(stickyActions)은 화면 오른쪽에 남는다 */}
+                    <div>
                     <Table
                       data={filteredPendingUsers as UserRow[]}
+                      plugins={{ stickyActions }}
                       idKey="id"
                       hasHover
                       columns={[
                         {
                           key: 'name',
+                          width: proportional(1, { minWidth: 140 }),
                           header: '회원',
                           renderCell: (u) => (
                             <HStack gap={2} vAlign="center" wrap="wrap">
@@ -1292,6 +1304,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                         },
                         {
                           key: 'email',
+                          width: proportional(1.4, { minWidth: 200 }),
                           header: '이메일',
                           renderCell: (u) => (
                             <HStack gap={1} vAlign="center">
@@ -1302,11 +1315,13 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                         },
                         {
                           key: 'role',
+                          width: pixel(72),
                           header: '역할',
                           renderCell: (u) => <Text type="body">{getRoleLabel(u.role)}</Text>,
                         },
                         {
                           key: 'requestedAt',
+                          width: pixel(120),
                           header: '신청일',
                           renderCell: (u) => (
                             u.requestedAt
@@ -1317,6 +1332,8 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                         ...(canManage ? [{
                           key: 'actions',
                           header: '',
+                          // 승인·거절 두 단추가 들어가는 폭 — 칸이 좁으면 끝에 붙인 칸 밖으로 단추가 삐져나온다
+                          width: pixel(176),
                           renderCell: (u: UserRow) => (
                             <HStack gap={2} hAlign="end">
                               <Button label="승인" size="sm" variant="primary" icon={<Icon icon={FiUserCheck} size="sm" />} onClick={() => handleApproveUser(u.id)} isDisabled={processingId === u.id} />
@@ -1326,6 +1343,8 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                         }] : []),
                       ]}
                     />
+                    </div>
+                    </div>
                   )}
                 </motion.div>
               ) : (
@@ -1346,6 +1365,9 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                       />
                     </div>
                   ) : (
+                    <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+                    {/* 좁은 폭에서 열을 짓누르지 않고 표 안에서 가로로 밀리게(globals.css .carev-table-minw) */}
+                    <div className="carev-table-minw">
                     <Table
                       data={filteredMembers as UserRow[]}
                       idKey="id"
@@ -1499,6 +1521,8 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                         }] : []),
                       ]}
                     />
+                    </div>
+                    </div>
                   )}
                 </motion.div>
               )}

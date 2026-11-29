@@ -14,9 +14,8 @@ import NoticeManagement from '@/components/NoticeManagement';
 import { ChatManagement } from '@/components/ChatManagement';
 import ScheduleCalendar from '@/components/ScheduleCalendar';
 import NoticeRollingBanner from '@/components/NoticeRollingBanner';
+import { withNextStep } from '@/lib/errorCopy';
 import { Badge } from '@astryxdesign/core/Badge';
-import { motion, useAnimationControls } from 'framer-motion';
-import { spring } from '@/theme/springs';
 import '@/styles/shell.css';
 import { ChatRail } from '@/components/ChatRail/ChatRail';
 import { FloatingChat } from '@/components/FloatingChat/FloatingChat';
@@ -75,6 +74,11 @@ export default function EmployeePage() {
   const router = useRouter();
   const { showAlert, AlertContainer } = useAlert();
   const [activeMainTab, setActiveMainTab] = useState<MainTab>('dashboard');
+  // 탭이 바뀌면 문서 제목도 따라 바꾼다 — 스크린리더·브라우저 탭·기록에서 지금 화면을 알 수 있게(포커스는 옮기지 않는다)
+  useEffect(() => {
+    const names: Record<string, string> = { plaza: '커뮤니티', dashboard: '대시보드', notice: '공지사항', chat: '채팅', schedule: '일정', approval: '전자결재', work: '근무조정', attendance: '출퇴근', voice: '고충·건의함', library: '자료실', members: '회원관리', tools: '편의기능', lab: '실험실' };
+    document.title = `${names[activeMainTab] ?? '관리'} | 케어브이`;
+  }, [activeMainTab]);
   // ── 화면 껍데기 보강(2026-11-16) — 관리자 화면(admin/page.tsx)과 같은 방식 ──
   const [sideNavEl, setSideNavEl] = useState<HTMLElement | null>(null);
   const [mobileNavEl, setMobileNavEl] = useState<HTMLElement | null>(null);
@@ -187,7 +191,7 @@ export default function EmployeePage() {
   // 그쪽 effect가 다시 돌아 방을 통째로 다시 받는다(스크롤이 맨 아래로 튄다).
   const showNotification = useCallback((message: string, type: 'success' | 'error' | 'info') => {
     // Astryx Toast는 'info'|'error' 두 타입만 지원한다 — success/info는 info로 매핑.
-    toast({ body: message, type: type === 'error' ? 'error' : 'info' });
+    toast({ body: type === 'error' ? withNextStep(message) : message, type: type === 'error' ? 'error' : 'info' });
   }, [toast]);
 
   /** 같은 방을 다시 지목해도 채팅 화면이 반응하도록 지목할 때마다 올린다 */
@@ -266,6 +270,7 @@ export default function EmployeePage() {
   return (
     <>
       <AlertContainer />
+      <a className="carev-skip" href="#main-content">본문으로 건너뛰기</a>
       <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--color-background-muted)' }}>
         {/* 사이드바 (데스크탑) */}
         <aside className="carev-emp-sidebar" style={{ flexDirection: 'column', width: 224, background: 'var(--color-background-card)', borderRight: '1px solid var(--color-border)', position: 'fixed', top: 0, bottom: 0, left: 0, zIndex: 30 }}>
@@ -376,7 +381,7 @@ export default function EmployeePage() {
 
           {/* 메인 콘텐츠 */}
           <div className="carev-emp-body">
-          <main className="carev-shell-main" style={{ flexGrow: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', width: '100%', padding: 'var(--spacing-4) var(--spacing-3)', display: 'flex', flexDirection: 'column' }}>
+          <main id="main-content" tabIndex={-1} className="carev-shell-main" style={{ flexGrow: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', width: '100%', padding: 'var(--spacing-4) var(--spacing-3)', display: 'flex', flexDirection: 'column' }}>
             {/* 탭별 콘텐츠 — 탭 키로 래퍼가 다시 마운트될 때 .carev-enter(globals.css 반응 C)가
                 200ms 동안 6px 아래에서 떠오르며 나타난다. 나가는 쪽은 움직이지 않는다(기다리게 하지 않는다). */}
             <>
@@ -617,19 +622,12 @@ export default function EmployeePage() {
   );
 }
 
-/** 메뉴 숫자 배지 — 숫자가 바뀌면 한 번 살짝 튄다(1→1.2→1). 처음 그려질 때는 가만히 있는다. */
+/** 메뉴 숫자 배지 — 숫자 자체가 단서라 튀는 움직임은 두지 않는다. */
 function PopBadge({ label }: { label: string }) {
-  const controls = useAnimationControls();
-  const prev = useRef(label);
-  useEffect(() => {
-    if (prev.current === label) return;
-    prev.current = label;
-    void controls.start({ scale: 1.2, transition: spring.lead }).then(() => controls.start({ scale: 1, transition: spring.pop }));
-  }, [label, controls]);
   return (
-    <motion.span className='carev-badge-pop' animate={controls}>
+    <span className='carev-badge-pop'>
       <Badge variant='error' label={label} />
-    </motion.span>
+    </span>
   );
 }
 

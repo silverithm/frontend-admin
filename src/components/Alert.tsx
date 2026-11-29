@@ -6,6 +6,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { duration as motionDuration } from '@/theme/motion';
 import { toast } from 'sonner';
 import { raiseToaster } from '@/components/CarevToaster';
+import { withNextStep } from '@/lib/errorCopy';
 
 // Astryx Dialog는 네이티브 <dialog> top layer를 사용하므로 z-index로는 알림을
 // 다이얼로그 위에 올릴 수 없다. Popover API로 알림도 top layer에 올린다
@@ -119,8 +120,10 @@ export function useAlert() {
       : config.type === 'error' ? toast.error
       : config.type === 'warning' ? toast.warning
       : toast.info;
-    const id = show(config.title || config.message, {
-      description: config.title ? config.message : undefined,
+    // 실패 알림은 '다음에 할 일'을 한 문장 덧붙인다(기존 문구는 그대로) — src/lib/errorCopy.ts
+    const message = config.type === 'error' ? withNextStep(config.message) : config.message;
+    const id = show(config.title || message, {
+      description: config.title ? message : undefined,
       duration: config.duration ?? 5000,
       onDismiss: config.onClose ? () => config.onClose?.() : undefined,
       onAutoClose: config.onClose ? () => config.onClose?.() : undefined,

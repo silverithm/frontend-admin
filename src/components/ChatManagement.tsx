@@ -69,6 +69,7 @@ import { IconPin, IconPinnedOff } from '@tabler/icons-react';
 
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 interface ChatManagementProps {
     onNotification: (message: string, type: "success" | "error" | "info") => void;
@@ -581,7 +582,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
     });
 
     const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
         setShowNewMessageBadge(false);
         setIsAwayFromBottom(false);
     };
@@ -1841,7 +1842,6 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                 minHeight: 0,
                 background: C.card,
                 borderRadius: 'var(--radius-element)',
-                boxShadow: 'var(--shadow-low)',
                 border: `1px solid ${C.border}`,
                 overflow: "hidden",
             }}
@@ -2801,7 +2801,6 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                                                         background: reaction.myReaction ? 'var(--color-accent-muted)' : 'var(--color-background-surface)',
                                                                         border: reaction.myReaction ? '1px solid var(--color-accent)' : '1px solid var(--color-border)',
                                                                         color: reaction.myReaction ? 'var(--color-text-accent, var(--color-accent))' : 'var(--color-text-primary)',
-                                                                        boxShadow: 'var(--shadow-low)',
                                                                     }}
                                                                 >
                                                                     <span>{reaction.emoji}</span>

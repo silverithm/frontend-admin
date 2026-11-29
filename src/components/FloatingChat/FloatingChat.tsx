@@ -21,7 +21,7 @@ import { useReliableChatSend } from '@/lib/useReliableChatSend';
 import { useOrgPresenceStore, sortMembersByPresence } from '@/lib/orgPresenceStore';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import { OPEN_CHAT_ROOM_EVENT, requestNotificationsRefresh, setViewingChatRoom } from '@/lib/alertBus';
-import { duration } from '@/theme/motion';
+import { duration, easeStandard } from '@/theme/motion';
 
 
 type ChatView = "rooms" | "messages";
@@ -716,14 +716,13 @@ export function FloatingChat() {
                                 flexDirection: "column",
                             }}
                         >
-                            <AnimatePresence mode="wait" initial={false}>
+                            <AnimatePresence initial={false}>
                                 {currentView === "rooms" ? (
                                     <motion.div
                                         key="rooms"
-                                        initial={{ x: -20, opacity: 0 }}
-                                        animate={{ x: 0, opacity: 1 }}
-                                        exit={{ x: -20, opacity: 0 }}
-                                        transition={{ duration: duration.fastMin }}
+                                        initial={{ y: 6, opacity: 0 }}
+                                        animate={{ y: 0, opacity: 1 }}
+                                        transition={{ duration: 0.2, ease: easeStandard }}
                                         style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}
                                     >
                                         <FloatingChatRoomList
@@ -750,10 +749,9 @@ export function FloatingChat() {
                                 ) : (
                                     <motion.div
                                         key="messages"
-                                        initial={{ x: 20, opacity: 0 }}
-                                        animate={{ x: 0, opacity: 1 }}
-                                        exit={{ x: 20, opacity: 0 }}
-                                        transition={{ duration: duration.fastMin }}
+                                        initial={{ y: 6, opacity: 0 }}
+                                        animate={{ y: 0, opacity: 1 }}
+                                        transition={{ duration: 0.2, ease: easeStandard }}
                                         style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}
                                     >
                                         <FloatingChatMessages
@@ -844,13 +842,9 @@ export function FloatingChat() {
 
                 {/* Unread badge */}
                 {!isOpen && totalUnread > 0 && (
-                    <motion.div
-                        style={{ position: "absolute", top: -4, right: -4, pointerEvents: "none" }}
-                        animate={{ scale: [1, 1.12, 1] }}
-                        transition={{ duration: duration.slowMax, repeat: Infinity, ease: "easeInOut" }}
-                    >
+                    <div style={{ position: "absolute", top: -4, right: -4, pointerEvents: "none" }}>
                         <Badge variant="error" label={totalUnread > 99 ? "99+" : totalUnread} />
-                    </motion.div>
+                    </div>
                 )}
             </div>
         </div>

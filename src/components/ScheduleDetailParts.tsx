@@ -32,7 +32,7 @@ export function ScheduleCategoryTag({ label, color }: { label: string; color: st
                 padding: '3px 10px 3px 8px',
                 borderRadius: 'var(--radius-full)',
                 background: withAlpha(color, 0.14),
-                fontSize: 13,
+                fontSize: 'var(--font-size-base)',
                 fontWeight: 600,
                 color: 'var(--color-text-primary)',
                 lineHeight: 1.4,

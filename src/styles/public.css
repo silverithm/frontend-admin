@@ -56,7 +56,7 @@
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   display: flex; align-items: center; justify-content: center;
   width: 72px; height: 72px; border-radius: 9999px;
-  background: rgb(15 118 110 / 0.95); color: #fff;
+  background: color-mix(in srgb, var(--color-accent) 95%, transparent); color: var(--color-on-accent);
   transition: transform 150ms ease;
 }
 .carev-video-play:focus-visible { outline: 3px solid var(--color-text-accent); outline-offset: -3px; }

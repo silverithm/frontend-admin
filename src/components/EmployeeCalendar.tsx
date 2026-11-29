@@ -55,7 +55,6 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const CARD_STYLE: CSSProperties = {
   background: 'var(--color-background-card)',
   borderRadius: 'var(--radius-element)',
-  boxShadow: 'var(--shadow-low)',
   border: '1px solid var(--color-border)',
   overflow: 'hidden',
 };
@@ -575,7 +574,7 @@ export default function EmployeeCalendar({ autoOpenRequest = false, onAutoOpened
                       cursor: 'pointer',
                       textAlign: 'left',
                       transition: 'background var(--duration-fast)',
-                      opacity: !isSameMonth(date, currentDate) ? 0.3 : 1,
+                      opacity: !isSameMonth(date, currentDate) ? 0.6 : 1, // 0.3은 날짜 1.7:1 — 눌러서 고르는 칸이라 읽혀야 한다
                       background: isSelected || isToday(date) ? 'var(--color-background-teal)' : undefined,
                       boxShadow: isSelected ? 'inset 0 0 0 2px var(--color-border-teal)' : undefined,
                     }}

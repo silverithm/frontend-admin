@@ -22,6 +22,7 @@ import { BonusFundNotes, WelfareLedgerNotes } from './StaffWelfareNotes';
 import StaffWelfarePrint from './StaffWelfarePrint';
 import StaffWelfareSummary from './StaffWelfareSummary';
 import plans from './labPlans.module.css';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 const SCOPE_OPTIONS = [
   { value: 'ALL', label: '연 전체' },
@@ -78,7 +79,7 @@ export default function StaffWelfareLab() {
     setEntryEdit(e);
     setEntryKey((k) => k + 1);
     // 목록에서 고치기를 누르면 위의 입력 칸으로 올라가 보여 준다
-    if (e) setTimeout(() => entryBox.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    if (e) setTimeout(() => entryBox.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 0);
   };
   const openFund = (f: BonusFund | null) => {
     if (fundDirty.current) {
@@ -90,7 +91,7 @@ export default function StaffWelfareLab() {
     }
     setFundEdit(f);
     setFundKey((k) => k + 1);
-    if (f) setTimeout(() => fundBox.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    if (f) setTimeout(() => fundBox.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 0);
   };
   const printable = !entries.loading && !entries.error;
 

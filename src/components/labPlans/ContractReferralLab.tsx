@@ -26,6 +26,7 @@ import ContractReferralEditor from './ContractReferralEditor';
 import ContractReferralList, { ContractReferralMissing } from './ContractReferralList';
 import ContractReferralPrint from './ContractReferralPrint';
 import styles from './labPlans.module.css';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 interface Props {
   elders: LabElder[];
@@ -128,7 +129,7 @@ export default function ContractReferralLab({ elders, eldersLoading, eldersError
     setDraft(next);
     setEditorKey((k) => k + 1);
     setSaveError(null);
-    setTimeout(() => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    setTimeout(() => editorRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 0);
   };
 
   const save = async () => {

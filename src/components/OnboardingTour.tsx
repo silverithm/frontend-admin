@@ -194,12 +194,50 @@ export default function OnboardingTour({
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') finish();
-      if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); goNext(); }
+      // 안내판 안의 단추에서 누른 Enter는 그 단추가 처리한다(건너뛰기·이전이 '다음'으로 바뀌지 않게)
+      const onButton = e.target instanceof Element && !!e.target.closest('button, a');
+      if (e.key === 'ArrowRight' || (e.key === 'Enter' && !onButton)) { e.preventDefault(); goNext(); }
       if (e.key === 'ArrowLeft') goPrev();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, finish, goNext, goPrev]);
+
+  // 포커스: 열리면 안내판으로, Tab은 안에서만 돌고, 닫히면 열기 전 자리로 돌려준다
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const hasPanel = isOpen && !!step;
+  useEffect(() => {
+    if (!hasPanel) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panelRef.current?.focus({ preventScroll: true });
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const items = Array.from(
+        panel.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'),
+      );
+      if (items.length === 0) { e.preventDefault(); panel.focus(); return; }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!panel.contains(active) || active === panel) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onTab);
+    return () => {
+      document.removeEventListener('keydown', onTab);
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+    };
+  }, [hasPanel]);
 
   if (!isOpen || !step) return null;
 
@@ -234,8 +272,11 @@ export default function OnboardingTour({
 
       {/* 안내판 — 대상과 겹칠 때만 위아래를 바꾼다 */}
       <motion.div
+        ref={panelRef}
         role="dialog"
+        aria-modal="true"
         aria-label="사용 안내"
+        tabIndex={-1}
         initial={false}
         animate={{ top: panelAtTop ? 24 : viewportH - 24, y: panelAtTop ? 0 : '-100%' }}
         transition={{ duration: duration.medium, ease: easeStandard }}
@@ -244,6 +285,7 @@ export default function OnboardingTour({
           left: '50%',
           x: '-50%',
           zIndex: 1001,
+          outline: 'none',
           width: 'min(520px, calc(100vw - var(--spacing-8)))',
           background: 'var(--color-background-card)',
           borderRadius: 'var(--radius-container)',

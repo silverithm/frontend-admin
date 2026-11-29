@@ -25,6 +25,7 @@ import IntakeEditor from './IntakeEditor';
 import IntakeList from './IntakeList';
 import IntakeStatsCard from './IntakeStatsCard';
 import styles from './labPlans.module.css';
+import { scrollBehavior } from '@/lib/reducedMotion';
 
 type Filter = 'ALL' | IntakeStatus;
 
@@ -94,7 +95,7 @@ export default function IntakeLab() {
     if (!found || id === draft.id) return;
     guard(() => {
       show(draftOfIntake(found));
-      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      editorRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     });
   };
 
