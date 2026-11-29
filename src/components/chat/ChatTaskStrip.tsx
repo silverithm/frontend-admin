@@ -12,7 +12,7 @@ import {
   takeChatTask, assignChatTask, completeChatTask, reopenChatTask, dismissChatTask, getChatMentionTargets,
 } from '@/lib/apiService';
 import {
-  taskStripText, taskActions, orderAssignCandidates, myTeamNames, taskErrorText, type ChatTask, type AssignPerson, type TaskAction, type MentionTargets,
+  taskStripText, taskActions, orderAssignCandidates, taskErrorText, type ChatTask, type AssignPerson, type TaskAction, type MentionTargets,
 } from '@/lib/chatTask';
 import { isAdminSession } from '@/lib/chatIdentity';
 
@@ -37,28 +37,6 @@ interface Props {
 }
 
 // 방마다 한 번만 받아 둔다 — 말풍선마다 호출 후보를 부르면 안 된다
-const TARGETS_TTL_MS = 60_000;
-const targetsCache = new Map<number, { at: number; promise: Promise<MentionTargets | null> }>();
-function loadTargets(roomId: number): Promise<MentionTargets | null> {
-  const hit = targetsCache.get(roomId);
-  if (hit && Date.now() - hit.at < TARGETS_TTL_MS) return hit.promise;
-  const promise = getChatMentionTargets(roomId).then((t) => t as MentionTargets).catch(() => null);
-  targetsCache.set(roomId, { at: Date.now(), promise });
-  return promise;
-}
-
-/** 내가 든 팀들 — 열린 업무를 끝낼 수 있는지(B1)를 정하는 데만 쓴다. 필요 없으면 부르지 않는다. */
-function useMyTeams(roomId: number, enabled: boolean, myId: string): string[] {
-  const [teams, setTeams] = useState<string[]>([]);
-  useEffect(() => {
-    if (!enabled || !myId) return;
-    let alive = true;
-    loadTargets(roomId).then((t) => { if (alive) setTeams(myTeamNames(t, myId)); });
-    return () => { alive = false; };
-  }, [roomId, enabled, myId]);
-  return teams;
-}
-
 function formatClock(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
@@ -78,9 +56,6 @@ export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, 
   const [assignOpen, setAssignOpen] = useState(false);
   const [confirmDismiss, setConfirmDismiss] = useState(false);
   const isAdmin = isAdminSession();
-  const isRequester = !!myId && String(message.senderId ?? '') === myId;
-  // 팀 사람인지는 관리자·요청한 사람이 아닐 때, 열린 업무에서만 필요하다
-  const myTeams = useMyTeams(message.chatRoomId, task?.status === 'OPEN' && !isAdmin && !isRequester, myId);
 
   const run = useCallback(async (action: TaskAction, call: () => Promise<unknown>) => {
     if (busy) return;
@@ -98,7 +73,7 @@ export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, 
 
   // 업무 아님으로 뺀 것은 띠를 그리지 않는다 (메시지는 그대로)
   if (!task || task.status === 'DISMISSED') return null;
-  const actions = taskActions(task, { myId, isAdmin, requesterId: message.senderId, myTeams });
+  const actions = taskActions(task, { myId, isAdmin, requesterId: message.senderId, myTeams: [] });
   // 누를 수 있는 게 없어도 상태 글은 보인다
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 

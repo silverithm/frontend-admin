@@ -20,10 +20,10 @@ test('단추 — 아무 관계 없는 방 사람은 맡기·전달만', () => {
   assert.deepEqual(taskActions({ ...base, status: 'DONE', completedById: 'x' }, viewer()), []);
 });
 
-test('단추 — OPEN: 요청한 사람·관리자는 끝내기·업무 아님도, 팀 사람은 끝내기까지', () => {
-  assert.deepEqual(taskActions(base, viewer({ requesterId: 'me' })), ['take', 'assign', 'complete', 'dismiss']);
-  assert.deepEqual(taskActions(base, viewer({ isAdmin: true })), ['take', 'assign', 'complete', 'dismiss']);
-  assert.deepEqual(taskActions(base, viewer({ myTeams: ['요양팀'] })), ['take', 'assign', 'complete']);
+test('단추 — OPEN: 누구나 맡기·전달, 완료는 맡은 뒤에, 업무 아님은 요청한 사람·관리자만', () => {
+  assert.deepEqual(taskActions(base, viewer({ requesterId: 'me' })), ['take', 'assign', 'dismiss']);
+  assert.deepEqual(taskActions(base, viewer({ isAdmin: true })), ['take', 'assign', 'dismiss']);
+  assert.deepEqual(taskActions(base, viewer({ myTeams: ['요양팀'] })), ['take', 'assign']);
   assert.deepEqual(taskActions(base, viewer({ myTeams: ['간호팀'] })), ['take', 'assign']);
 });
 

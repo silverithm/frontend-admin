@@ -49,7 +49,6 @@ export function taskActions(task: ChatTask, viewer: TaskViewer): TaskAction[] {
   const isRequester = same(viewer.myId, viewer.requesterId);
   const isAssignee = same(viewer.myId, task.assigneeId);
   const isCompleter = same(viewer.myId, task.completedById);
-  const inTeam = (task.teams ?? []).some((t) => viewer.myTeams.includes(t));
   const owner = viewer.isAdmin || isRequester || isAssignee;
 
   if (task.status === 'DONE') {
@@ -59,9 +58,9 @@ export function taskActions(task: ChatTask, viewer: TaskViewer): TaskAction[] {
     // 이미 누가 맡았다 — 담당·요청한 사람·관리자만 끝내거나 넘긴다
     return owner ? ['complete', 'assign'] : [];
   }
-  // OPEN — 맡기·전달은 방 사람 누구나, 끝내기는 요청한 사람·관리자·팀 사람
+  // OPEN — 맡기·전달은 방 사람 누구나. 완료는 맡은 뒤에(앱과 같은 두 단계 — 띠가 단추로 붐비지 않게),
+  // '업무 아님'은 요청한 사람·관리자만 (서버는 팀 사람의 바로 완료도 받아 준다)
   const list: TaskAction[] = ['take', 'assign'];
-  if (viewer.isAdmin || isRequester || inTeam) list.push('complete');
   if (viewer.isAdmin || isRequester) list.push('dismiss');
   return list;
 }
