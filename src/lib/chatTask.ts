@@ -255,6 +255,6 @@ export function effectiveAsTask(chipOn: boolean, draft: string, teamNames: reado
   return chipOn && draftHasTeamMention(draft, teamNames);
 }
 
-export const AS_TASK_HINT = '보내면 업무가 만들어져 팀원 누구나 맡을 수 있어요';
+export const AS_TASK_HINT = '보내면 업무진행도에도 올라가 팀원 누구나 맡을 수 있어요';
 /** 업무진행도는 기관 직원 모두가 본다 — 작은 대화방 글이 올라가는 것이니 등록 전에 알린다 */
-export const AS_TASK_PRIVACY = '업무진행도에 올라가 기관 직원 모두가 볼 수 있어요';
+export const AS_TASK_PRIVACY = '기관 직원 모두가 볼 수 있어요';

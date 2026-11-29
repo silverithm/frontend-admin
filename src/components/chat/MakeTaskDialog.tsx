@@ -30,7 +30,7 @@ export function MakeTaskDialog({ preview, busy, onClose, onSubmit }: Props) {
             <div className="carev-maketask">
               <blockquote className="carev-maketask-preview">{preview}</blockquote>
               <ChatDueChips value={due} onChange={setDue} />
-              <Text type="supporting" color="secondary">{AS_TASK_PRIVACY}</Text>
+              <Text type="supporting" color="secondary">업무진행도에 올라가 {AS_TASK_PRIVACY}</Text>
             </div>
           </LayoutContent>
         }
