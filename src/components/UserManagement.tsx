@@ -3,8 +3,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { FiUsers, FiUserPlus, FiUserX, FiUserCheck, FiTrash2, FiSearch, FiMail, FiShield, FiHeart, FiPlus, FiEdit2, FiBriefcase, FiCheck, FiCamera, FiUpload } from 'react-icons/fi';
-import { getPendingUsers, getMemberUsers, approveUser, rejectUser, deleteUser, updateUserStatus, getCompanyElders, addCompanyElder, updateCompanyElder, deleteCompanyElder, revealElderResidentNumber, getPositions, assignPositionToMember, updateMemberDepartment, getMemberPermissions, updateMemberPermissions, getCompanyAdmins, updateMyPosition, uploadMyProfileImage, deleteMyProfileImage, type PendingUser } from '@/lib/apiService';
+import { FiUsers, FiUserPlus, FiUserX, FiUserCheck, FiTrash2, FiSearch, FiMail, FiShield, FiHeart, FiPlus, FiEdit2, FiBriefcase, FiCheck, FiCamera, FiUpload, FiLayers } from 'react-icons/fi';
+import { getPendingUsers, getMemberUsers, approveUser, rejectUser, deleteUser, updateUserStatus, getCompanyElders, addCompanyElder, updateCompanyElder, deleteCompanyElder, revealElderResidentNumber, getPositions, assignPositionToMember, getTeams, setMemberTeams, getMemberPermissions, updateMemberPermissions, getCompanyAdmins, updateMyPosition, uploadMyProfileImage, deleteMyProfileImage, type PendingUser } from '@/lib/apiService';
 import { uploadMemberProfileImage, deleteMemberProfileImage } from '@/lib/memberProfileApi';
 import type { ElderlyInfo, ElderCareProfileInput, CareGrade, CognitionLevel, DiaperType, Gender, MealType } from '@/types/elderly';
 import {
@@ -28,7 +28,8 @@ import type { Position } from '@/types/position';
 import { ALL_PERMISSIONS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS, type Permission } from '@/types/auth';
 import PositionManagement from '@/components/PositionManagement';
 import { MemberTeamDialog, type TeamTarget } from '@/components/members/MemberTeamDialog';
-import { effectiveTeam } from '@/lib/memberTeam';
+import { TeamsPanel } from '@/components/members/TeamsPanel';
+import { teamNamesOfMember, formatTeamNames, type TeamsOverview } from '@/lib/teams';
 import ElderBulkUploadDialog from '@/components/ElderBulkUploadDialog';
 import {
   ALL_ROLE_FILTER,
@@ -81,8 +82,6 @@ interface User {
   organizationId?: string;
   position?: string;
   positionId?: number;
-  /** 관리자가 직접 정한 팀 — 비어 있으면 직책 기준(lib/memberTeam) */
-  department?: string | null;
   profileImageUrl?: string | null;
   /**
    * 관리자 계정(app_user) 행. 직원(members)과 다른 테이블이라 상태·권한·가입일 같은
@@ -276,7 +275,7 @@ interface UserManagementProps {
 const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNotification, canManage = true, onPendingCountChange }) => {
   // 좁은 화면(640px 미만)에서 삭제·나가기 확인 창을 화면 아래에 붙여 올린다(DESIGN.md "Motion")
   const sheetProps = useBottomSheetDialog();
-  const [activeTab, setActiveTab] = useState<'pending' | 'members' | 'roles' | 'seniors'>('pending');
+  const [activeTab, setActiveTab] = useState<'pending' | 'members' | 'roles' | 'seniors' | 'teams'>('pending');
   const [pendingUsers, setPendingUsers] = useState<User[]>([]);
 
   // 승인·거절·폴링으로 대기 목록이 바뀔 때마다 셸 배지도 같은 숫자를 보게 한다.
@@ -676,35 +675,50 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
   // ==================== 직책 관리 핸들러 ====================
   // (역할 생성/수정/삭제 모달은 죽은 코드라 제거했다 — '역할 관리' 탭은 PositionManagement 컴포넌트를 쓴다)
 
-  // 팀 — 직책에서 따온 기본값 위에 관리자가 직접 덮어쓸 수 있다
+  // 팀 — 기관이 직접 만든 팀(서버 company_team). 한 사람이 여러 팀에 들 수 있다
+  const [teamsData, setTeamsData] = useState<TeamsOverview>({ teams: [], unassigned: [] });
+  const [teamsLoaded, setTeamsLoaded] = useState(false);
+  const [teamsError, setTeamsError] = useState<string | null>(null);
   const [teamTarget, setTeamTarget] = useState<TeamTarget | null>(null);
   const [isSavingTeam, setIsSavingTeam] = useState(false);
 
-  const handleSaveTeam = async (target: TeamTarget, department: string) => {
+  const fetchTeams = async () => {
+    try {
+      const res = await getTeams();
+      setTeamsData({ teams: res?.teams ?? [], unassigned: res?.unassigned ?? [] });
+      setTeamsError(null);
+    } catch (error) {
+      console.error('팀 조회 오류:', error);
+      setTeamsError(error instanceof Error && error.message ? error.message : '팀을 불러오지 못했습니다.');
+    } finally {
+      setTeamsLoaded(true);
+    }
+  };
+
+  useEffect(() => { void fetchTeams(); }, []);
+
+  const handleSaveTeam = async (target: TeamTarget, teamIds: number[]) => {
     setIsSavingTeam(true);
     try {
-      await updateMemberDepartment(target.id, department);
-      await fetchMembers();
+      await setMemberTeams(target.id, teamIds);
+      await fetchTeams();
       setTeamTarget(null);
-      onNotification(department ? `${target.name}님의 팀을 ${department}으로 정했습니다.` : `${target.name}님의 팀을 직책 기준으로 되돌렸습니다.`, 'success');
+      onNotification(teamIds.length ? `${target.name}님의 팀을 바꿨습니다.` : `${target.name}님을 모든 팀에서 뺐습니다.`, 'success');
     } catch (error) {
       console.error('팀 변경 오류:', error);
-      onNotification(error instanceof Error ? error.message : '팀을 바꾸지 못했습니다.', 'error');
+      onNotification(error instanceof Error && error.message ? error.message : '팀을 바꾸지 못했습니다.', 'error');
     } finally {
       setIsSavingTeam(false);
     }
   };
 
-  /** 종사자 표의 직책 아래 한 줄 — '요양팀 (직책 기준)' + 연필. 관리자 계정은 팀이 없다(@팀 호출은 직원 기준) */
+  /** 종사자 표의 직책 아래 한 줄 — '요양팀 · 간호팀' 또는 회색 '팀 없음' + 연필. 관리자 계정은 팀이 없다(@팀 호출은 직원 기준) */
   const renderTeamLine = (u: User) => {
-    const team = effectiveTeam({ department: u.department, position: u.position });
+    const label = formatTeamNames(teamNamesOfMember(teamsData.teams, u.id));
     return (
       <HStack gap={0.5} vAlign="center">
-        {team.name ? (
-          <Text type="supporting" color="secondary" style={{ whiteSpace: 'nowrap' }}>
-            {team.name}
-            {team.derived && ' (직책 기준)'}
-          </Text>
+        {label ? (
+          <Text type="supporting" color="secondary" style={{ whiteSpace: 'nowrap' }}>{label}</Text>
         ) : (
           <Text type="supporting" color="disabled" style={{ whiteSpace: 'nowrap' }}>팀 없음</Text>
         )}
@@ -715,7 +729,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
             variant="ghost"
             size="sm"
             icon={<Icon icon={FiEdit2} size="sm" />}
-            onClick={() => setTeamTarget({ id: u.id, name: u.name, position: u.position, department: u.department })}
+            onClick={() => setTeamTarget({ id: u.id, name: u.name, position: u.position })}
             isDisabled={processingId === u.id}
           />
         )}
@@ -960,11 +974,12 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
             <SegmentedControl
               /* 역할 관리는 종사자 관리 안의 버튼으로 들어가는 하위 화면이라 탭에선 종사자 관리가 켜져 있게 둔다 */
               value={activeTab === 'roles' ? 'members' : activeTab}
-              onChange={(v) => setActiveTab(v as 'pending' | 'members' | 'seniors')}
+              onChange={(v) => setActiveTab(v as 'pending' | 'members' | 'seniors' | 'teams')}
               label="회원 관리 탭"
             >
               <SegmentedControlItem value="pending" label={`가입 신청 (${pendingUsers.length})`} icon={<Icon icon={FiUserPlus} size="sm" />} />
               <SegmentedControlItem value="members" label={`종사자 관리 (${members.length + adminAccounts.length})`} icon={<Icon icon={FiUsers} size="sm" />} />
+              <SegmentedControlItem value="teams" label={`팀 (${teamsData.teams.length})`} icon={<Icon icon={FiLayers} size="sm" />} />
               <SegmentedControlItem value="seniors" label={`수급자 관리 (${seniors.length})`} icon={<Icon icon={FiHeart} size="sm" />} />
             </SegmentedControl>
           </HStack>
@@ -972,7 +987,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
           <Divider />
 
           {/* 검색 및 필터 */}
-          {activeTab !== 'roles' && (
+          {activeTab !== 'roles' && activeTab !== 'teams' && (
             <>
               <VStack style={{ padding: 'var(--spacing-4)' }}>
                 {activeTab === 'seniors' ? (
@@ -1193,6 +1208,29 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                         />
                       </div>
                     </div>
+                  )}
+                </motion.div>
+              ) : activeTab === 'teams' ? (
+                <motion.div
+                  key="teams"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  transition={{ duration: duration.fast }}
+                  style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+                >
+                  {!teamsLoaded ? (
+                    <Loading size="inline" label="팀을 불러오는 중…" />
+                  ) : teamsError ? (
+                    <Banner status="error" container="card" title="팀을 불러오지 못했어요" description={teamsError} />
+                  ) : (
+                    <TeamsPanel
+                      data={teamsData}
+                      canManage={canManage}
+                      onReload={fetchTeams}
+                      onNotification={onNotification}
+                      onPickUnassigned={(p) => setTeamTarget({ id: String(p.memberId), name: p.name, position: p.position })}
+                    />
                   )}
                 </motion.div>
               ) : activeTab === 'roles' ? (
@@ -1471,6 +1509,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
 
       <MemberTeamDialog
         target={teamTarget}
+        teams={teamsData.teams}
         isSaving={isSavingTeam}
         onClose={() => setTeamTarget(null)}
         onSave={handleSaveTeam}

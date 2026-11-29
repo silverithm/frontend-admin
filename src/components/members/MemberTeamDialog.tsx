@@ -6,73 +6,55 @@ import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { VStack, HStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { TextInput } from '@astryxdesign/core/TextInput';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
-import { TEAM_PRESETS, effectiveTeam, teamFromPosition, departmentPayload } from '@/lib/memberTeam';
+import type { Team } from '@/lib/teams';
 
 export interface TeamTarget {
+  /** 직원(members) id */
   id: string;
   name: string;
   position?: string | null;
-  /** 지금 직접 지정된 팀 (없으면 직책 기준) */
-  department?: string | null;
 }
 
 interface Props {
   target: TeamTarget | null;
+  /** 기관의 모든 팀 */
+  teams: Team[];
   isSaving: boolean;
   onClose: () => void;
-  /** department: 빈 문자열이면 직책 기준(자동) */
-  onSave: (target: TeamTarget, department: string) => void;
+  onSave: (target: TeamTarget, teamIds: number[]) => void;
 }
 
-const AUTO = '__auto__';
-
 /**
- * 직원 팀 정하기 — 사무팀·간호팀·요양팀·지원팀 중에서 고르거나 직접 적는다.
- * '직책 기준(자동)'은 직접 지정을 지우고 직책에서 팀을 따라가게 한다. @팀 호출이 이 값으로 사람을 찾는다.
+ * 한 사람의 팀 정하기 — 기관의 팀을 체크박스로 고른다(여러 팀 가능).
+ * 팀 자체는 회원 관리 > 팀 탭에서 만든다. @팀 호출이 이 값으로 사람을 찾는다.
  */
-export function MemberTeamDialog({ target, isSaving, onClose, onSave }: Props) {
+export function MemberTeamDialog({ target, teams, isSaving, onClose, onSave }: Props) {
   const sheetProps = useBottomSheetDialog();
-  // 선택: 프리셋 이름 | AUTO | 'custom'
-  const [choice, setChoice] = useState<string>(AUTO);
-  const [custom, setCustom] = useState('');
+  const [picked, setPicked] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     if (!target) return;
-    const dept = (target.department ?? '').trim();
-    if (!dept) { setChoice(AUTO); setCustom(''); }
-    else if ((TEAM_PRESETS as readonly string[]).includes(dept)) { setChoice(dept); setCustom(''); }
-    else { setChoice('custom'); setCustom(dept); }
+    const id = Number(target.id);
+    setPicked(new Set(teams.filter((t) => t.members.some((m) => m.memberId === id)).map((t) => t.id)));
+    // 열릴 때(대상이 바뀔 때)만 현재 값으로 채운다 — 저장 뒤 teams가 바뀌어도 고르던 값을 덮지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
 
   if (!target) return null;
 
-  const auto = teamFromPosition(target.position);
-  const value = choice === AUTO ? '' : choice === 'custom' ? custom : choice;
-  const customEmpty = choice === 'custom' && !custom.trim();
-  const preview = choice === AUTO
-    ? effectiveTeam({ position: target.position })
-    : { name: departmentPayload(value) || null, derived: false };
-
-  const chip = (key: string, label: string, hint?: string) => (
-    <button
-      key={key}
-      type="button"
-      role="radio"
-      aria-checked={choice === key}
-      onClick={() => setChoice(key)}
-      className="carev-team-chip"
-      data-selected={choice === key}
-    >
-      <span>{label}</span>
-      {hint && <span className="carev-team-chip-hint">{hint}</span>}
-    </button>
-  );
+  const toggle = (id: number, on: boolean) => {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id); else next.delete(id);
+      return next;
+    });
+  };
 
   return (
-    <Dialog isOpen onOpenChange={(o) => { if (!o) onClose(); }} purpose="form" width={440} {...sheetProps}>
+    <Dialog isOpen onOpenChange={(o) => { if (!o) onClose(); }} purpose="form" width={420} {...sheetProps}>
       <Layout
         header={<DialogHeader title="팀 정하기" onOpenChange={(o) => { if (!o) onClose(); }} />}
         content={
@@ -81,17 +63,25 @@ export function MemberTeamDialog({ target, isSaving, onClose, onSave }: Props) {
               <Text type="body" color="secondary">
                 <Text as="span" weight="bold" color="primary">{target.name}</Text>님{target.position ? ` · ${target.position}` : ''}
               </Text>
-              <div role="radiogroup" aria-label="팀" className="carev-team-chips">
-                {chip(AUTO, '직책 기준(자동)', auto ? `지금은 ${auto}` : '직책에 맞는 팀이 없어요')}
-                {TEAM_PRESETS.map((t) => chip(t, t))}
-                {chip('custom', '직접 입력')}
-              </div>
-              {choice === 'custom' && (
-                <TextInput label="팀 이름" value={custom} onChange={setCustom} placeholder="예: 방문팀" hasAutoFocus />
+              {teams.length === 0 ? (
+                <Text type="supporting" color="secondary">
+                  아직 팀이 없어요. 회원 관리의 ‘팀’ 탭에서 먼저 팀을 만들어 주세요.
+                </Text>
+              ) : (
+                <VStack gap={2} role="group" aria-label="팀">
+                  {teams.map((t) => (
+                    <CheckboxInput
+                      key={t.id}
+                      label={t.name}
+                      value={picked.has(t.id)}
+                      onChange={(on: boolean) => toggle(t.id, on)}
+                    />
+                  ))}
+                </VStack>
               )}
               <Text type="supporting" color="secondary">
-                {preview.name
-                  ? `채팅에서 @${preview.name} 으로 부르면 이 팀 사람들에게 알림이 가요.`
+                {picked.size > 0
+                  ? '채팅에서 팀 이름으로 부르면 이 사람에게도 알림이 가요.'
                   : '팀이 없으면 @팀 호출을 받지 않아요.'}
               </Text>
             </VStack>
@@ -105,8 +95,8 @@ export function MemberTeamDialog({ target, isSaving, onClose, onSave }: Props) {
                 label="저장"
                 variant="primary"
                 isLoading={isSaving}
-                isDisabled={customEmpty || isSaving}
-                onClick={() => onSave(target, departmentPayload(value))}
+                isDisabled={isSaving || teams.length === 0}
+                onClick={() => onSave(target, [...picked])}
               />
             </HStack>
           </LayoutFooter>

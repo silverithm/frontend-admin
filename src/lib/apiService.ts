@@ -3498,17 +3498,40 @@ export async function saveAttendanceRecord(data: {
     return fetchWithAuth('/api/v1/attendance/records', { method: 'PUT', body: JSON.stringify(data) });
 }
 
-// ================== 직원 팀 ==================
+// ================== 팀 ==================
+// 팀은 기관이 직접 만들고 사람을 넣는다. 쓰기는 관리자·회원관리 권한자만(서버가 판단).
 
-/**
- * 직원의 팀(members.department)을 바꾼다. 빈 문자열은 '직책 기준(자동)' — 직접 지정을 지운다.
- * 다른 칸은 보내지 않는다(서버는 null인 칸을 건드리지 않는다).
- */
-export async function updateMemberDepartment(memberId: string, department: string) {
-    return fetchWithAuth(`/api/v1/members/${memberId}`, {
-        method: 'PUT',
-        body: JSON.stringify({ department }),
-    });
+/** 팀 목록 + 팀이 없는 직원 */
+export async function getTeams(): Promise<import('./teams').TeamsOverview> {
+    return fetchWithAuth('/api/v1/teams');
+}
+
+export async function createTeam(name: string): Promise<import('./teams').Team> {
+    return fetchWithAuth('/api/v1/teams', { method: 'POST', body: JSON.stringify({ name }) });
+}
+
+export async function renameTeam(teamId: number, name: string): Promise<import('./teams').Team> {
+    return fetchWithAuth(`/api/v1/teams/${teamId}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+}
+
+/** 팀만 지운다 — 직원은 그대로 */
+export async function deleteTeam(teamId: number): Promise<void> {
+    await fetchWithAuth(`/api/v1/teams/${teamId}`, { method: 'DELETE' });
+}
+
+/** 이 팀에 들어갈 사람을 통째로 바꾼다 */
+export async function setTeamMembers(teamId: number, memberIds: number[]): Promise<import('./teams').Team> {
+    return fetchWithAuth(`/api/v1/teams/${teamId}/members`, { method: 'PUT', body: JSON.stringify({ memberIds }) });
+}
+
+/** 한 사람이 속할 팀을 통째로 바꾼다 */
+export async function setMemberTeams(memberId: number | string, teamIds: number[]): Promise<{ memberId: number; teams: { id: number; name: string }[] }> {
+    return fetchWithAuth(`/api/v1/members/${memberId}/teams`, { method: 'PUT', body: JSON.stringify({ teamIds }) });
+}
+
+/** 팀 순서 */
+export async function reorderTeams(teamIds: number[]): Promise<void> {
+    await fetchWithAuth('/api/v1/teams/order', { method: 'PUT', body: JSON.stringify({ teamIds }) });
 }
 
 // ================== 채팅: 팀 호출 업무 · 호출 후보 ==================
@@ -3541,6 +3564,13 @@ export async function completeChatTask(messageId: number) {
 
 export async function reopenChatTask(messageId: number) {
     return fetchWithAuth(`/api/v1/chat/messages/${messageId}/task/reopen`, {
+        method: 'POST',
+    });
+}
+
+/** 업무 아님 — 요청한 사람·관리자가 아무도 안 맡은 업무를 업무에서 뺀다 (메시지는 그대로) */
+export async function dismissChatTask(messageId: number) {
+    return fetchWithAuth(`/api/v1/chat/messages/${messageId}/task/dismiss`, {
         method: 'POST',
     });
 }

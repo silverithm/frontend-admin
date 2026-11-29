@@ -18,7 +18,6 @@ import { StatRow, StatTile } from '@/components/StatTile';
 import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/AttendanceEditDialog';
 import { getAttendanceDaily, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
-import { effectiveTeam } from '@/lib/memberTeam';
 import {
   seoulToday, shiftDate, weekdayOf, toHm, distanceVerdict, methodLabel, scanResultLabel, formatDistance,
 } from '@/lib/attendanceDisplay';
@@ -115,7 +114,6 @@ export function AttendanceToday({ onNotification }: Props) {
                     key: 'name',
                     header: '직원',
                     renderCell: (r: Row) => {
-                      const team = effectiveTeam({ team: r.team, position: r.position });
                       return (
                         <VStack gap={0}>
                           <HStack gap={2} vAlign="center" wrap="wrap">
@@ -123,7 +121,7 @@ export function AttendanceToday({ onNotification }: Props) {
                             {r.vacation && <Badge variant="blue" label={r.vacation} />}
                           </HStack>
                           <Text type="supporting" color="secondary">
-                            {[r.position, team.name].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
+                            {[r.position, r.team].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
                           </Text>
                         </VStack>
                       );
