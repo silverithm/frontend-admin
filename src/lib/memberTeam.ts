@@ -43,9 +43,11 @@ export function effectiveTeam(src: TeamSource): EffectiveTeam {
   const dept = (src.department ?? '').trim();
   if (dept) return { name: dept, derived: false };
   const byPosition = teamFromPosition(src.position);
-  if (byPosition) return { name: byPosition, derived: true };
+  // 서버의 team은 이미 department → 직책 순으로 정한 값이다(MemberTeams.teamOf).
+  // 직책 기본값보다 앞에 둬야 관리자가 직접 정한 팀(예: 사회복지사 → 지원팀)이 지워지지 않는다
   const server = (src.team ?? '').trim();
-  if (server) return { name: server, derived: true };
+  if (server) return { name: server, derived: server === byPosition };
+  if (byPosition) return { name: byPosition, derived: true };
   return { name: null, derived: false };
 }
 

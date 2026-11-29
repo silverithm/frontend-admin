@@ -65,7 +65,9 @@ export function AttendancePrintSheet({ layout, qrSvg, orgName, siteLabel, radius
 }
 
 const PRINT_CSS = `
-.attend-print-sheet-root { background: #fff; color: #000; font-family: inherit; }
+.attend-print-sheet-root { background: #fff; color: #000; }
+/* 글꼴을 못 박는다 — 인쇄본 안내 단계만 명조로 찍혔다(테마 변수가 이 뿌리에서 다시 풀리며 한글 글꼴이 빠짐). 종이에는 고딕 하나 */
+.attend-print-sheet-root, .attend-print-sheet-root * { font-family: var(--font-figtree, Figtree), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
 .attend-print-poster, .attend-print-card { color: #000; background: #fff; display: flex; flex-direction: column; align-items: center; text-align: center; box-sizing: border-box; }
 .attend-print-poster { width: 210mm; min-height: 267mm; padding: 14mm 16mm; justify-content: center; gap: 8mm; page-break-after: avoid; }
 .attend-print-poster .attend-print-eyebrow { font-size: 20pt; font-weight: 600; color: #444; }
@@ -119,8 +121,14 @@ export function AttendancePrintHost({ layout, onDone, ...sheet }: PrintHostProps
     if (!layout) return;
     const finish = () => onDone();
     window.addEventListener('afterprint', finish);
-    const frame = window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.print()));
+    // 인쇄본에서 처음 쓰는 글자(굵기)는 글꼴 파일을 아직 안 받았을 수 있다 — 다 받은 뒤 인쇄 창을 연다
+    let cancelled = false;
+    const frame = window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      const ready = document.fonts?.ready ?? Promise.resolve();
+      void ready.then(() => { if (!cancelled) window.print(); });
+    }));
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(frame);
       window.removeEventListener('afterprint', finish);
     };

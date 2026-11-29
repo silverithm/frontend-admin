@@ -695,6 +695,34 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
     }
   };
 
+  /** 종사자 표의 직책 아래 한 줄 — '요양팀 (직책 기준)' + 연필. 관리자 계정은 팀이 없다(@팀 호출은 직원 기준) */
+  const renderTeamLine = (u: User) => {
+    const team = effectiveTeam({ department: u.department, position: u.position });
+    return (
+      <HStack gap={0.5} vAlign="center">
+        {team.name ? (
+          <Text type="supporting" color="secondary" style={{ whiteSpace: 'nowrap' }}>
+            {team.name}
+            {team.derived && ' (직책 기준)'}
+          </Text>
+        ) : (
+          <Text type="supporting" color="disabled" style={{ whiteSpace: 'nowrap' }}>팀 없음</Text>
+        )}
+        {canManage && (
+          <Button
+            label={`${u.name} 팀 정하기`}
+            isIconOnly
+            variant="ghost"
+            size="sm"
+            icon={<Icon icon={FiEdit2} size="sm" />}
+            onClick={() => setTeamTarget({ id: u.id, name: u.name, position: u.position, department: u.department })}
+            isDisabled={processingId === u.id}
+          />
+        )}
+      </HStack>
+    );
+  };
+
   const handleAssignPosition = async (memberId: string, positionId: number | null) => {
     setProcessingId(memberId);
     try {
@@ -1345,14 +1373,22 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                           renderCell: (u) => {
                             // 관리자 직책은 본인만 바꿀 수 있다 (백엔드가 '내 직책' API만 연다)
                             const canEdit = u.isAdminAccount ? isMyAdminRow(u) : canManage;
+                            // 팀은 직책 바로 아래 한 줄 — 칸을 따로 두면 노트북 폭에서 이메일이 꺾이고 '활성화' 단추가 잘렸다
+                            const teamLine = u.isAdminAccount ? null : renderTeamLine(u);
                             if (!canEdit) {
-                              return u.position ? (
-                                <Badge variant="neutral" label={u.position} />
-                              ) : (
-                                <Text type="supporting" color="disabled">-</Text>
+                              return (
+                                <VStack gap={1}>
+                                  {u.position ? (
+                                    <Badge variant="neutral" label={u.position} />
+                                  ) : (
+                                    <Text type="supporting" color="disabled">-</Text>
+                                  )}
+                                  {teamLine}
+                                </VStack>
                               );
                             }
                             return (
+                              <VStack gap={1}>
                               <Selector
                                 label="역할 배정"
                                 isLabelHidden
@@ -1370,38 +1406,8 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                                 }}
                                 isDisabled={processingId === u.id}
                               />
-                            );
-                          },
-                        },
-                        {
-                          key: 'team',
-                          header: '팀',
-                          renderCell: (u) => {
-                            // 관리자 계정은 팀이 없다 — @팀 호출은 직원 기준이다
-                            if (u.isAdminAccount) return <Text type="supporting" color="disabled">-</Text>;
-                            const team = effectiveTeam({ department: u.department, position: u.position });
-                            return (
-                              <HStack gap={1} vAlign="center" wrap="wrap">
-                                {team.name ? (
-                                  <Text type="supporting">
-                                    {team.name}
-                                    {team.derived && <Text as="span" type="supporting" color="secondary"> (직책 기준)</Text>}
-                                  </Text>
-                                ) : (
-                                  <Text type="supporting" color="disabled">-</Text>
-                                )}
-                                {canManage && (
-                                  <Button
-                                    label={`${u.name} 팀 정하기`}
-                                    isIconOnly
-                                    variant="ghost"
-                                    size="sm"
-                                    icon={<Icon icon={FiEdit2} size="sm" />}
-                                    onClick={() => setTeamTarget({ id: u.id, name: u.name, position: u.position, department: u.department })}
-                                    isDisabled={processingId === u.id}
-                                  />
-                                )}
-                              </HStack>
+                              {teamLine}
+                              </VStack>
                             );
                           },
                         },

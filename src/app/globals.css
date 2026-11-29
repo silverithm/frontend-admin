@@ -2487,7 +2487,8 @@ html {
   color: light-dark(#b45309, #fbbf24);
   background: light-dark(rgba(245, 158, 11, 0.14), rgba(251, 191, 36, 0.18));
 }
-.carev-mention-icon { width: 0.95em; height: 0.95em; vertical-align: -0.1em; margin-right: 2px; }
+/* inline-block — Tailwind 기본(preflight)이 svg를 block으로 만들어 칩이 아이콘 줄·빈 막대·글자 줄 세 조각으로 갈라졌다 */
+.carev-mention-icon { display: inline-block; width: 0.95em; height: 0.95em; vertical-align: -0.1em; margin-right: 2px; }
 /* 내 말풍선(틸 바탕) 위 — 종류와 상관없이 흰 글씨 + 흰 22% 바탕 */
 .carev-mention[data-mine="true"] { color: var(--color-on-accent); background: rgba(255, 255, 255, 0.22); }
 
