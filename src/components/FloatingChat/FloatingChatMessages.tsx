@@ -21,6 +21,7 @@ import { ChatVideoBubble } from "@/components/chat/ChatVideoBubble";
 import { ChatMessage, ReactionSummary } from "./floatingChatTypes";
 import { isLocalOnly } from "@/lib/chatSend";
 import { fetchChatParticipants, getChatMentionTargets, toggleChatReaction, uploadChatFile, deleteChatMessage, editChatMessage, fetchChatMessages, fetchChatMessagesAround, makeChatTask } from '@/lib/apiService';
+import { MakeTaskDialog } from '@/components/chat/MakeTaskDialog';
 import { ChatAsTaskChip } from '@/components/chat/ChatAsTaskChip';
 import { isAdminSession } from '@/lib/chatIdentity';
 import { ChatMessageSearchPanel } from '@/components/chat/ChatMessageSearchPanel';
@@ -73,7 +74,10 @@ interface FloatingChatMessagesProps {
     messageInput: string;
     onMessageInputChange: (value: string) => void;
     onBack: () => void;
-    onSendMessage: (replyToId?: number, asTask?: boolean) => void;
+    onSendMessage: (replyToId?: number, asTask?: boolean, taskDueDate?: string | null) => void;
+    /** 이 방의 이 메시지로 이동해 달라는 요청(업무진행도 '채팅에서 보기') */
+    jumpToMessageRequest?: number | null;
+    onJumpRequestHandled?: () => void;
     onToggleReaction?: (messageId: number, emoji: string) => void;
     onMessagesUpdate?: (messages: ChatMessage[]) => void;
     /** 실패한 말풍선의 '다시 보내기' — 같은 식별자로 다시 보낸다(서버가 중복 저장하지 않는다) */
@@ -124,6 +128,8 @@ export function FloatingChatMessages({
     onMessageInputChange,
     onBack,
     onSendMessage,
+    jumpToMessageRequest,
+    onJumpRequestHandled,
     onToggleReaction,
     onMessagesUpdate,
     onRetryMessage,
@@ -223,6 +229,17 @@ export function FloatingChatMessages({
             showJumpHint("더 오래된 대화에 있는 메시지라 지금은 이동할 수 없습니다. 잠시 후 다시 시도해주세요");
         }
     };
+
+    // 업무진행도 '채팅에서 보기' — 목록이 다 올라온 뒤 그 메시지로 간다
+    useEffect(() => {
+        if (jumpToMessageRequest == null || isLoadingMessages) return;
+        const t = setTimeout(() => {
+            void goToSearchResult({ id: jumpToMessageRequest } as ChatMessage);
+            onJumpRequestHandled?.();
+        }, 500);
+        return () => clearTimeout(t);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [jumpToMessageRequest, isLoadingMessages]);
 
     /** 점프해 있던 구간을 접고 최신 대화로 돌아간다 — 끝난 뒤에야 점프 상태가 풀린다 */
     const returnToLatest = async () => {
@@ -338,10 +355,13 @@ export function FloatingChatMessages({
     const [taskError, setTaskError] = useState<string | null>(null);
     // '업무로 등록' 칩 — 꺼 둔 채가 기본. 보내거나 팀 호출이 사라지면 꺼진다
     const [asTask, setAsTask] = useState(false);
+    const [taskDue, setTaskDue] = useState<string | null>(null);
+    const [makeTaskTarget, setMakeTaskTarget] = useState<ChatMessage | null>(null);
     const [makingTaskId, setMakingTaskId] = useState<number | null>(null);
     const teamNameList = useMemo(() => mentionTargets?.teams.map((t) => t.name) ?? [], [mentionTargets]);
     const draftHasTeam = draftHasTeamMention(messageInput, teamNameList);
     useEffect(() => { if (!draftHasTeam) setAsTask(false); }, [draftHasTeam]);
+    useEffect(() => { if (!asTask) setTaskDue(null); }, [asTask]);
     useEffect(() => {
         if (!taskError) return;
         const t = setTimeout(() => setTaskError(null), 4000);
@@ -504,11 +524,13 @@ export function FloatingChatMessages({
             const replyId = replyTo?.id;
             setReplyTo(null);
             const wantTask = effectiveAsTask(asTask, messageInput, teamNameList);
+            const dueNow = wantTask ? taskDue : null;
             setAsTask(false);
-            void returnToLatest().then(() => onSendMessage(replyId, wantTask));
+            void returnToLatest().then(() => onSendMessage(replyId, wantTask, dueNow));
             return;
         }
-        onSendMessage(replyTo?.id, effectiveAsTask(asTask, messageInput, teamNameList));
+        const wantTaskNow = effectiveAsTask(asTask, messageInput, teamNameList);
+        onSendMessage(replyTo?.id, wantTaskNow, wantTaskNow ? taskDue : null);
         setAsTask(false);
         setReplyTo(null);
     };
@@ -788,14 +810,15 @@ export function FloatingChatMessages({
     };
 
     /** 메시지 메뉴 '업무로 만들기' — 돌려받은 메시지로 바꿔 끼운다. 서버가 막으면 그 문구를 그대로 보인다 */
-    const makeTask = async (message: ChatMessage) => {
+    const makeTask = async (message: ChatMessage, dueDate: string | null) => {
         if (makingTaskId !== null) return;
         setMakingTaskId(message.id);
         try {
-            const res = await makeChatTask(message.id);
+            const res = await makeChatTask(message.id, dueDate);
             const updated = (res && typeof res === 'object' && 'message' in res && res.message ? res.message : res) as ChatMessage;
             if (updated && typeof updated === 'object' && 'id' in updated) onMessagesUpdate?.(applyTaskUpdate(messages, updated));
             setLongPressMenuMessageId(null);
+            setMakeTaskTarget(null);
         } catch (e) {
             setTaskError(taskErrorText(e));
         } finally {
@@ -1434,7 +1457,7 @@ export function FloatingChatMessages({
                                                                 size="sm"
                                                                 icon={<Icon icon={FiCheckSquare} size="sm" />}
                                                                 isLoading={makingTaskId === message.id}
-                                                                onClick={() => void makeTask(message)}
+                                                                onClick={() => { setMakeTaskTarget(message); setLongPressMenuMessageId(null); }}
                                                             />
                                                         )}
                                                         {/* 수정은 내가 보낸 '글' 메시지만. 사진·파일은 고칠 내용이 없고,
@@ -1492,8 +1515,17 @@ export function FloatingChatMessages({
                 <div ref={messagesEndRef} />
             </div>
 
+            {makeTaskTarget && (
+                <MakeTaskDialog
+                    preview={makeTaskTarget.content}
+                    busy={makingTaskId === makeTaskTarget.id}
+                    onClose={() => setMakeTaskTarget(null)}
+                    onSubmit={(due) => void makeTask(makeTaskTarget, due)}
+                />
+            )}
+
             {/* 업무로 등록 — 초안에 이 방의 팀 호출이 있을 때만 */}
-            {draftHasTeam && !editingMessage && <ChatAsTaskChip on={asTask} onToggle={() => setAsTask((v) => !v)} />}
+            {draftHasTeam && !editingMessage && <ChatAsTaskChip on={asTask} onToggle={() => setAsTask((v) => !v)} due={taskDue} onDueChange={setTaskDue} />}
 
             {/* 답글 미리보기 바 */}
             {replyTo && (

@@ -21,6 +21,8 @@ export interface ChatDraft {
     replyToId?: number | null;
     /** 팀 호출을 업무로도 올린다 — 없으면 호출(알림)만 */
     asTask?: boolean;
+    /** asTask일 때 기한 'yyyy-MM-dd' */
+    taskDueDate?: string | null;
 }
 
 export interface PendingSeed extends ChatDraft {
@@ -104,7 +106,7 @@ export function useReliableChatSend<M extends Sendable>({
                 content: draft.content,
                 replyToId: draft.replyToId || null,
                 clientMessageId,
-                ...(draft.asTask ? { asTask: true } : {}),
+                ...(draft.asTask ? { asTask: true, ...(draft.taskDueDate ? { taskDueDate: draft.taskDueDate } : {}) } : {}),
             });
             // 백엔드가 { success, message } wrapper로 반환하므로 unwrap
             const saved = (response.message || response) as M;
@@ -149,7 +151,7 @@ export function useReliableChatSend<M extends Sendable>({
                         content: draft.content.trim(),
                         replyToId: draft.replyToId || null,
                         clientMessageId,
-                        ...(draft.asTask ? { asTask: true } : {}),
+                        ...(draft.asTask ? { asTask: true, ...(draft.taskDueDate ? { taskDueDate: draft.taskDueDate } : {}) } : {}),
                     }),
                 });
                 // 에코가 제때 오면 ack()가 이 시계를 멈춘다. 안 오면 REST로 같은 식별자로 다시 보낸다.

@@ -13,8 +13,9 @@ import {
   takeChatTask, assignChatTask, completeChatTask, reopenChatTask, dismissChatTask, getChatMentionTargets,
 } from '@/lib/apiService';
 import {
-  taskPillText, taskActions, orderAssignCandidates, taskErrorText, type ChatTask, type AssignPerson, type TaskAction, type MentionTargets,
+  taskPillText, taskDueChip, taskActions, orderAssignCandidates, taskErrorText, type ChatTask, type AssignPerson, type TaskAction, type MentionTargets,
 } from '@/lib/chatTask';
+import { requestOpenWorkTask, seoulToday } from '@/lib/workTasks';
 import { isAdminSession } from '@/lib/chatIdentity';
 
 interface TaskMessage {
@@ -78,14 +79,27 @@ export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, 
   // 누를 수 있는 게 없어도 상태 글은 보인다
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
+  const due = taskDueChip(task, seoulToday());
   const pillText = taskPillText(task, formatClock, myId);
   const PillIcon = task.status === 'DONE' ? FiCheckCircle : task.status === 'ASSIGNED' ? FiUser : FiClipboard;
 
   return (
     <div className="carev-task-footer" data-status={task.status} data-mine={isMine} role="group" aria-label="업무" onClick={stop}>
-      <span className="carev-task-pill" data-status={task.status} aria-label={`업무 상태: ${pillText}`}>
-        <PillIcon aria-hidden size={14} />
-        {pillText}
+      <span className="carev-task-left">
+        {task.workTaskId ? (
+          <button type="button" className="carev-task-pill" data-status={task.status}
+            aria-label={`업무 상태: ${pillText}. 업무진행도에서 열기`} title="업무진행도에서 열기"
+            onClick={() => requestOpenWorkTask(task.workTaskId!)}>
+            <PillIcon aria-hidden size={14} />
+            {pillText}
+          </button>
+        ) : (
+          <span className="carev-task-pill" data-status={task.status} aria-label={`업무 상태: ${pillText}`}>
+            <PillIcon aria-hidden size={14} />
+            {pillText}
+          </span>
+        )}
+        {due && <span className="carev-task-due" data-overdue={due.overdue}>{due.text}</span>}
       </span>
       <span className="carev-task-actions">
       {actions.includes('take') && (

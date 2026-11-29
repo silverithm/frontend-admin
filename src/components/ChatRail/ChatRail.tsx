@@ -281,7 +281,20 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
     if (!companyId || !userId || !userName) return null;
     // 채팅 탭 안에서는 화면을 그리지 않는다 — 위의 훅들(폴링·STOMP)은 계속 살아 있어야 하므로
     // 컴포넌트를 언마운트하지 않고 여기서만 렌더를 건너뛴다.
-    if (hidden) return null;
+    // 다만 채팅 꼬리줄의 알약이 업무진행도 업무를 열어 달라고 할 수 있다 — 창만 뜨도록 화면 밖 칸을 둔다
+    if (hidden) {
+        return (
+            <WorkTaskSection
+                dialogOnly
+                meId={userId}
+                members={orgMembers}
+                isOpen={false}
+                onToggle={() => {}}
+                openTaskId={pendingTaskId}
+                onOpenedTask={clearPendingTask}
+            />
+        );
+    }
 
     // 하이드레이션 전에는 저장된 접힘 상태를 모르므로 펼친 모습으로 그린다 (기본값과 동일)
     const isOpen = railIsOpen;

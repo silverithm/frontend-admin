@@ -2810,6 +2810,8 @@ export async function sendChatMessage(roomId: number, data: {
     mimeType?: string;
     // 팀 호출을 업무로도 올릴 때만 true — 없으면 호출(알림)만 간다
     asTask?: boolean;
+    // asTask일 때만 쓰는 기한 'yyyy-MM-dd'
+    taskDueDate?: string;
 }) {
     return fetchWithAuth(`/api/v1/chat/rooms/${roomId}/messages`, {
         method: 'POST',
@@ -3345,6 +3347,11 @@ export async function fetchWorkTasks(): Promise<WorkTask[]> {
     return Array.isArray(response?.tasks) ? response.tasks : [];
 }
 
+/** 업무 하나 — 채팅 꼬리줄의 알약이 그 업무를 열 때(목록엔 끝낸 지 오래된 것이 없다) */
+export async function fetchWorkTask(id: number): Promise<WorkTask> {
+    return fetchWithAuth(`/api/v1/work-tasks/${id}`);
+}
+
 export async function createWorkTask(input: WorkTaskInput): Promise<WorkTask> {
     return fetchWithAuth(`/api/v1/work-tasks`, {
         method: 'POST',
@@ -3578,9 +3585,10 @@ export async function dismissChatTask(messageId: number) {
 }
 
 /** 업무로 만들기 — 이미 보낸 글을 업무로 올린다(보낸 사람·관리자). 돌려주는 메시지로 바꿔 끼운다 */
-export async function makeChatTask(messageId: number) {
+export async function makeChatTask(messageId: number, dueDate?: string | null) {
     return fetchWithAuth(`/api/v1/chat/messages/${messageId}/task`, {
         method: 'POST',
+        ...(dueDate ? { body: JSON.stringify({ dueDate }) } : {}),
     });
 }
 

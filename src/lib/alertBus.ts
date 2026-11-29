@@ -15,9 +15,10 @@ export function requestNotificationsRefresh(): void {
 /** 채팅 카드의 '열기' — 말풍선 채팅창(FloatingChat)이 그 방을 연다 */
 export const OPEN_CHAT_ROOM_EVENT = 'carev:open-chat-room';
 
-export function requestOpenChatRoom(roomId: number): void {
+/** messageId를 주면 그 방을 연 뒤 그 메시지로 이동한다(업무진행도의 '채팅에서 보기') */
+export function requestOpenChatRoom(roomId: number, messageId?: number | null): void {
   if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent<{ roomId: number }>(OPEN_CHAT_ROOM_EVENT, { detail: { roomId } }));
+  window.dispatchEvent(new CustomEvent<{ roomId: number; messageId?: number | null }>(OPEN_CHAT_ROOM_EVENT, { detail: { roomId, messageId } }));
 }
 
 /**

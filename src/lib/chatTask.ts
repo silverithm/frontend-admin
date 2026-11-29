@@ -17,9 +17,35 @@ export interface ChatTask {
   completedById?: string | null;
   completedByName?: string | null;
   completedAt?: string | null;
+  /** 업무진행도 업무의 담당자 전부 — 둘 이상일 수 있다(서버 G). 없으면 assigneeId 한 명으로 본다 */
+  assignees?: { id: string; name: string | null }[] | null;
+  /** 업무진행도 수행도 0~100 */
+  progress?: number | null;
+  /** 'yyyy-MM-dd' */
+  dueDate?: string | null;
+  importance?: string | null;
+  /** 짝인 업무진행도 업무 — 알약을 누르면 이 업무를 연다 */
+  workTaskId?: number | null;
 }
 
-/** 말풍선 아래 꼬리줄 왼쪽 알약 글 — OPEN "담당 대기", ASSIGNED "담당 김OO"(나면 "내가 맡음"), DONE "완료 · 김OO · 14:20". 팀 이름은 본문의 @팀 칩이 이미 보여 준다 */
+const sameId = (a?: string | null, b?: string | null) => !!a && !!b && String(a) === String(b);
+
+/** 맡은 사람들 — assignees가 있으면 그것, 없으면 옛 단일 담당자 */
+export function taskAssignees(task: ChatTask): { id: string; name: string | null }[] {
+  if (task.assignees && task.assignees.length > 0) return task.assignees;
+  return task.assigneeId ? [{ id: task.assigneeId, name: task.assigneeName ?? null }] : [];
+}
+
+/** 나도 담당자 중 한 명인가 — 둘 이상이어도 누구든 끝낼 수 있다 */
+export function isTaskAssignee(task: ChatTask, myId?: string | null): boolean {
+  return taskAssignees(task).some((a) => sameId(a.id, myId));
+}
+
+/**
+ * 말풍선 아래 꼬리줄 왼쪽 알약 글.
+ *   OPEN "담당 대기" · ASSIGNED "담당 김OO"(여럿이면 "담당 김OO 외 1", 나면 "내가 맡음") + 수행도 1~99면 " · 60%" · DONE "완료 · 김OO · 14:20".
+ * 팀 이름은 본문의 @팀 칩이 이미 보여 준다.
+ */
 export function taskPillText(task: ChatTask, formatTime: (iso: string) => string, myId?: string | null): string {
   if (task.status === 'DONE') {
     const parts = ['완료'];
@@ -28,10 +54,63 @@ export function taskPillText(task: ChatTask, formatTime: (iso: string) => string
     return parts.join(' · ');
   }
   if (task.status === 'ASSIGNED') {
-    if (myId && task.assigneeId && String(myId) === String(task.assigneeId)) return '내가 맡음';
-    return `담당 ${task.assigneeName || '지정됨'}`;
+    const people = taskAssignees(task);
+    const more = people.length > 1 ? ` 외 ${people.length - 1}` : '';
+    const mine = isTaskAssignee(task, myId);
+    const first = mine ? '내가 맡음' : `담당 ${people[0]?.name || task.assigneeName || '지정됨'}`;
+    const pct = task.progress != null && task.progress >= 1 && task.progress <= 99 ? ` · ${task.progress}%` : '';
+    return `${first}${more}${pct}`;
   }
   return '담당 대기';
+}
+
+/** 'yyyy-MM-dd'를 "~11/30"으로 */
+function shortDate(due: string): string {
+  const [, m, d] = due.split('-').map(Number);
+  return `${m}/${d}`;
+}
+
+/** 꼬리줄 알약 옆 기한 칩 — 끝난 업무엔 없다. 지났으면 빨간 "기한 지남". today는 서울 'yyyy-MM-dd' */
+export function taskDueChip(task: ChatTask, today: string): { text: string; overdue: boolean } | null {
+  if (!task.dueDate || task.status === 'DONE' || task.status === 'DISMISSED') return null;
+  if (task.dueDate < today) return { text: '기한 지남', overdue: true };
+  return { text: `~${shortDate(task.dueDate)}`, overdue: false };
+}
+
+// ── 등록 때 고르는 기한 ──────────────────────────────────
+
+export interface DueChoice {
+  key: 'none' | 'today' | 'tomorrow' | 'friday';
+  label: string;
+  /** 'yyyy-MM-dd', 없음이면 null */
+  value: string | null;
+}
+
+function addDays(ymd: string, n: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n, 12));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** 없음 / 오늘 / 내일 / 이번 주 금(오늘·내일과 겹치면 뺀다). 날짜…는 화면이 따로 붙인다. */
+export function dueChoices(today: string): DueChoice[] {
+  const [y, m, d] = today.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay(); // 0=일
+  const toFriday = (5 - dow + 7) % 7;
+  const tomorrow = addDays(today, 1);
+  const friday = addDays(today, toFriday);
+  const list: DueChoice[] = [
+    { key: 'none', label: '없음', value: null },
+    { key: 'today', label: '오늘', value: today },
+    { key: 'tomorrow', label: '내일', value: tomorrow },
+  ];
+  if (friday !== today && friday !== tomorrow) list.push({ key: 'friday', label: '이번 주 금', value: friday });
+  return list;
+}
+
+/** 직접 고른 날짜의 칩 글 — "11/30" */
+export function dueChoiceLabel(value: string): string {
+  return shortDate(value);
 }
 
 /** 지금 상태에서 보이는 단추 — 서버(B1 표)와 같은 규칙. 서버가 최종으로 막고, 여기서는 안 눌릴 단추를 숨긴다. */
@@ -51,7 +130,7 @@ export function taskActions(task: ChatTask, viewer: TaskViewer): TaskAction[] {
   if (task.status === 'DISMISSED') return [];
   const same = (a?: string | null, b?: string | null) => !!a && !!b && String(a) === String(b);
   const isRequester = same(viewer.myId, viewer.requesterId);
-  const isAssignee = same(viewer.myId, task.assigneeId);
+  const isAssignee = isTaskAssignee(task, viewer.myId);
   const isCompleter = same(viewer.myId, task.completedById);
   const owner = viewer.isAdmin || isRequester || isAssignee;
 
@@ -176,4 +255,6 @@ export function effectiveAsTask(chipOn: boolean, draft: string, teamNames: reado
   return chipOn && draftHasTeamMention(draft, teamNames);
 }
 
-export const AS_TASK_HINT = '보내면 업무 띠가 붙어 팀원 누구나 맡을 수 있어요';
+export const AS_TASK_HINT = '보내면 업무가 만들어져 팀원 누구나 맡을 수 있어요';
+/** 업무진행도는 기관 직원 모두가 본다 — 작은 대화방 글이 올라가는 것이니 등록 전에 알린다 */
+export const AS_TASK_PRIVACY = '업무진행도에 올라가 기관 직원 모두가 볼 수 있어요';

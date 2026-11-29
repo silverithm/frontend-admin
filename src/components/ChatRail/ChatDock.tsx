@@ -237,9 +237,9 @@ export default function ChatDock({
     }, [authToken, userId, roomId]);
 
     // 보내는 즉시 '전송 중' 말풍선이 뜨고, 에코가 없으면 REST로 다시 보내며, 그래도 안 되면 '실패'로 남는다.
-    const sendMessage = (replyToId?: number, asTask?: boolean) => {
+    const sendMessage = (replyToId?: number, asTask?: boolean, taskDueDate?: string | null) => {
         if (!messageInput.trim()) return;
-        void send({ roomId, content: messageInput, replyToId: replyToId || null , asTask: !!asTask });
+        void send({ roomId, content: messageInput, replyToId: replyToId || null , asTask: !!asTask, taskDueDate: asTask ? taskDueDate || null : null });
         setMessageInput("");
     };
 

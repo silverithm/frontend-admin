@@ -37,6 +37,7 @@ import { chatRoomRowLabel, chatRoomRowDescription } from '@/components/chat/Chat
 import { ChatMessageText } from '@/components/chat/ChatMessageText';
 import { ChatMentionProvider } from '@/components/chat/ChatMentionContext';
 import { ChatTaskStrip } from '@/components/chat/ChatTaskStrip';
+import { MakeTaskDialog } from '@/components/chat/MakeTaskDialog';
 import { ChatAsTaskChip } from '@/components/chat/ChatAsTaskChip';
 import { isAdminSession } from '@/lib/chatIdentity';
 import { applyTaskUpdate, buildMentionSections, canMakeTask, draftHasTeamMention, effectiveAsTask, taskErrorText, type ChatTask, type MentionTargets } from '@/lib/chatTask';
@@ -379,6 +380,8 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
     const [mentionTargets, setMentionTargets] = useState<MentionTargets | null>(null);
     // '업무로 등록' 칩 — 꺼 둔 채가 기본(그냥 호출). 보내거나 팀 호출이 사라지면 꺼진다
     const [asTask, setAsTask] = useState(false);
+    const [taskDue, setTaskDue] = useState<string | null>(null);
+    const [makeTaskTarget, setMakeTaskTarget] = useState<ChatMessage | null>(null);
     const [makingTaskId, setMakingTaskId] = useState<number | null>(null);
     /** 호출 후보에서 키보드로 고른 줄 */
     const [mentionActive, setMentionActive] = useState(0);
@@ -1117,6 +1120,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
             content: messageInput,
             replyToId: replyTo?.id || null,
             asTask: effectiveAsTask(asTask, messageInput, teamNameList),
+            taskDueDate: effectiveAsTask(asTask, messageInput, teamNameList) ? taskDue : null,
         });
         setMessageInput("");
         setAsTask(false);
@@ -1194,16 +1198,18 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
     const teamNameList = useMemo(() => mentionTargets?.teams.map((t) => t.name) ?? [], [mentionTargets]);
     const draftHasTeam = draftHasTeamMention(messageInput, teamNameList);
     useEffect(() => { if (!draftHasTeam) setAsTask(false); }, [draftHasTeam]);
+    useEffect(() => { if (!asTask) setTaskDue(null); }, [asTask]);
 
     /** 메시지 메뉴 '업무로 만들기' — 돌려받은 메시지로 바꿔 끼운다. 서버가 막으면(403·409) 그 문구를 그대로 보인다 */
-    const makeTask = async (message: ChatMessage) => {
+    const makeTask = async (message: ChatMessage, dueDate: string | null) => {
         if (makingTaskId !== null) return;
         setMakingTaskId(message.id);
         try {
-            const res = await makeChatTask(message.id);
+            const res = await makeChatTask(message.id, dueDate);
             const updated = (res && typeof res === 'object' && 'message' in res && res.message ? res.message : res) as ChatMessage;
             if (updated && typeof updated === 'object' && 'id' in updated) setMessages((prev) => applyTaskUpdate(prev, updated));
             setContextMenuMessageId(null);
+            setMakeTaskTarget(null);
         } catch (e) {
             onNotification(taskErrorText(e), "error");
         } finally {
@@ -2860,7 +2866,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                                                         size="sm"
                                                                         icon={<Icon icon={FiCheckSquare} size="sm" />}
                                                                         isLoading={makingTaskId === message.id}
-                                                                        onClick={() => void makeTask(message)}
+                                                                        onClick={() => { setMakeTaskTarget(message); setContextMenuMessageId(null); }}
                                                                         style={{ width: "100%", justifyContent: "flex-start" }}
                                                                     />
                                                                 )}
@@ -2938,8 +2944,17 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                             )}
                         </div>
 
+                        {makeTaskTarget && (
+                            <MakeTaskDialog
+                                preview={makeTaskTarget.content}
+                                busy={makingTaskId === makeTaskTarget.id}
+                                onClose={() => setMakeTaskTarget(null)}
+                                onSubmit={(due) => void makeTask(makeTaskTarget, due)}
+                            />
+                        )}
+
                         {/* 업무로 등록 — 초안에 이 방의 팀 호출이 있을 때만 */}
-                        {draftHasTeam && !editingMessage && <ChatAsTaskChip on={asTask} onToggle={() => setAsTask((v) => !v)} />}
+                        {draftHasTeam && !editingMessage && <ChatAsTaskChip on={asTask} onToggle={() => setAsTask((v) => !v)} due={taskDue} onDueChange={setTaskDue} />}
 
                         {/* 답글 미리보기 바 */}
                         {replyTo && (

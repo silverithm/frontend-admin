@@ -464,9 +464,9 @@ export function FloatingChat() {
     // --- Send message ---
 
     // 보내는 즉시 '전송 중' 말풍선이 뜨고, 에코가 없으면 REST로 다시 보내며, 그래도 안 되면 '실패'로 남는다.
-    const sendMessage = (replyToId?: number, asTask?: boolean) => {
+    const sendMessage = (replyToId?: number, asTask?: boolean, taskDueDate?: string | null) => {
         if (!messageInput.trim() || !selectedRoomId) return;
-        void send({ roomId: selectedRoomId, content: messageInput, replyToId: replyToId || null , asTask: !!asTask });
+        void send({ roomId: selectedRoomId, content: messageInput, replyToId: replyToId || null , asTask: !!asTask, taskDueDate: asTask ? taskDueDate || null : null });
         setMessageInput("");
     };
 
@@ -522,11 +522,16 @@ export function FloatingChat() {
     }, [isOpen, currentView, selectedRoomId]);
     useEffect(() => () => setViewingChatRoom("floating", null), []);
 
+    const [pendingJump, setPendingJump] = useState<{ roomId: number; messageId: number } | null>(null);
+
     // 채팅 알림 카드의 '열기' — 이 창을 열고 그 방으로 간다
     useEffect(() => {
         const onOpenRoom = (event: Event) => {
-            const roomId = (event as CustomEvent<{ roomId: number }>).detail?.roomId;
+            const detail = (event as CustomEvent<{ roomId: number; messageId?: number | null }>).detail;
+            const roomId = detail?.roomId;
             if (!roomId) return;
+            // 업무진행도의 '채팅에서 보기' — 방을 연 뒤 그 메시지로 간다
+            setPendingJump(detail.messageId ? { roomId, messageId: detail.messageId } : null);
             setIsOpen(true);
             setListTab("rooms");
             setSelectedRoomId(roomId);
@@ -769,6 +774,8 @@ export function FloatingChat() {
                                             onMessagesUpdate={setMessages}
                                             onPrependOlder={(older) => setMessages(prev => prependUniqueMessages(prev, older))}
                                             onJumpedChange={handleJumpedChange}
+                                            jumpToMessageRequest={pendingJump && pendingJump.roomId === selectedRoomId ? pendingJump.messageId : null}
+                                            onJumpRequestHandled={() => setPendingJump(null)}
                                         />
                                     </motion.div>
                                 )}

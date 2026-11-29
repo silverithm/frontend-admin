@@ -6,13 +6,14 @@ import { Button } from '@astryxdesign/core/Button';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
-import { FiCheckSquare, FiChevronDown, FiChevronRight, FiPlus } from 'react-icons/fi';
+import { FiCheckSquare, FiMessageSquare, FiChevronDown, FiChevronRight, FiPlus } from 'react-icons/fi';
 import { Loading } from '@/components/Loading';
 import '@/styles/work.css';
 import WorkTaskDialog from '@/components/WorkTask/WorkTaskDialog';
-import { fetchWorkTasks } from '@/lib/apiService';
+import { fetchWorkTask, fetchWorkTasks } from '@/lib/apiService';
 import type { DirectChatMember } from '@/lib/directChat';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
+import { requestOpenChatRoom } from '@/lib/alertBus';
 import { MemberFaces } from '@/components/MemberAvatar';
 import {
   IMPORTANCE_META,
@@ -21,6 +22,7 @@ import {
   isDone,
   myInProgressCount,
   seoulToday,
+  sourceChatLink,
   splitTasks,
   type WorkTask,
 } from '@/lib/workTasks';
@@ -37,6 +39,8 @@ interface Props {
   /** 내가 맡은 진행 중 업무 수 — 패널을 접었을 때 배지 */
   onMyCountChange?: (count: number) => void;
   hasDividerAbove?: boolean;
+  /** 목록·머리줄은 그리지 않고 업무 창만 — 채팅 탭에서 꼬리줄 알약이 업무를 열 때 */
+  dialogOnly?: boolean;
 }
 
 /**
@@ -44,7 +48,7 @@ interface Props {
  * 한 줄에 [중요도] 업무 내용 · 기한, 아랫줄에 담당자 이름 뒤 진행도 게이지(중요도 색).
  * 기관 전체가 같은 목록을 본다. 1분마다, 그리고 창을 닫을 때마다 다시 받는다.
  */
-export default function WorkTaskSection({ meId, members, isOpen, onToggle, openTaskId, onOpenedTask, onMyCountChange, hasDividerAbove }: Props) {
+export default function WorkTaskSection({ meId, members, isOpen, onToggle, openTaskId, onOpenedTask, onMyCountChange, hasDividerAbove, dialogOnly }: Props) {
   const [tasks, setTasks] = useState<WorkTask[]>([]);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [showDone, setShowDone] = useState(false);
@@ -80,7 +84,10 @@ export default function WorkTaskSection({ meId, members, isOpen, onToggle, openT
         setTasks(latest);
         setStatus('loaded');
       }
-      const found = (latest ?? []).find((t) => t.id === openTaskId);
+      let found = (latest ?? []).find((t) => t.id === openTaskId);
+      // 끝낸 지 오래돼 목록에 없는 업무(채팅 꼬리줄 알약에서 온 것)는 한 건으로 받는다
+      if (!found) found = await fetchWorkTask(openTaskId).catch(() => undefined);
+      if (cancelled) return;
       if (found) setDialog({ open: true, task: found });
       onOpenedTask();
     })();
@@ -88,6 +95,19 @@ export default function WorkTaskSection({ meId, members, isOpen, onToggle, openT
   }, [openTaskId, onOpenedTask]);
 
   const closeDialog = () => setDialog({ open: false, task: null });
+
+  const dialogEl = (
+    <WorkTaskDialog
+      isOpen={dialog.open}
+      task={dialog.task}
+      members={members}
+      meId={meId}
+      onClose={closeDialog}
+      onSaved={() => { closeDialog(); void load(); }}
+      onDeleted={() => { closeDialog(); void load(); }}
+    />
+  );
+  if (dialogOnly) return dialogEl;
 
   return (
     <>
@@ -159,15 +179,7 @@ export default function WorkTaskSection({ meId, members, isOpen, onToggle, openT
         </div>
       )}
 
-      <WorkTaskDialog
-        isOpen={dialog.open}
-        task={dialog.task}
-        members={members}
-        meId={meId}
-        onClose={closeDialog}
-        onSaved={() => { closeDialog(); void load(); }}
-        onDeleted={() => { closeDialog(); void load(); }}
-      />
+      {dialogEl}
     </>
   );
 }
@@ -177,6 +189,7 @@ function WorkTaskRow({ task, today, onOpen }: { task: WorkTask; today: string; o
   const finished = isDone(task);
   const due = finished ? null : dueLabel(task.dueDate, today);
   const who = assigneeLabel(task.assignees);
+  const chat = sourceChatLink(task);
   // 막대 색은 상태로만: 끝남=초록, 기한 지남=빨강, 그 외=한 가지 accent (중요도는 칩으로)
   const gaugeTone = finished ? 'done' : task.dueDate && task.dueDate < today ? 'overdue' : 'progress';
   return (
@@ -219,6 +232,15 @@ function WorkTaskRow({ task, today, onOpen }: { task: WorkTask; today: string; o
           <span className="carev-wt-pct">{finished ? '완료' : `${task.progress}%`}</span>
         </span>
       </button>
+      {chat && (
+        <button type="button" className="carev-wt-chatlink" disabled={!chat.enabled}
+          aria-label={chat.enabled ? `채팅에서 보기 · ${chat.roomName}` : '이 채팅방에 없어요'}
+          title={chat.enabled ? undefined : '이 채팅방에 없어요'}
+          onClick={() => requestOpenChatRoom(chat.roomId, chat.messageId)}>
+          <FiMessageSquare aria-hidden size={12} />
+          {chat.enabled ? `채팅에서 보기 · ${chat.roomName}` : '이 채팅방에 없어요'}
+        </button>
+      )}
     </li>
   );
 }

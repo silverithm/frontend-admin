@@ -53,3 +53,12 @@ test('서울 기준 오늘 — UTC 저녁은 서울 다음 날', () => {
   assert.equal(seoulToday(new Date('2026-10-21T16:00:00Z')), '2026-10-22');
   assert.equal(seoulToday(new Date('2026-10-21T14:00:00Z')), '2026-10-21');
 });
+
+test('채팅에서 보기 링크 — 출처 없음·참가자 아님', async () => {
+  const { sourceChatLink } = await import('./workTasks.ts');
+  assert.equal(sourceChatLink({}), null);
+  assert.deepEqual(sourceChatLink({ sourceChatRoomId: 3, sourceChatMessageId: 9, sourceChatRoomName: '요양팀 1팀', canOpenSourceChat: true }),
+    { roomId: 3, messageId: 9, roomName: '요양팀 1팀', enabled: true });
+  assert.equal(sourceChatLink({ sourceChatRoomId: 3, canOpenSourceChat: false })?.enabled, false);
+  assert.equal(sourceChatLink({ sourceChatRoomId: 3 })?.roomName, '채팅방');
+});

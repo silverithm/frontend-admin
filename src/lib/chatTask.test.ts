@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { taskPillText, taskActions, myTeamNames, applyTaskUpdate, orderAssignCandidates, buildMentionSections, draftHasTeamMention, canMakeTask, effectiveAsTask, type ChatTask, type TaskViewer } from './chatTask.ts';
+import { taskPillText, taskActions, myTeamNames, applyTaskUpdate, orderAssignCandidates, buildMentionSections, draftHasTeamMention, taskDueChip, dueChoices, isTaskAssignee, canMakeTask, effectiveAsTask, type ChatTask, type TaskViewer } from './chatTask.ts';
 
 const base: ChatTask = { id: 1, teams: ['요양팀'], status: 'OPEN' };
 const hm = () => '14:20';
@@ -130,3 +130,41 @@ test('업무로 만들기는 보낸 사람·관리자의 글 메시지에서 업
   assert.equal(canMakeTask({ ...msg, isDeleted: true }, me), false);
 });
 
+
+test('알약 글 — 담당 여럿·수행도', () => {
+  const t: ChatTask = { ...base, status: 'ASSIGNED', assigneeId: '5', assigneeName: '김민지',
+    assignees: [{ id: '5', name: '김민지' }, { id: '9', name: '이서연' }], progress: 60 };
+  assert.equal(taskPillText(t, hm), '담당 김민지 외 1 · 60%');
+  assert.equal(taskPillText(t, hm, '9'), '내가 맡음 외 1 · 60%');
+  assert.equal(taskPillText({ ...t, progress: 0 }, hm), '담당 김민지 외 1');
+  assert.equal(taskPillText({ ...t, progress: 100 }, hm), '담당 김민지 외 1');
+  assert.equal(taskPillText({ ...t, assignees: [{ id: '5', name: '김민지' }], progress: 30 }, hm), '담당 김민지 · 30%');
+});
+
+test('담당자 권한 — 여럿 중 누구든', () => {
+  const t: ChatTask = { ...base, status: 'ASSIGNED', assigneeId: '5', assignees: [{ id: '5', name: 'a' }, { id: '9', name: 'b' }] };
+  assert.equal(isTaskAssignee(t, '9'), true);
+  assert.equal(isTaskAssignee(t, '7'), false);
+  const viewer = (myId: string): TaskViewer => ({ myId, isAdmin: false, requesterId: '1', myTeams: [] });
+  assert.deepEqual(taskActions(t, viewer('9')), ['complete', 'assign']);
+  assert.deepEqual(taskActions(t, viewer('7')), []);
+});
+
+test('기한 칩 — 날짜·기한 지남·끝난 업무', () => {
+  const t: ChatTask = { ...base, status: 'ASSIGNED', dueDate: '2026-11-30' };
+  assert.deepEqual(taskDueChip(t, '2026-11-29'), { text: '~11/30', overdue: false });
+  assert.deepEqual(taskDueChip(t, '2026-11-30'), { text: '~11/30', overdue: false });
+  assert.deepEqual(taskDueChip(t, '2026-12-01'), { text: '기한 지남', overdue: true });
+  assert.equal(taskDueChip({ ...t, status: 'DONE' }, '2026-12-01'), null);
+  assert.equal(taskDueChip({ ...t, dueDate: null }, '2026-12-01'), null);
+});
+
+test('기한 고르기 — 이번 주 금은 오늘·내일과 겹치면 뺀다', () => {
+  const keys = (d: string) => dueChoices(d).map((c) => `${c.key}:${c.value}`);
+  // 2026-11-29는 일요일 → 금요일은 12/4
+  assert.deepEqual(keys('2026-11-29'), ['none:null', 'today:2026-11-29', 'tomorrow:2026-11-30', 'friday:2026-12-04']);
+  // 목요일 → 금요일이 내일과 같다
+  assert.deepEqual(keys('2026-12-03'), ['none:null', 'today:2026-12-03', 'tomorrow:2026-12-04']);
+  // 금요일 → 오늘과 같다
+  assert.deepEqual(keys('2026-12-04'), ['none:null', 'today:2026-12-04', 'tomorrow:2026-12-05']);
+});

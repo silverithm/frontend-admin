@@ -23,6 +23,24 @@ export interface WorkTask {
   completedAt: string | null;
   canEdit: boolean;
   canDelete: boolean;
+  /** 채팅에서 만들어진 업무의 출처(아니면 null) */
+  sourceChatRoomId?: number | null;
+  sourceChatMessageId?: number | null;
+  sourceChatRoomName?: string | null;
+  /** 내가 그 방 참가자인가 — 아니면 '채팅에서 보기'를 막는다 */
+  canOpenSourceChat?: boolean;
+}
+
+/** '채팅에서 보기' 링크 — 출처가 없으면 null, 방 참가자가 아니면 disabled */
+export function sourceChatLink(task: Pick<WorkTask, 'sourceChatRoomId' | 'sourceChatMessageId' | 'sourceChatRoomName' | 'canOpenSourceChat'>):
+  { roomId: number; messageId: number | null; roomName: string; enabled: boolean } | null {
+  if (task.sourceChatRoomId == null) return null;
+  return {
+    roomId: task.sourceChatRoomId,
+    messageId: task.sourceChatMessageId ?? null,
+    roomName: task.sourceChatRoomName?.trim() || '채팅방',
+    enabled: task.canOpenSourceChat === true,
+  };
 }
 
 export interface WorkTaskInput {
