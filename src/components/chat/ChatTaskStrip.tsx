@@ -5,6 +5,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { Avatar } from '@astryxdesign/core/Avatar';
+import { FiCheckCircle, FiUser, FiClipboard } from 'react-icons/fi';
 import { Loading } from '@/components/Loading';
 
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
@@ -12,7 +13,7 @@ import {
   takeChatTask, assignChatTask, completeChatTask, reopenChatTask, dismissChatTask, getChatMentionTargets,
 } from '@/lib/apiService';
 import {
-  taskStripText, taskActions, orderAssignCandidates, taskErrorText, type ChatTask, type AssignPerson, type TaskAction, type MentionTargets,
+  taskPillText, taskActions, orderAssignCandidates, taskErrorText, type ChatTask, type AssignPerson, type TaskAction, type MentionTargets,
 } from '@/lib/chatTask';
 import { isAdminSession } from '@/lib/chatIdentity';
 
@@ -44,10 +45,10 @@ function formatClock(iso: string): string {
 }
 
 /**
- * 팀 호출(@요양팀)이 만든 업무 띠 — 말풍선 안쪽 폭에 맞춰 한 줄(좁으면 두 줄)로 그린다.
- *   OPEN      "요양팀 업무"            [내가 할게요] [전달]
- *   ASSIGNED  "담당 김OO"              [완료] [전달]
- *   DONE      "완료 · 김OO · 14:20"    [되돌리기]
+ * 업무 꼬리줄 — 말풍선 안 글 아래, 가는 선으로 나눈 한 줄(좁으면 단추가 아래로 내려간다).
+ *   OPEN      [담당 대기]            [내가 할게요] [전달]
+ *   ASSIGNED  [담당 김OO]            [완료] [전달]
+ *   DONE      [완료 · 김OO · 14:20]  [되돌리기]
  * 누르면 서버를 부르고, 돌아온 메시지로 바로 바꾼다. 같은 내용이 TASK_UPDATED로도 오므로 어느 쪽이 먼저여도 같다.
  */
 export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, onError }: Props) {
@@ -77,9 +78,16 @@ export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, 
   // 누를 수 있는 게 없어도 상태 글은 보인다
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
+  const pillText = taskPillText(task, formatClock, myId);
+  const PillIcon = task.status === 'DONE' ? FiCheckCircle : task.status === 'ASSIGNED' ? FiUser : FiClipboard;
+
   return (
-    <div className="carev-task-strip" data-status={task.status} data-mine={isMine} role="group" aria-label="팀 업무" onClick={stop}>
-      <span className="carev-task-strip-label">{taskStripText(task, formatClock)}</span>
+    <div className="carev-task-footer" data-status={task.status} data-mine={isMine} role="group" aria-label="업무" onClick={stop}>
+      <span className="carev-task-pill" data-status={task.status} aria-label={`업무 상태: ${pillText}`}>
+        <PillIcon aria-hidden size={14} />
+        {pillText}
+      </span>
+      <span className="carev-task-actions">
       {actions.includes('take') && (
         <button type="button" className="carev-task-btn" data-primary="true" disabled={!!busy}
           aria-label="이 업무 내가 할게요" onClick={() => run('take', () => takeChatTask(message.id))}>
@@ -122,6 +130,7 @@ export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, 
           되돌리기
         </button>
       )}
+      </span>
 
       {assignOpen && (
         <AssignDialog
@@ -172,7 +181,7 @@ function AssignDialog({
   }, [targets, task.teams]);
 
   const ordered = useMemo(() => orderAssignCandidates(participants, teamIds, myId), [participants, teamIds, myId]);
-  const teamLabel = (task.teams ?? []).join('·') || '팀';
+  const teamLabel = (task.teams ?? []).join('·') || '업무';
 
   return (
     <Dialog isOpen onOpenChange={(o) => { if (!o) onClose(); }} purpose="form" width={380} {...sheetProps}>

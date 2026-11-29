@@ -2498,17 +2498,25 @@ html {
 .carev-reply-clamp-2 { -webkit-line-clamp: 2; line-clamp: 2; }
 
 /* ── 채팅: 팀 호출 업무 띠 ─────────────────────────────────── */
-.carev-task-strip { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-2); margin-top: var(--spacing-2); padding: var(--spacing-1) var(--spacing-2); border-radius: var(--radius-inner); font-size: var(--font-size-sm); line-height: 1.3; background: color-mix(in srgb, var(--color-accent) 10%, transparent); color: var(--color-text-primary); border-left: 3px solid var(--color-accent); }
-.carev-task-strip[data-status="DONE"] { background: var(--color-background-muted); border-left-color: var(--color-border-emphasized); color: var(--color-text-secondary); }
-.carev-task-strip[data-mine="true"] { background: rgba(255, 255, 255, 0.18); border-left-color: rgba(255, 255, 255, 0.7); color: var(--color-on-accent); }
-.carev-task-strip-label { font-weight: var(--font-weight-semibold); flex: 1 1 auto; min-width: 0; }
-.carev-task-btn { appearance: none; font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); cursor: pointer; min-height: 28px; padding: 2px var(--spacing-2); border-radius: var(--radius-inner); border: 1px solid var(--color-border-emphasized); background: var(--color-background-card); color: var(--color-text-primary); }
-.carev-task-btn:hover:not(:disabled) { background: var(--color-background-muted); }
+.carev-task-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-2); margin-top: var(--spacing-2); padding-top: var(--spacing-2); border-top: 1px solid var(--color-border); font-size: var(--font-size-sm); line-height: 1.3; }
+.carev-task-footer[data-mine="true"] { border-top-color: rgba(255, 255, 255, 0.22); }
+.carev-task-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 var(--spacing-2) 0 6px; border-radius: 999px; font-size: 12.5px; font-weight: var(--font-weight-semibold); background: var(--color-background-muted); color: var(--color-text-secondary); }
+.carev-task-pill[data-status="ASSIGNED"] { background: color-mix(in srgb, var(--color-accent) 13%, transparent); color: var(--color-accent); }
+.carev-task-pill[data-status="DONE"] { background: var(--color-success-muted); color: var(--color-success); }
+.carev-task-footer[data-mine="true"] .carev-task-pill { background: rgba(255, 255, 255, 0.18); color: var(--color-on-accent); }
+.carev-task-actions { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--spacing-1) var(--spacing-2); margin-left: auto; }
+.carev-task-btn { appearance: none; font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); cursor: pointer; min-height: 28px; padding: 0 var(--spacing-3); border-radius: 999px; border: 1px solid var(--color-accent); background: transparent; color: var(--color-accent); }
+.carev-task-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
 .carev-task-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .carev-task-btn:disabled { opacity: 0.6; cursor: default; }
-.carev-task-btn[data-primary="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
-.carev-task-btn[data-quiet="true"] { border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 2px; font-weight: var(--font-weight-regular); min-height: 24px; padding: 0 var(--spacing-1); color: inherit; }
-.carev-task-strip[data-mine="true"] .carev-task-btn:not([data-quiet="true"]) { background: rgba(255, 255, 255, 0.92); color: #0f766e; border-color: transparent; }
+.carev-task-btn[data-primary="true"] { background: var(--color-accent); color: var(--color-on-accent); }
+.carev-task-btn[data-primary="true"]:hover:not(:disabled) { background: var(--color-accent); filter: brightness(0.94); }
+.carev-task-btn[data-quiet="true"] { border-color: transparent; background: transparent; font-weight: var(--font-weight-regular); padding: 0 var(--spacing-1); color: var(--color-text-secondary); }
+.carev-task-btn[data-quiet="true"]:hover:not(:disabled), .carev-task-btn[data-quiet="true"]:focus-visible { text-decoration: underline; text-underline-offset: 2px; background: transparent; }
+.carev-task-footer[data-mine="true"] .carev-task-btn { border-color: rgba(255, 255, 255, 0.85); color: var(--color-on-accent); }
+.carev-task-footer[data-mine="true"] .carev-task-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.carev-task-footer[data-mine="true"] .carev-task-btn[data-primary="true"] { background: rgba(255, 255, 255, 0.95); color: #0f766e; border-color: transparent; }
+.carev-task-footer[data-mine="true"] .carev-task-btn[data-quiet="true"] { border-color: transparent; color: rgba(255, 255, 255, 0.85); }
 /* 호출 후보 목록 */
 .carev-mention-picker { position: absolute; bottom: 100%; left: var(--spacing-4); right: var(--spacing-4); margin-bottom: var(--spacing-1); z-index: 40; max-height: 320px; overflow-y: auto; background: var(--color-background-card); border: 1px solid var(--color-border); border-radius: var(--radius-element); box-shadow: var(--shadow-high); }
 .carev-mention-picker-head { padding: var(--spacing-1) var(--spacing-3); font-size: var(--font-size-xs, 11px); font-weight: var(--font-weight-semibold); color: var(--color-text-secondary); background: var(--color-background-muted); position: sticky; top: 0; }

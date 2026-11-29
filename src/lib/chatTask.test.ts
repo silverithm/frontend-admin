@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { taskStripText, taskActions, myTeamNames, applyTaskUpdate, orderAssignCandidates, buildMentionSections, draftHasTeamMention, canMakeTask, effectiveAsTask, type ChatTask, type TaskViewer } from './chatTask.ts';
+import { taskPillText, taskActions, myTeamNames, applyTaskUpdate, orderAssignCandidates, buildMentionSections, draftHasTeamMention, canMakeTask, effectiveAsTask, type ChatTask, type TaskViewer } from './chatTask.ts';
 
 const base: ChatTask = { id: 1, teams: ['요양팀'], status: 'OPEN' };
 const hm = () => '14:20';
 
-test('띠 글 — 상태별', () => {
-  assert.equal(taskStripText(base, hm), '요양팀 업무');
-  assert.equal(taskStripText({ ...base, teams: ['요양팀', '간호팀'] }, hm), '요양팀·간호팀 업무');
-  assert.equal(taskStripText({ ...base, status: 'ASSIGNED', assigneeName: '김미숙' }, hm), '담당 김미숙');
-  assert.equal(taskStripText({ ...base, status: 'DONE', completedByName: '김미숙', completedAt: 'x' }, hm), '완료 · 김미숙 · 14:20');
+test('꼬리줄 알약 글 — 상태별', () => {
+  assert.equal(taskPillText(base, hm), '담당 대기');
+  assert.equal(taskPillText({ ...base, status: 'ASSIGNED', assigneeId: '5', assigneeName: '김미숙' }, hm), '담당 김미숙');
+  assert.equal(taskPillText({ ...base, status: 'ASSIGNED', assigneeId: '5', assigneeName: '김미숙' }, hm, '5'), '내가 맡음');
+  assert.equal(taskPillText({ ...base, status: 'DONE', completedByName: '김미숙', completedAt: 'x' }, hm), '완료 · 김미숙 · 14:20');
 });
+
 
 const viewer = (o: Partial<TaskViewer> = {}): TaskViewer => ({ myId: 'me', isAdmin: false, requesterId: 'req', myTeams: [], ...o });
 
@@ -129,7 +130,3 @@ test('업무로 만들기는 보낸 사람·관리자의 글 메시지에서 업
   assert.equal(canMakeTask({ ...msg, isDeleted: true }, me), false);
 });
 
-test('팀이 없는 업무 띠는 "업무"', () => {
-  const hm = () => '14:20';
-  assert.equal(taskStripText({ id: 1, teams: [], status: 'OPEN' }, hm), '업무');
-});

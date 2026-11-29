@@ -19,17 +19,19 @@ export interface ChatTask {
   completedAt?: string | null;
 }
 
-/** 띠 왼쪽 글 — OPEN "요양팀 업무", ASSIGNED "담당 김OO", DONE "완료 · 김OO · 14:20" */
-export function taskStripText(task: ChatTask, formatTime: (iso: string) => string): string {
+/** 말풍선 아래 꼬리줄 왼쪽 알약 글 — OPEN "담당 대기", ASSIGNED "담당 김OO"(나면 "내가 맡음"), DONE "완료 · 김OO · 14:20". 팀 이름은 본문의 @팀 칩이 이미 보여 준다 */
+export function taskPillText(task: ChatTask, formatTime: (iso: string) => string, myId?: string | null): string {
   if (task.status === 'DONE') {
     const parts = ['완료'];
     if (task.completedByName) parts.push(task.completedByName);
     if (task.completedAt) parts.push(formatTime(task.completedAt));
     return parts.join(' · ');
   }
-  if (task.status === 'ASSIGNED') return `담당 ${task.assigneeName || '지정됨'}`;
-  const teams = (task.teams ?? []).filter(Boolean).join('·');
-  return `${teams ? `${teams} ` : ''}업무`;
+  if (task.status === 'ASSIGNED') {
+    if (myId && task.assigneeId && String(myId) === String(task.assigneeId)) return '내가 맡음';
+    return `담당 ${task.assigneeName || '지정됨'}`;
+  }
+  return '담당 대기';
 }
 
 /** 지금 상태에서 보이는 단추 — 서버(B1 표)와 같은 규칙. 서버가 최종으로 막고, 여기서는 안 눌릴 단추를 숨긴다. */
