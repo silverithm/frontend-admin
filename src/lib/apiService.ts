@@ -2808,6 +2808,8 @@ export async function sendChatMessage(roomId: number, data: {
     fileName?: string;
     fileSize?: number;
     mimeType?: string;
+    // 팀 호출을 업무로도 올릴 때만 true — 없으면 호출(알림)만 간다
+    asTask?: boolean;
 }) {
     return fetchWithAuth(`/api/v1/chat/rooms/${roomId}/messages`, {
         method: 'POST',
@@ -3571,6 +3573,13 @@ export async function reopenChatTask(messageId: number) {
 /** 업무 아님 — 요청한 사람·관리자가 아무도 안 맡은 업무를 업무에서 뺀다 (메시지는 그대로) */
 export async function dismissChatTask(messageId: number) {
     return fetchWithAuth(`/api/v1/chat/messages/${messageId}/task/dismiss`, {
+        method: 'POST',
+    });
+}
+
+/** 업무로 만들기 — 이미 보낸 글을 업무로 올린다(보낸 사람·관리자). 돌려주는 메시지로 바꿔 끼운다 */
+export async function makeChatTask(messageId: number) {
+    return fetchWithAuth(`/api/v1/chat/messages/${messageId}/task`, {
         method: 'POST',
     });
 }

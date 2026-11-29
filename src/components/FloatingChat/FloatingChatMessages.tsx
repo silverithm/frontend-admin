@@ -3,7 +3,7 @@
 import { subheaderStyle } from '@/components/subheaderStyle';
 import { ChatAttachmentLabel } from '@/components/chat/ChatAttachmentLabel';
 import { Fragment, useRef, useEffect, useState, useCallback, useMemo, type ReactNode } from "react";
-import { FiSend, FiCornerUpLeft, FiPaperclip, FiTrash2, FiEdit2, FiCheck, FiSearch, FiFolder } from "react-icons/fi";
+import { FiSend, FiCornerUpLeft, FiPaperclip, FiTrash2, FiEdit2, FiCheck, FiSearch, FiFolder, FiCheckSquare } from "react-icons/fi";
 import { Text } from "@astryxdesign/core/Text";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Button } from "@astryxdesign/core/Button";
@@ -20,7 +20,9 @@ import { ChatImage } from "@/components/chat/ChatImage";
 import { ChatVideoBubble } from "@/components/chat/ChatVideoBubble";
 import { ChatMessage, ReactionSummary } from "./floatingChatTypes";
 import { isLocalOnly } from "@/lib/chatSend";
-import { fetchChatParticipants, getChatMentionTargets, toggleChatReaction, uploadChatFile, deleteChatMessage, editChatMessage, fetchChatMessages, fetchChatMessagesAround } from '@/lib/apiService';
+import { fetchChatParticipants, getChatMentionTargets, toggleChatReaction, uploadChatFile, deleteChatMessage, editChatMessage, fetchChatMessages, fetchChatMessagesAround, makeChatTask } from '@/lib/apiService';
+import { ChatAsTaskChip } from '@/components/chat/ChatAsTaskChip';
+import { isAdminSession } from '@/lib/chatIdentity';
 import { ChatMessageSearchPanel } from '@/components/chat/ChatMessageSearchPanel';
 import { ChatFilesBrowser } from '@/components/chat/ChatFilesBrowser';
 import { MAX_CHAT_FILE_SIZE, isViewableDocument, chatListImageUrl, chatMediaType } from '@/lib/chatAttachments';
@@ -29,7 +31,7 @@ import { buildChatRenderItems, formatDateSeparator } from '@/lib/chatMessageGrou
 import { ChatMessageText } from "@/components/chat/ChatMessageText";
 import { ChatMentionProvider } from "@/components/chat/ChatMentionContext";
 import { ChatTaskStrip } from "@/components/chat/ChatTaskStrip";
-import { applyTaskUpdate, type MentionTargets } from "@/lib/chatTask";
+import { applyTaskUpdate, canMakeTask, draftHasTeamMention, effectiveAsTask, taskErrorText, type MentionTargets } from "@/lib/chatTask";
 import { ChatScrollDateBadge, chatDateMarkerProps, useChatScrollDateBadge } from '@/components/chat/ChatScrollDateBadge';
 import { useOlderChatMessages, CHAT_PAGE_SIZE } from '@/lib/useOlderChatMessages';
 import { useMessageMenuPosition } from '@/hooks/useMessageMenuPosition';
@@ -71,7 +73,7 @@ interface FloatingChatMessagesProps {
     messageInput: string;
     onMessageInputChange: (value: string) => void;
     onBack: () => void;
-    onSendMessage: (replyToId?: number) => void;
+    onSendMessage: (replyToId?: number, asTask?: boolean) => void;
     onToggleReaction?: (messageId: number, emoji: string) => void;
     onMessagesUpdate?: (messages: ChatMessage[]) => void;
     /** 실패한 말풍선의 '다시 보내기' — 같은 식별자로 다시 보낸다(서버가 중복 저장하지 않는다) */
@@ -334,6 +336,12 @@ export function FloatingChatMessages({
     );
     /** 업무 띠 동작이 실패했을 때 잠깐 보여 주는 한 줄 */
     const [taskError, setTaskError] = useState<string | null>(null);
+    // '업무로 등록' 칩 — 꺼 둔 채가 기본. 보내거나 팀 호출이 사라지면 꺼진다
+    const [asTask, setAsTask] = useState(false);
+    const [makingTaskId, setMakingTaskId] = useState<number | null>(null);
+    const teamNameList = useMemo(() => mentionTargets?.teams.map((t) => t.name) ?? [], [mentionTargets]);
+    const draftHasTeam = draftHasTeamMention(messageInput, teamNameList);
+    useEffect(() => { if (!draftHasTeam) setAsTask(false); }, [draftHasTeam]);
     useEffect(() => {
         if (!taskError) return;
         const t = setTimeout(() => setTaskError(null), 4000);
@@ -495,10 +503,13 @@ export function FloatingChatMessages({
         if (isJumpedToOlderRef.current) {
             const replyId = replyTo?.id;
             setReplyTo(null);
-            void returnToLatest().then(() => onSendMessage(replyId));
+            const wantTask = effectiveAsTask(asTask, messageInput, teamNameList);
+            setAsTask(false);
+            void returnToLatest().then(() => onSendMessage(replyId, wantTask));
             return;
         }
-        onSendMessage(replyTo?.id);
+        onSendMessage(replyTo?.id, effectiveAsTask(asTask, messageInput, teamNameList));
+        setAsTask(false);
         setReplyTo(null);
     };
 
@@ -773,6 +784,22 @@ export function FloatingChatMessages({
         if (longPressTimerRef.current) {
             clearTimeout(longPressTimerRef.current);
             longPressTimerRef.current = null;
+        }
+    };
+
+    /** 메시지 메뉴 '업무로 만들기' — 돌려받은 메시지로 바꿔 끼운다. 서버가 막으면 그 문구를 그대로 보인다 */
+    const makeTask = async (message: ChatMessage) => {
+        if (makingTaskId !== null) return;
+        setMakingTaskId(message.id);
+        try {
+            const res = await makeChatTask(message.id);
+            const updated = (res && typeof res === 'object' && 'message' in res && res.message ? res.message : res) as ChatMessage;
+            if (updated && typeof updated === 'object' && 'id' in updated) onMessagesUpdate?.(applyTaskUpdate(messages, updated));
+            setLongPressMenuMessageId(null);
+        } catch (e) {
+            setTaskError(taskErrorText(e));
+        } finally {
+            setMakingTaskId(null);
         }
     };
 
@@ -1400,6 +1427,16 @@ export function FloatingChatMessages({
                                                             icon={<Icon icon={FiCornerUpLeft} size="sm" />}
                                                             onClick={() => handleReply(message)}
                                                         />
+                                                        {canMakeTask(message, { myId: userId, isAdmin: isAdminSession() }) && (
+                                                            <Button
+                                                                label="업무로 만들기"
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                icon={<Icon icon={FiCheckSquare} size="sm" />}
+                                                                isLoading={makingTaskId === message.id}
+                                                                onClick={() => void makeTask(message)}
+                                                            />
+                                                        )}
                                                         {/* 수정은 내가 보낸 '글' 메시지만. 사진·파일은 고칠 내용이 없고,
                                                             지워진 메시지는 되살리는 일이 되므로 대상이 아니다. */}
                                                         {isMyMessage && !message.isDeleted && message.type === "TEXT" && (
@@ -1454,6 +1491,9 @@ export function FloatingChatMessages({
                 )}
                 <div ref={messagesEndRef} />
             </div>
+
+            {/* 업무로 등록 — 초안에 이 방의 팀 호출이 있을 때만 */}
+            {draftHasTeam && !editingMessage && <ChatAsTaskChip on={asTask} onToggle={() => setAsTask((v) => !v)} />}
 
             {/* 답글 미리보기 바 */}
             {replyTo && (

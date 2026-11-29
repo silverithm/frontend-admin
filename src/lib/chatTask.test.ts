@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { taskStripText, taskActions, myTeamNames, applyTaskUpdate, orderAssignCandidates, buildMentionSections, type ChatTask, type TaskViewer } from './chatTask.ts';
+import { taskStripText, taskActions, myTeamNames, applyTaskUpdate, orderAssignCandidates, buildMentionSections, draftHasTeamMention, canMakeTask, effectiveAsTask, type ChatTask, type TaskViewer } from './chatTask.ts';
 
 const base: ChatTask = { id: 1, teams: ['요양팀'], status: 'OPEN' };
 const hm = () => '14:20';
@@ -96,4 +96,40 @@ test('호출 후보 — 팀·직원·어르신 거르기, 어르신은 8명까�
 
   assert.equal(buildMentionSections('요양', people, targets, 'me').teams[0].name, '요양팀');
   assert.equal(buildMentionSections('x', people, null, 'me').teams.length, 0);
+});
+
+test('초안에 방의 팀 호출이 있어야 칩이 보인다', () => {
+  const teams = ['요양팀', '간호팀'];
+  assert.equal(draftHasTeamMention('@요양팀 오늘 목욕 순서 확인해 주세요', teams), true);
+  assert.equal(draftHasTeamMention('확인 부탁 @간호팀', teams), true);
+  assert.equal(draftHasTeamMention('@김복순 확인', teams), false);
+  assert.equal(draftHasTeamMention('@요양팀장님 확인', teams), false);
+  assert.equal(draftHasTeamMention('a@요양팀', teams), false);
+  assert.equal(draftHasTeamMention('@사무팀 확인', teams), false);
+  assert.equal(draftHasTeamMention('@요양팀', null), false);
+  assert.equal(draftHasTeamMention('', teams), false);
+});
+
+test('칩이 켜져 있어도 팀 호출이 사라지면 업무로 보내지 않는다', () => {
+  assert.equal(effectiveAsTask(true, '@요양팀 확인', ['요양팀']), true);
+  assert.equal(effectiveAsTask(true, '확인', ['요양팀']), false);
+  assert.equal(effectiveAsTask(false, '@요양팀 확인', ['요양팀']), false);
+});
+
+test('업무로 만들기는 보낸 사람·관리자의 글 메시지에서 업무가 없거나 업무 아님일 때만', () => {
+  const me = { myId: '12', isAdmin: false };
+  const msg = { type: 'TEXT', isDeleted: false, senderId: '12', task: null };
+  assert.equal(canMakeTask(msg, me), true);
+  assert.equal(canMakeTask({ ...msg, task: { status: 'DISMISSED' as const } }, me), true);
+  assert.equal(canMakeTask({ ...msg, task: { status: 'OPEN' as const } }, me), false);
+  assert.equal(canMakeTask({ ...msg, task: { status: 'DONE' as const } }, me), false);
+  assert.equal(canMakeTask({ ...msg, senderId: '9' }, me), false);
+  assert.equal(canMakeTask({ ...msg, senderId: '9' }, { myId: 'admin_3', isAdmin: true }), true);
+  assert.equal(canMakeTask({ ...msg, type: 'IMAGE' }, me), false);
+  assert.equal(canMakeTask({ ...msg, isDeleted: true }, me), false);
+});
+
+test('팀이 없는 업무 띠는 "업무"', () => {
+  const hm = () => '14:20';
+  assert.equal(taskStripText({ id: 1, teams: [], status: 'OPEN' }, hm), '업무');
 });

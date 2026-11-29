@@ -4,7 +4,7 @@ import { subheaderStyle } from '@/components/subheaderStyle';
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from "react";
 import { Client, IMessage } from "@stomp/stompjs";
 import { createRoomBoundState, isStaleRoomResponse } from '@/lib/chatRoomSwitch';
-import { fetchChatRooms, fetchChatMessages, fetchChatMessagesAround, fetchFirstMessageOnDate, markChatAsRead, toggleChatReaction, createChatRoom, fetchChatParticipants, getChatMentionTargets, addChatParticipants, deleteChatRoom, leaveChatRoom, deleteChatMessage, editChatMessage, uploadChatFile, updateChatRoomNotice, searchChatMessages, setChatRoomPinned, renameChatRoom, CHAT_ROOM_NAME_MAX } from '@/lib/apiService';
+import { fetchChatRooms, fetchChatMessages, fetchChatMessagesAround, fetchFirstMessageOnDate, markChatAsRead, toggleChatReaction, createChatRoom, fetchChatParticipants, getChatMentionTargets, addChatParticipants, deleteChatRoom, leaveChatRoom, deleteChatMessage, editChatMessage, uploadChatFile, updateChatRoomNotice, searchChatMessages, setChatRoomPinned, renameChatRoom, makeChatTask, CHAT_ROOM_NAME_MAX } from '@/lib/apiService';
 import ScheduleCreateDialog from '@/components/ScheduleCreateDialog';
 import { openOrCreateDirectRoom } from '@/lib/directChat';
 import { getMyChatUserId } from '@/lib/chatIdentity';
@@ -37,7 +37,9 @@ import { chatRoomRowLabel, chatRoomRowDescription } from '@/components/chat/Chat
 import { ChatMessageText } from '@/components/chat/ChatMessageText';
 import { ChatMentionProvider } from '@/components/chat/ChatMentionContext';
 import { ChatTaskStrip } from '@/components/chat/ChatTaskStrip';
-import { applyTaskUpdate, buildMentionSections, type ChatTask, type MentionTargets } from '@/lib/chatTask';
+import { ChatAsTaskChip } from '@/components/chat/ChatAsTaskChip';
+import { isAdminSession } from '@/lib/chatIdentity';
+import { applyTaskUpdate, buildMentionSections, canMakeTask, draftHasTeamMention, effectiveAsTask, taskErrorText, type ChatTask, type MentionTargets } from '@/lib/chatTask';
 import ChatMemberPicker from '@/components/ChatMemberPicker';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -61,7 +63,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { VStack, HStack } from '@astryxdesign/core/Stack';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { FiCornerUpLeft, FiPaperclip, FiMessageCircle, FiSearch, FiTrash2, FiLogOut, FiCalendar, FiEdit2, FiVideo } from 'react-icons/fi';
+import { FiCornerUpLeft, FiPaperclip, FiMessageCircle, FiSearch, FiTrash2, FiLogOut, FiCalendar, FiEdit2, FiVideo, FiCheckSquare } from 'react-icons/fi';
 import { IconPin, IconPinnedOff } from '@tabler/icons-react';
 
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
@@ -375,6 +377,9 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
     const [mentionQuery, setMentionQuery] = useState<string | null>(null);
     /** 이 방에서 부를 수 있는 팀(방에 사람이 있는 팀만)과 어르신 — 방이 바뀔 때 받는다 */
     const [mentionTargets, setMentionTargets] = useState<MentionTargets | null>(null);
+    // '업무로 등록' 칩 — 꺼 둔 채가 기본(그냥 호출). 보내거나 팀 호출이 사라지면 꺼진다
+    const [asTask, setAsTask] = useState(false);
+    const [makingTaskId, setMakingTaskId] = useState<number | null>(null);
     /** 호출 후보에서 키보드로 고른 줄 */
     const [mentionActive, setMentionActive] = useState(0);
     /** 왼쪽 목록 전환 — 대화방 / 직원 */
@@ -1107,8 +1112,14 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
         }
 
         // 보내는 즉시 '전송 중' 말풍선이 뜨고, 에코가 없으면 REST로 다시 보내며, 그래도 안 되면 '실패'로 남는다.
-        void send({ roomId: selectedRoom, content: messageInput, replyToId: replyTo?.id || null });
+        void send({
+            roomId: selectedRoom,
+            content: messageInput,
+            replyToId: replyTo?.id || null,
+            asTask: effectiveAsTask(asTask, messageInput, teamNameList),
+        });
         setMessageInput("");
+        setAsTask(false);
         setReplyTo(null);
         setTimeout(scrollToBottom, 100);
     };
@@ -1177,6 +1188,27 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
         setMessageInput(`${messageInput.slice(0, atIndex)}@${name} `);
         setMentionQuery(null);
         setMentionActive(0);
+    };
+
+    /** 이 방에서 부를 수 있는 팀 이름들 — '업무로 등록' 칩이 보일 조건 */
+    const teamNameList = useMemo(() => mentionTargets?.teams.map((t) => t.name) ?? [], [mentionTargets]);
+    const draftHasTeam = draftHasTeamMention(messageInput, teamNameList);
+    useEffect(() => { if (!draftHasTeam) setAsTask(false); }, [draftHasTeam]);
+
+    /** 메시지 메뉴 '업무로 만들기' — 돌려받은 메시지로 바꿔 끼운다. 서버가 막으면(403·409) 그 문구를 그대로 보인다 */
+    const makeTask = async (message: ChatMessage) => {
+        if (makingTaskId !== null) return;
+        setMakingTaskId(message.id);
+        try {
+            const res = await makeChatTask(message.id);
+            const updated = (res && typeof res === 'object' && 'message' in res && res.message ? res.message : res) as ChatMessage;
+            if (updated && typeof updated === 'object' && 'id' in updated) setMessages((prev) => applyTaskUpdate(prev, updated));
+            setContextMenuMessageId(null);
+        } catch (e) {
+            onNotification(taskErrorText(e), "error");
+        } finally {
+            setMakingTaskId(null);
+        }
     };
 
     /** 호출 후보 — 팀(N명)·직원·어르신 세 묶음. 직원은 나를 뺀 참가자 중 입력한 글자가 든 사람 */
@@ -2820,6 +2852,18 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                                                         style={{ width: "100%", justifyContent: "flex-start" }}
                                                                     />
                                                                 )}
+                                                                {/* 팀 호출은 알림일 뿐 — 업무로 올리고 싶을 때 보낸 뒤에도 고른다 */}
+                                                                {canMakeTask(message, { myId: userId, isAdmin: isAdminSession() }) && (
+                                                                    <Button
+                                                                        label="업무로 만들기"
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        icon={<Icon icon={FiCheckSquare} size="sm" />}
+                                                                        isLoading={makingTaskId === message.id}
+                                                                        onClick={() => void makeTask(message)}
+                                                                        style={{ width: "100%", justifyContent: "flex-start" }}
+                                                                    />
+                                                                )}
                                                                 {/* 수정은 내가 보낸 '글' 메시지만. 사진·파일은 고칠 내용이 없고,
                                                                     지워진 메시지는 되살리는 일이 되므로 대상이 아니다. */}
                                                                 {isMyMessage && !message.isDeleted && message.type === "TEXT" && (
@@ -2893,6 +2937,9 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                 </div>
                             )}
                         </div>
+
+                        {/* 업무로 등록 — 초안에 이 방의 팀 호출이 있을 때만 */}
+                        {draftHasTeam && !editingMessage && <ChatAsTaskChip on={asTask} onToggle={() => setAsTask((v) => !v)} />}
 
                         {/* 답글 미리보기 바 */}
                         {replyTo && (

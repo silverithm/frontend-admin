@@ -2528,3 +2528,11 @@ html {
 .carev-team-picker-row { display: flex; align-items: center; gap: var(--spacing-2); min-height: 44px; padding: var(--spacing-2) var(--spacing-3); cursor: pointer; }
 .carev-team-picker-row:hover { background: var(--color-background-muted); }
 .carev-task-confirm { display: inline-flex; align-items: center; gap: var(--spacing-1); flex-wrap: wrap; font-size: var(--font-size-sm); }
+
+/* 채팅 입력창 위 '업무로 등록' 칩 */
+.carev-astask { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-2); padding: var(--spacing-2) var(--spacing-4) 0; border-top: 1px solid var(--color-border); }
+.carev-astask-chip { appearance: none; font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); display: inline-flex; align-items: center; gap: var(--spacing-1); min-height: 32px; padding: 2px var(--spacing-3); border-radius: var(--radius-full, 999px); border: 1px solid var(--color-border-emphasized); background: var(--color-background-card); color: var(--color-text-primary); cursor: pointer; }
+.carev-astask-chip:hover { background: var(--color-background-muted); }
+.carev-astask-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.carev-astask-chip[data-on="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.carev-astask-hint { font-size: var(--font-size-sm); color: var(--color-text-secondary); }

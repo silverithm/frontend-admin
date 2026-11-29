@@ -2,6 +2,8 @@
  * 팀 호출(@요양팀)이 만드는 채팅 '업무' — 말풍선 아래 띠와 호출 후보 목록의 순수 규칙.
  * 서버 계약: ChatMessageDTO.task, 웹소켓 TASK_UPDATED(메시지 통째로 교체).
  */
+import { tokenizeMentions } from './chatMention.ts';
+
 export type ChatTaskStatus = 'OPEN' | 'ASSIGNED' | 'DONE' | 'DISMISSED';
 
 export interface ChatTask {
@@ -27,7 +29,7 @@ export function taskStripText(task: ChatTask, formatTime: (iso: string) => strin
   }
   if (task.status === 'ASSIGNED') return `담당 ${task.assigneeName || '지정됨'}`;
   const teams = (task.teams ?? []).filter(Boolean).join('·');
-  return `${teams || '팀'} 업무`;
+  return `${teams ? `${teams} ` : ''}업무`;
 }
 
 /** 지금 상태에서 보이는 단추 — 서버(B1 표)와 같은 규칙. 서버가 최종으로 막고, 여기서는 안 눌릴 단추를 숨긴다. */
@@ -139,3 +141,37 @@ export function taskErrorText(e: unknown): string {
   const m = e instanceof Error ? e.message.trim() : '';
   return m || '업무를 바꾸지 못했어요';
 }
+
+// ── 업무로 등록 / 업무로 만들기 (팀 호출은 알림, 업무는 고른 때만) ──────────────
+
+/** 초안에 방의 호출 후보 팀 중 하나를 부르는 '@팀' 토큰이 있는가 — 칩을 보일지 가른다 */
+export function draftHasTeamMention(draft: string, teamNames: readonly string[] | null | undefined): boolean {
+  const names = (teamNames ?? []).filter(Boolean);
+  if (!draft || names.length === 0) return false;
+  return tokenizeMentions(draft, { teams: names }).some((s) => s.kind === 'team' && names.includes(s.text.slice(1)));
+}
+
+export interface MakeTaskTarget {
+  type?: string;
+  isDeleted?: boolean;
+  senderId?: string | null;
+  task?: { status: ChatTaskStatus } | null;
+}
+
+/** 메시지 메뉴의 '업무로 만들기' — 보낸 사람·관리자, 지워지지 않은 글 메시지, 업무가 없거나 업무 아님으로 뺀 것 */
+export function canMakeTask(
+  message: MakeTaskTarget,
+  viewer: { myId?: string | null; isAdmin: boolean },
+): boolean {
+  if (message.isDeleted || message.type !== 'TEXT') return false;
+  if (message.task && message.task.status !== 'DISMISSED') return false;
+  const mine = !!viewer.myId && !!message.senderId && String(viewer.myId) === String(message.senderId);
+  return viewer.isAdmin || mine;
+}
+
+/** 칩이 켜져 있어도 초안에 팀 호출이 없어졌으면 업무로 보내지 않는다 */
+export function effectiveAsTask(chipOn: boolean, draft: string, teamNames: readonly string[] | null | undefined): boolean {
+  return chipOn && draftHasTeamMention(draft, teamNames);
+}
+
+export const AS_TASK_HINT = '보내면 업무 띠가 붙어 팀원 누구나 맡을 수 있어요';
