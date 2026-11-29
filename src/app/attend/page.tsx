@@ -22,8 +22,8 @@ export default function AttendPage() {
       {/* keep-all: 폰 폭에서 '주세요'가 '주세/요'로 갈라지지 않게 어절 단위로 꺾는다 */}
       <div style={{ width: '100%', maxWidth: 420, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
         <Card padding={6}>
-          <VStack gap={5} hAlign="center">
-            <Image src="/images/carev-favicon.png" alt="케어브이" width={56} height={56} style={{ borderRadius: 'var(--radius-container)' }} />
+          <VStack gap={4} hAlign="center">
+            <Image src="/images/carev-favicon.png" alt="케어브이" width={44} height={44} style={{ borderRadius: 'var(--radius-container)' }} />
             <VStack gap={1} hAlign="center">
               <Heading level={1}>출퇴근은 케어브이 앱에서 해요</Heading>
               <Text type="body" color="secondary" style={{ textAlign: 'center' }}>
