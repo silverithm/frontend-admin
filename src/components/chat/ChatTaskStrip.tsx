@@ -9,16 +9,18 @@ import { Loading } from '@/components/Loading';
 
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
 import {
-  takeChatTask, assignChatTask, completeChatTask, reopenChatTask, getChatMentionTargets,
+  takeChatTask, assignChatTask, completeChatTask, reopenChatTask, dismissChatTask, getChatMentionTargets,
 } from '@/lib/apiService';
 import {
-  taskStripText, taskActions, orderAssignCandidates, type ChatTask, type AssignPerson, type TaskAction, type MentionTargets,
+  taskStripText, taskActions, orderAssignCandidates, myTeamNames, taskErrorText, type ChatTask, type AssignPerson, type TaskAction, type MentionTargets,
 } from '@/lib/chatTask';
-import { effectiveTeam } from '@/lib/memberTeam';
+import { isAdminSession } from '@/lib/chatIdentity';
 
 interface TaskMessage {
   id: number;
   chatRoomId: number;
+  /** 메시지를 보낸 사람 = 업무를 요청한 사람 */
+  senderId?: string;
   task?: ChatTask | null;
 }
 
@@ -32,6 +34,29 @@ interface Props {
   /** 서버가 돌려준 바뀐 메시지 — 부른 쪽이 메시지 목록에서 id로 갈아 끼운다 (TASK_UPDATED와 같은 처리) */
   onUpdated: (updated: never) => void;
   onError: (message: string) => void;
+}
+
+// 방마다 한 번만 받아 둔다 — 말풍선마다 호출 후보를 부르면 안 된다
+const TARGETS_TTL_MS = 60_000;
+const targetsCache = new Map<number, { at: number; promise: Promise<MentionTargets | null> }>();
+function loadTargets(roomId: number): Promise<MentionTargets | null> {
+  const hit = targetsCache.get(roomId);
+  if (hit && Date.now() - hit.at < TARGETS_TTL_MS) return hit.promise;
+  const promise = getChatMentionTargets(roomId).then((t) => t as MentionTargets).catch(() => null);
+  targetsCache.set(roomId, { at: Date.now(), promise });
+  return promise;
+}
+
+/** 내가 든 팀들 — 열린 업무를 끝낼 수 있는지(B1)를 정하는 데만 쓴다. 필요 없으면 부르지 않는다. */
+function useMyTeams(roomId: number, enabled: boolean, myId: string): string[] {
+  const [teams, setTeams] = useState<string[]>([]);
+  useEffect(() => {
+    if (!enabled || !myId) return;
+    let alive = true;
+    loadTargets(roomId).then((t) => { if (alive) setTeams(myTeamNames(t, myId)); });
+    return () => { alive = false; };
+  }, [roomId, enabled, myId]);
+  return teams;
 }
 
 function formatClock(iso: string): string {
@@ -51,6 +76,11 @@ export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, 
   const task = message.task;
   const [busy, setBusy] = useState<TaskAction | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
+  const [confirmDismiss, setConfirmDismiss] = useState(false);
+  const isAdmin = isAdminSession();
+  const isRequester = !!myId && String(message.senderId ?? '') === myId;
+  // 팀 사람인지는 관리자·요청한 사람이 아닐 때, 열린 업무에서만 필요하다
+  const myTeams = useMyTeams(message.chatRoomId, task?.status === 'OPEN' && !isAdmin && !isRequester, myId);
 
   const run = useCallback(async (action: TaskAction, call: () => Promise<unknown>) => {
     if (busy) return;
@@ -60,14 +90,16 @@ export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, 
       const updated = (res && typeof res === 'object' && 'message' in res && res.message) ? res.message : res;
       if (updated && typeof updated === 'object') onUpdated(updated as never);
     } catch (e) {
-      onError(e instanceof Error ? e.message : '업무를 바꾸지 못했어요');
+      onError(taskErrorText(e));
     } finally {
       setBusy(null);
     }
   }, [busy, onUpdated, onError]);
 
-  if (!task) return null;
-  const actions = taskActions(task);
+  // 업무 아님으로 뺀 것은 띠를 그리지 않는다 (메시지는 그대로)
+  if (!task || task.status === 'DISMISSED') return null;
+  const actions = taskActions(task, { myId, isAdmin, requesterId: message.senderId, myTeams });
+  // 누를 수 있는 게 없어도 상태 글은 보인다
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   return (
@@ -80,7 +112,7 @@ export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, 
         </button>
       )}
       {actions.includes('complete') && (
-        <button type="button" className="carev-task-btn" data-primary="true" disabled={!!busy}
+        <button type="button" className="carev-task-btn" data-primary={task.status === 'ASSIGNED' ? 'true' : undefined} disabled={!!busy}
           aria-label="이 업무 완료로 표시" onClick={() => run('complete', () => completeChatTask(message.id))}>
           완료
         </button>
@@ -90,6 +122,24 @@ export function ChatTaskStrip({ message, isMine, participants, myId, onUpdated, 
           aria-label="이 업무를 다른 사람에게 전달" onClick={() => setAssignOpen(true)}>
           전달
         </button>
+      )}
+      {actions.includes('dismiss') && !confirmDismiss && (
+        <button type="button" className="carev-task-btn" data-quiet="true" disabled={!!busy}
+          aria-label="이 메시지는 업무가 아니에요" onClick={() => setConfirmDismiss(true)}>
+          업무 아님
+        </button>
+      )}
+      {actions.includes('dismiss') && confirmDismiss && (
+        <span className="carev-task-confirm" role="group" aria-label="업무 아님 확인">
+          <span>업무에서 뺄까요?</span>
+          <button type="button" className="carev-task-btn" data-primary="true" disabled={!!busy}
+            onClick={() => { setConfirmDismiss(false); void run('dismiss', () => dismissChatTask(message.id)); }}>
+            빼기
+          </button>
+          <button type="button" className="carev-task-btn" data-quiet="true" disabled={!!busy} onClick={() => setConfirmDismiss(false)}>
+            취소
+          </button>
+        </span>
       )}
       {actions.includes('reopen') && (
         <button type="button" className="carev-task-btn" data-quiet="true" disabled={!!busy}
@@ -141,15 +191,10 @@ function AssignDialog({
     const teams = new Set(task.teams ?? []);
     if (targets) {
       targets.teams.filter((t) => teams.has(t.name)).forEach((t) => t.members.forEach((m) => set.add(String(m.userId))));
-    } else if (targets === null) {
-      // 서버 목록을 못 받으면 직책으로 짐작한다
-      participants.forEach((p) => {
-        const t = effectiveTeam({ position: p.position }).name;
-        if (t && teams.has(t)) set.add(p.userId);
-      });
     }
+    // 서버 목록을 못 받으면 팀을 짐작하지 않고 참여자를 이름순으로만 보여 준다
     return set;
-  }, [targets, task.teams, participants]);
+  }, [targets, task.teams]);
 
   const ordered = useMemo(() => orderAssignCandidates(participants, teamIds, myId), [participants, teamIds, myId]);
   const teamLabel = (task.teams ?? []).join('·') || '팀';

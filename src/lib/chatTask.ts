@@ -2,7 +2,7 @@
  * 팀 호출(@요양팀)이 만드는 채팅 '업무' — 말풍선 아래 띠와 호출 후보 목록의 순수 규칙.
  * 서버 계약: ChatMessageDTO.task, 웹소켓 TASK_UPDATED(메시지 통째로 교체).
  */
-export type ChatTaskStatus = 'OPEN' | 'ASSIGNED' | 'DONE';
+export type ChatTaskStatus = 'OPEN' | 'ASSIGNED' | 'DONE' | 'DISMISSED';
 
 export interface ChatTask {
   id: number;
@@ -30,12 +30,40 @@ export function taskStripText(task: ChatTask, formatTime: (iso: string) => strin
   return `${teams || '팀'} 업무`;
 }
 
-/** 지금 상태에서 보이는 단추 — OPEN [내가 할게요][전달] / ASSIGNED [완료][전달] / DONE [되돌리기] */
-export type TaskAction = 'take' | 'assign' | 'complete' | 'reopen';
-export function taskActions(task: ChatTask): TaskAction[] {
-  if (task.status === 'DONE') return ['reopen'];
-  if (task.status === 'ASSIGNED') return ['complete', 'assign'];
-  return ['take', 'assign'];
+/** 지금 상태에서 보이는 단추 — 서버(B1 표)와 같은 규칙. 서버가 최종으로 막고, 여기서는 안 눌릴 단추를 숨긴다. */
+export type TaskAction = 'take' | 'assign' | 'complete' | 'reopen' | 'dismiss';
+
+export interface TaskViewer {
+  /** 나의 채팅 id ("12" 또는 "admin_3") */
+  myId?: string | null;
+  isAdmin: boolean;
+  /** 메시지를 보낸 사람 = 요청한 사람 */
+  requesterId?: string | null;
+  /** 내가 속한 팀 이름들 (mention-targets에서 구함) */
+  myTeams: readonly string[];
+}
+
+export function taskActions(task: ChatTask, viewer: TaskViewer): TaskAction[] {
+  if (task.status === 'DISMISSED') return [];
+  const same = (a?: string | null, b?: string | null) => !!a && !!b && String(a) === String(b);
+  const isRequester = same(viewer.myId, viewer.requesterId);
+  const isAssignee = same(viewer.myId, task.assigneeId);
+  const isCompleter = same(viewer.myId, task.completedById);
+  const inTeam = (task.teams ?? []).some((t) => viewer.myTeams.includes(t));
+  const owner = viewer.isAdmin || isRequester || isAssignee;
+
+  if (task.status === 'DONE') {
+    return viewer.isAdmin || isRequester || isAssignee || isCompleter ? ['reopen'] : [];
+  }
+  if (task.status === 'ASSIGNED') {
+    // 이미 누가 맡았다 — 담당·요청한 사람·관리자만 끝내거나 넘긴다
+    return owner ? ['complete', 'assign'] : [];
+  }
+  // OPEN — 맡기·전달은 방 사람 누구나, 끝내기는 요청한 사람·관리자·팀 사람
+  const list: TaskAction[] = ['take', 'assign'];
+  if (viewer.isAdmin || isRequester || inTeam) list.push('complete');
+  if (viewer.isAdmin || isRequester) list.push('dismiss');
+  return list;
 }
 
 /** TASK_UPDATED로 온 메시지를 id로 찾아 통째로 바꾼다. 없으면 그대로 돌려준다(같은 배열). */
@@ -99,4 +127,16 @@ export function buildMentionSections(
     // 어르신은 82명처럼 많다 — 아무것도 안 쳤을 때는 보이지 않고 한 글자라도 치면 8명까지
     elders: q ? (targets?.elders ?? []).filter((e) => match(e.name)).slice(0, ELDER_SUGGESTION_LIMIT) : [],
   };
+}
+
+/** 호출 후보(mention-targets)에서 내가 들어 있는 팀 이름들 */
+export function myTeamNames(targets: MentionTargets | null | undefined, myId?: string | null): string[] {
+  if (!targets || !myId) return [];
+  return targets.teams.filter((t) => t.members.some((m) => String(m.userId) === String(myId))).map((t) => t.name);
+}
+
+/** 서버가 막았을 때 돌려주는 문구를 그대로 쓰되, 비어 있으면 기본 문구 */
+export function taskErrorText(e: unknown): string {
+  const m = e instanceof Error ? e.message.trim() : '';
+  return m || '업무를 바꾸지 못했어요';
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { taskStripText, taskActions, applyTaskUpdate, orderAssignCandidates, buildMentionSections, type ChatTask } from './chatTask.ts';
+import { taskStripText, taskActions, myTeamNames, applyTaskUpdate, orderAssignCandidates, buildMentionSections, type ChatTask, type TaskViewer } from './chatTask.ts';
 
 const base: ChatTask = { id: 1, teams: ['요양팀'], status: 'OPEN' };
 const hm = () => '14:20';
@@ -12,10 +12,50 @@ test('띠 글 — 상태별', () => {
   assert.equal(taskStripText({ ...base, status: 'DONE', completedByName: '김미숙', completedAt: 'x' }, hm), '완료 · 김미숙 · 14:20');
 });
 
-test('단추 — 상태별', () => {
-  assert.deepEqual(taskActions(base), ['take', 'assign']);
-  assert.deepEqual(taskActions({ ...base, status: 'ASSIGNED' }), ['complete', 'assign']);
-  assert.deepEqual(taskActions({ ...base, status: 'DONE' }), ['reopen']);
+const viewer = (o: Partial<TaskViewer> = {}): TaskViewer => ({ myId: 'me', isAdmin: false, requesterId: 'req', myTeams: [], ...o });
+
+test('단추 — 아무 관계 없는 방 사람은 맡기·전달만', () => {
+  assert.deepEqual(taskActions(base, viewer()), ['take', 'assign']);
+  assert.deepEqual(taskActions({ ...base, status: 'ASSIGNED', assigneeId: 'x' }, viewer()), []);
+  assert.deepEqual(taskActions({ ...base, status: 'DONE', completedById: 'x' }, viewer()), []);
+});
+
+test('단추 — OPEN: 요청한 사람·관리자는 끝내기·업무 아님도, 팀 사람은 끝내기까지', () => {
+  assert.deepEqual(taskActions(base, viewer({ requesterId: 'me' })), ['take', 'assign', 'complete', 'dismiss']);
+  assert.deepEqual(taskActions(base, viewer({ isAdmin: true })), ['take', 'assign', 'complete', 'dismiss']);
+  assert.deepEqual(taskActions(base, viewer({ myTeams: ['요양팀'] })), ['take', 'assign', 'complete']);
+  assert.deepEqual(taskActions(base, viewer({ myTeams: ['간호팀'] })), ['take', 'assign']);
+});
+
+test('단추 — ASSIGNED: 담당·요청한 사람·관리자만', () => {
+  const t: ChatTask = { ...base, status: 'ASSIGNED', assigneeId: 'me' };
+  assert.deepEqual(taskActions(t, viewer()), ['complete', 'assign']);
+  assert.deepEqual(taskActions({ ...t, assigneeId: 'x' }, viewer({ requesterId: 'me' })), ['complete', 'assign']);
+  assert.deepEqual(taskActions({ ...t, assigneeId: 'x' }, viewer({ isAdmin: true })), ['complete', 'assign']);
+  assert.deepEqual(taskActions({ ...t, assigneeId: 'x' }, viewer({ myTeams: ['요양팀'] })), []);
+});
+
+test('단추 — DONE: 완료한 사람·담당·요청한 사람·관리자만 되돌린다', () => {
+  const t: ChatTask = { ...base, status: 'DONE', assigneeId: 'a', completedById: 'c' };
+  assert.deepEqual(taskActions(t, viewer({ myId: 'c' })), ['reopen']);
+  assert.deepEqual(taskActions(t, viewer({ myId: 'a' })), ['reopen']);
+  assert.deepEqual(taskActions(t, viewer({ requesterId: 'me' })), ['reopen']);
+  assert.deepEqual(taskActions(t, viewer({ isAdmin: true })), ['reopen']);
+  assert.deepEqual(taskActions(t, viewer()), []);
+});
+
+test('단추 — DISMISSED는 아무것도 없다', () => {
+  assert.deepEqual(taskActions({ ...base, status: 'DISMISSED' }, viewer({ isAdmin: true })), []);
+});
+
+test('내 팀 — 호출 후보에서 내가 든 팀만', () => {
+  const targets = { teams: [
+    { name: '요양팀', members: [{ userId: '1', name: 'a' }, { userId: '2', name: 'b' }] },
+    { name: '간호팀', members: [{ userId: '3', name: 'c' }] },
+  ], elders: [] };
+  assert.deepEqual(myTeamNames(targets, '2'), ['요양팀']);
+  assert.deepEqual(myTeamNames(targets, '9'), []);
+  assert.deepEqual(myTeamNames(null, '2'), []);
 });
 
 test('TASK_UPDATED는 id로 찾아 바꾸고, 없으면 같은 배열을 돌려준다', () => {
