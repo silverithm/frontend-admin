@@ -260,6 +260,9 @@ html {
 @media (min-width: 1024px) {
   .carev-dash-cardbody { max-height: none; }
 }
+/* 업무진행도 칸 본문 — 칸 안에서 스크롤한다. 12/1 첫 배포 때 이 규칙이 빠져 칸 아래로 넘친 업무가 잘려 보이지 않았다 */
+.carev-wt-cardbody { flex: 1; min-height: 0; max-height: 360px; overflow-y: auto; padding: var(--spacing-2) var(--spacing-3) var(--spacing-3); }
+@media (min-width: 1024px) { .carev-wt-cardbody { max-height: none; } }
 .carev-dash-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1) var(--spacing-1-5); }
 /* 두 줄까지만 보이는 알약 줄(FitChips) — 같은 폭의 보이지 않는 층에 전부 그려 줄 위치를 잰다 */
 .carev-fitchips { position: relative; }
