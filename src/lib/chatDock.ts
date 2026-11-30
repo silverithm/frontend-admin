@@ -35,19 +35,32 @@ export const useChatDockCollapse = () => useChatDockStore((s) => s.onCollapse);
 
 /** 오른쪽 패널이 보이는 폭 — globals.css .carev-chat-rail(1280px 이상)과 같은 값 */
 export const RAIL_MEDIA_QUERY = '(min-width: 1280px)';
+/**
+ * 대시보드에서 채팅 칸(320px)을 붙이는 폭 — 내용이 정한 값이다.
+ * 왼쪽 메뉴 224 + 본문 여백 32 + 채팅 칸 320을 빼고도 대시보드 본문이 864px(공지·결재·소식 세 칸이
+ * 칸마다 278px 이상)으로 남는 폭. 1280에서 붙였더니 세 칸이 227px로 눌려 공지 제목이 몇 글자만 남고
+ * 머리줄이 두 줄로 꺾였다. 이보다 좁은 대시보드는 패널 없이 오른쪽 아래 말풍선이 채팅을 맡는다.
+ */
+export const DOCK_MEDIA_QUERY = '(min-width: 1440px)';
 
-function subscribeRailWidth(onChange: () => void): () => void {
-    if (typeof window === 'undefined' || !window.matchMedia) return () => {};
-    const mql = window.matchMedia(RAIL_MEDIA_QUERY);
-    mql.addEventListener('change', onChange);
-    return () => mql.removeEventListener('change', onChange);
+function subscribeMedia(query: string) {
+    return (onChange: () => void): (() => void) => {
+        if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+        const mql = window.matchMedia(query);
+        mql.addEventListener('change', onChange);
+        return () => mql.removeEventListener('change', onChange);
+    };
 }
+const subscribeRail = subscribeMedia(RAIL_MEDIA_QUERY);
+const subscribeDock = subscribeMedia(DOCK_MEDIA_QUERY);
+const matches = (query: string) => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches;
 
 /** 지금 화면이 오른쪽 패널을 보여 줄 만큼 넓은가 — 서버 렌더에서는 false */
 export function useRailWide(): boolean {
-    return useSyncExternalStore(
-        subscribeRailWidth,
-        () => (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(RAIL_MEDIA_QUERY).matches),
-        () => false,
-    );
+    return useSyncExternalStore(subscribeRail, () => matches(RAIL_MEDIA_QUERY), () => false);
+}
+
+/** 대시보드에 채팅 칸을 붙일 만큼 넓은가 — 서버 렌더에서는 false */
+export function useDockWide(): boolean {
+    return useSyncExternalStore(subscribeDock, () => matches(DOCK_MEDIA_QUERY), () => false);
 }

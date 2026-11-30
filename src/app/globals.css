@@ -220,9 +220,13 @@ html {
 /* 대시보드도 근무조정과 같은 규칙: 셸이 확정 높이를 주므로 flex로 채운다 */
 /* 대시보드 칸 배치 (2026-12-01 숲속 원장 그림)
    ① 출근 · 휴무자  ② 공지사항 · 전자결재 · 요양 소식  ③ 오늘의 일정 · 업무진행도 (오른쪽 채팅은 셸 패널).
-   폰은 한 줄씩 쌓고, 태블릿은 둘씩, 1024 이상은 6칸 격자에서 ①·③은 반씩, ②는 셋으로 나눈다.
-   마지막 줄(③)이 남는 높이를 다 가져가고 각 칸 안에서 스크롤한다. 최소 높이 아래로는 줄지 않고
-   대시보드가 아래로 넘어가 본문(main)이 스크롤된다(2026-11-20 달력 칸과 같은 규칙). */
+   칸 배치는 화면 폭이 아니라 대시보드 본문 폭(컨테이너)으로 정한다 — 왼쪽 메뉴·오른쪽 채팅 칸이
+   있고 없음에 따라 같은 화면 폭에서도 본문 폭이 300px 넘게 달라진다. 경계는 내용이 정한 값이다:
+   - 700px 이상 두 줄: 출근 칸 머리줄(아이콘·'출근 8명 · 아직 1명 · 퇴근 1명'·전체보기)이 한 줄에 드는 폭(칸 ≥ 344px)
+   - 860px 이상 세 칸: 공지 제목이 배지 둘 뒤에도 읽히는 폭(칸 ≥ 278px)
+   두 줄 이상일 때 마지막 줄(③)이 남는 높이를 다 가져가고 각 칸 안에서 스크롤한다. 최소 높이 아래로는
+   줄지 않고 대시보드가 아래로 넘어가 본문(main)이 스크롤된다(2026-11-20 달력 칸과 같은 규칙). */
+.carev-dash-root { container: carev-dash / inline-size; }
 .carev-dash-grid {
   --carev-dash-bottom-min: 320px;
   display: grid;
@@ -230,58 +234,74 @@ html {
   grid-template-columns: minmax(0, 1fr);
   flex: 1;
 }
-@media (min-width: 768px) {
-  .carev-dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .carev-dash-a-news { grid-column: 1 / -1; }
+/* 칸 본문 — 한 줄로 쌓을 때는 줄 높이가 내용만큼이라 긴 목록이 화면을 끝없이 늘리지 않게 높이를 묶는다 */
+.carev-dash-cardbody,
+.carev-wt-cardbody {
+  flex: 1;
+  min-height: 0;
+  max-height: 360px;
+  overflow-y: auto;
 }
-@media (min-width: 1024px) {
+.carev-dash-cardbody { padding: var(--spacing-3) var(--spacing-4) var(--spacing-4); }
+/* 업무 줄은 제 안쪽 여백(8px)을 가진 상자다 — 상자 가장자리를 다른 칸 줄 상자(카드 안쪽 16px)에 맞춘다:
+   본문 12px + 목록 4px = 16px, 글자는 그 안 8px로 아이콘·다른 칸 글자와 같은 선(24px) */
+.carev-wt-cardbody { padding: var(--spacing-2) var(--spacing-3) var(--spacing-3); }
+@container carev-dash (min-width: 700px) {
+  .carev-dash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto minmax(var(--carev-dash-bottom-min), 1fr);
+  }
+  .carev-dash-a-news { grid-column: 1 / -1; }
+  /* 칸 내용(긴 목록)이 격자 줄을 밀어 늘리지 않게 — 목록은 칸 안에서 스크롤한다.
+     마지막 줄 두 칸은 크기 격리(contain: size)로 제 내용 높이를 내세우지 않는다 — 안 그러면
+     업무·일정이 많은 날 줄이 내용만큼(2,000px+) 늘어나 화면 전체가 스크롤됐다(예전 달력 칸과 같은 처방). */
+  .carev-dash-grid > * { min-height: 0; }
+  .carev-dash-a-today, .carev-dash-a-work { contain: size; }
+  .carev-dash-cardbody, .carev-wt-cardbody { max-height: none; }
+}
+@container carev-dash (min-width: 860px) {
   .carev-dash-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-template-rows: auto auto minmax(var(--carev-dash-bottom-min), 1fr);
   }
   .carev-dash-a-att, .carev-dash-a-off, .carev-dash-a-today, .carev-dash-a-work { grid-column: span 3; }
   .carev-dash-a-notice, .carev-dash-a-approval, .carev-dash-a-news { grid-column: span 2; }
-  /* 칸 내용(긴 목록)이 격자 줄을 밀어 늘리지 않게 — 목록은 칸 안에서 스크롤한다.
-     마지막 줄 두 칸은 크기 격리(contain: size)로 제 내용 높이를 내세우지 않는다 — 안 그러면
-     업무·일정이 많은 날 줄이 내용만큼(2,000px+) 늘어나 화면 전체가 스크롤됐다(예전 달력 칸과 같은 처방). */
-  .carev-dash-grid > * { min-height: 0; }
-  .carev-dash-a-today, .carev-dash-a-work { contain: size; }
-}
-/* 칸 본문 — 폰·태블릿은 줄 높이가 내용만큼이라 긴 목록이 화면을 끝없이 늘리지 않게 높이를 묶는다 */
-.carev-dash-cardbody {
-  flex: 1;
-  min-height: 0;
-  max-height: 360px;
-  overflow-y: auto;
-  padding: var(--spacing-3) var(--spacing-4) var(--spacing-4);
 }
 /* 출근·휴무자 — 사진 알약은 두 줄까지(FitChips), 넘치면 '외 N명'. 스크롤 상자에 넣으면 셋째 줄이 반쯤 잘려 보였다 */
 .carev-dash-cardbody--short { flex: 1 1 auto; max-height: none; overflow: visible; padding: var(--spacing-3) var(--spacing-4); }
-@media (min-width: 1024px) {
-  .carev-dash-cardbody { max-height: none; }
-}
-/* 업무진행도 칸 본문 — 칸 안에서 스크롤한다. 12/1 첫 배포 때 이 규칙이 빠져 칸 아래로 넘친 업무가 잘려 보이지 않았다 */
-.carev-wt-cardbody { flex: 1; min-height: 0; max-height: 360px; overflow-y: auto; padding: var(--spacing-2) var(--spacing-3) var(--spacing-3); }
-@media (min-width: 1024px) { .carev-wt-cardbody { max-height: none; } }
+/* 알약·줄 상자가 아닌 맨 글자(빈 칸 안내, 직원 출퇴근 시각, '내 할 일' 머리글)는 상자 안 글자와 같은 선으로 8px 들인다 */
+.carev-dash-inset { padding-inline: var(--spacing-2); }
 .carev-dash-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1) var(--spacing-1-5); }
 /* 두 줄까지만 보이는 알약 줄(FitChips) — 같은 폭의 보이지 않는 층에 전부 그려 줄 위치를 잰다 */
 .carev-fitchips { position: relative; }
 .carev-fitchips-measure { position: absolute; inset: 0 0 auto 0; visibility: hidden; pointer-events: none; }
-/* '외 N명' — 알약 모양의 단추. 누르면 그 화면(출퇴근·근무조정)으로 간다 */
-.carev-dash-more { appearance: none; font: inherit; cursor: pointer; padding: 2px var(--spacing-2-5, 10px); min-height: 26px; transition: background var(--duration-fast-min) var(--ease-standard); }
-@media (hover: hover) { .carev-dash-more:hover { background: var(--color-background-surface); } }
+/* '외 N명' — 사람 알약과 다른 모양의 글자 단추(머리줄 '전체보기'와 같은 말투). 누르면 그 화면(출퇴근·근무조정)으로 간다 */
+.carev-dash-more {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 26px;
+  padding: 0 var(--spacing-1-5);
+  border: 0;
+  border-radius: var(--radius-element);
+  background: none;
+  font: inherit;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background var(--duration-fast-min) var(--ease-standard), color var(--duration-fast-min) var(--ease-standard);
+}
+@media (hover: hover) { .carev-dash-more:hover { background: var(--color-background-muted); color: var(--color-text-primary); } }
 .carev-dash-more:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-/* 출근·휴무자 칸 맨 아래 한 줄(수급자 출석 · 내일 휴무) — 본문과 머리카락 선으로 나눈다.
-   본문이 스크롤해도 이 줄은 늘 보인다 */
-.carev-dash-cardfoot { flex-shrink: 0; padding: var(--spacing-2) var(--spacing-4); border-top: 1px solid var(--color-border); }
+/* 출근·휴무자 칸 맨 아래 한 줄(수급자 출석 · 내일 휴무 · 이번 달 출근) — 본문과 머리카락 선으로 나눈다.
+   본문이 스크롤해도 이 줄은 늘 보인다. 글자는 다른 칸 글자와 같은 선(카드 안쪽 24px) */
+.carev-dash-cardfoot { flex-shrink: 0; padding: var(--spacing-2) var(--spacing-6); border-top: 1px solid var(--color-border); }
 /* 아직 출근 전 — 같은 알약을 비워(점선·바탕 없음) 출근한 사람과 구분한다 */
 .carev-dash-pill-pending { background: transparent; border-style: dashed; }
 .carev-dash-empty { min-height: 120px; height: 100%; display: flex; align-items: center; justify-content: center; }
-/* 오늘의 일정 줄 — 시각 · 제목/분류·장소·담당 · 담당 사진 (오늘 일정 알림 창과 같은 모양) */
-.carev-dash-sched-row { display: flex; align-items: center; gap: var(--spacing-3); padding: var(--spacing-2); border-radius: var(--radius-element); }
-.carev-dash-sched-time { min-width: 44px; flex-shrink: 0; }
-/* 오늘의 일정 아래 '내 할 일' — 일정 목록과 머리카락 선으로 나눈다 */
-.carev-dash-mytasks { display: flex; flex-direction: column; gap: var(--spacing-1); margin-top: var(--spacing-3); padding-top: var(--spacing-3); border-top: 1px solid var(--color-border); }
+/* 오늘의 일정 아래 '내 할 일' — 줄 대신 간격(일정 줄 사이 4px의 6배)과 머리글로 나눈다 */
+.carev-dash-mytasks { display: flex; flex-direction: column; gap: var(--spacing-1); margin-top: var(--spacing-6); }
+.carev-dash-mytasks .carev-dash-task-row { padding-inline: var(--spacing-2); }
 .carev-dash-clock { display: none; }
 @media (min-width: 640px) { .carev-dash-clock { display: block; } }
 /* 기관 정보 — 한 줄짜리 사실(회사명·주소)을 각각 카드로 세우면 옆 카드 높이에

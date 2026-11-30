@@ -624,8 +624,9 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
   const moreChip = (tab: string) =>
     function renderMoreChip(hiddenCount: number) {
       return (
-        <button type="button" className="carev-dash-person-pill carev-dash-more" onClick={() => onTabChange(tab)}>
-          <Text type="supporting" color="secondary">외 {hiddenCount}명</Text>
+        <button type="button" className="carev-dash-more" onClick={() => onTabChange(tab)}>
+          <Text type="supporting" color="inherit">외 {hiddenCount}명</Text>
+          <Icon icon={IconChevronRight} size="xsm" color="inherit" />
         </button>
       );
     };
@@ -914,7 +915,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
               <div className="carev-dash-cardbody carev-dash-cardbody--short">
                 {isAdmin && attendanceSummary?.mode === 'qr' ? (
                   attendanceSummary.checkedIn.length === 0 && attendanceSummary.notYet.length === 0 ? (
-                    <Text type="supporting" color="secondary">오늘 출근할 사람이 없어요</Text>
+                    <div className="carev-dash-inset"><Text type="supporting" color="secondary">오늘 출근할 사람이 없어요</Text></div>
                   ) : (
                     /* 아직 안 찍은 사람을 앞에(아침에 먼저 챙길 사람), 그다음 출근한 사람을 출근 시각 순으로 */
                     <FitChips
@@ -939,6 +940,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                     />
                   )
                 ) : !isAdmin && myAttendance?.hasRecords ? (
+                  <div className="carev-dash-inset">
                   <HStack gap={4} vAlign="center" wrap="wrap">
                     <VStack gap={0} align="start">
                       <Text type="supporting" color="secondary">출근</Text>
@@ -952,6 +954,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                       <Text type="supporting" color="secondary">앱에서 사무실 QR을 찍으면 기록돼요</Text>
                     )}
                   </HStack>
+                  </div>
                 ) : (
                   /* QR을 안 쓰는 기관 — 예전 '오늘 현황'의 종사자 숫자(서버 요약 그대로, 근무에는 반차 포함) */
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'center' }}>
@@ -1002,7 +1005,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
               })}
               <div className="carev-dash-cardbody carev-dash-cardbody--short">
                 {todayVacationPeople.length === 0 ? (
-                  <Text type="supporting" color="secondary">오늘 휴무 없음</Text>
+                  <div className="carev-dash-inset"><Text type="supporting" color="secondary">오늘 휴무 없음</Text></div>
                 ) : (
                   <FitChips
                     signature={todayVacationPeople.map((p) => `${p.id}:${p.short}`).join(',')}
@@ -1312,10 +1315,11 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                           key={schedule.id}
                           label={`일정 열기: ${schedule.title}`}
                           className="carev-dash-row"
-                          style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-3)', padding: 'var(--spacing-2)', borderRadius: 'var(--radius-element)' }}
+                          style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--spacing-3)', padding: 'var(--spacing-2)', borderRadius: 'var(--radius-element)' }}
                           onClick={() => openSchedule(schedule)}
                         >
-                          <div className="carev-dash-sched-time">
+                          {/* 시각은 제목 줄과 같은 높이에 — 두 줄 가운데에 두면 제목과 분류 사이에 떠 보였다 */}
+                          <div style={{ minWidth: 44, flexShrink: 0 }}>
                             <Text type="body" weight="semibold" color={schedule.isCompleted ? 'secondary' : 'primary'} hasTabularNumbers>
                               {schedule.isAllDay ? '종일' : (schedule.startTime || '').slice(0, 5) || '-'}
                             </Text>
@@ -1331,12 +1335,14 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                             </div>
                           </div>
                           {schedule.managerName && (
-                            <MemberAvatar
-                              name={schedule.managerName}
-                              id={schedule.managerId}
-                              type={schedule.managerType}
-                              size={32}
-                            />
+                            <div style={{ alignSelf: 'center', flexShrink: 0 }}>
+                              <MemberAvatar
+                                name={schedule.managerName}
+                                id={schedule.managerId}
+                                type={schedule.managerType}
+                                size={32}
+                              />
+                            </div>
                           )}
                         </ClickableRow>
                       );
@@ -1347,7 +1353,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                 {/* 내 할 일 — 담당자로 지정된 이번 달 할 일을 여기서 바로 완료 처리한다 */}
                 {myTasks.length > 0 && (
                   <div className="carev-dash-mytasks">
-                    <Text type="label" weight="semibold" color="secondary">
+                    <Text type="label" weight="semibold" color="secondary" className="carev-dash-inset">
                       내 할 일 · 미완료 {myTasks.filter((t) => !t.isCompleted).length}건 / 전체 {myTasks.length}건
                     </Text>
                     <VStack gap={0}>

@@ -26,7 +26,7 @@ import { CHAT_ROOM_PIN_EVENT, keepLocalPins, setRoomPinned, sortRoomsPinnedFirst
 import { createChatClient } from "@/lib/chatSocket";
 import { useOrgPresenceStore, sortMembersByPresence } from "@/lib/orgPresenceStore";
 import { useVisiblePolling } from "@/lib/useVisiblePolling";
-import { setChatDockSlot, clearChatDockSlot, useRailWide } from "@/lib/chatDock";
+import { setChatDockSlot, clearChatDockSlot, useDockWide } from "@/lib/chatDock";
 import { duration } from "@/theme/motion";
 import "@/styles/chatdock.css";
 
@@ -281,10 +281,13 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage, 
     // 말풍선 채팅이 패널을 덮지 않고 그 왼쪽 옆에 서도록, 패널이 지금 차지한 폭을 알려 준다
     // (원장 그림 2026-10-22). 좁은 화면에서는 패널이 숨으므로 CSS가 0으로 본다.
     const railIsOpen = hydrated ? state.isOpen : DEFAULT_STATE.isOpen;
-    const railShown = !!companyId && !!userId && !!userName && !hidden;
+    // 대시보드인데 채팅 칸을 붙일 폭(1440)이 안 되면 패널을 아예 그리지 않는다 — 직원·업무 패널을 두면
+    // 본문의 업무진행도와 겹치고, 채팅 칸을 두면 본문 세 칸이 눌린다. 채팅은 말풍선이 맡는다.
+    const isDockWide = useDockWide();
+    const hiddenHere = !!hidden || (!!chatDock && !isDockWide);
+    const railShown = !!companyId && !!userId && !!userName && !hiddenHere;
     // 채팅을 품는 것은 패널이 실제로 보이는 폭에서만 — 좁으면 패널이 숨으므로 말풍선이 그대로 맡는다
-    const isWide = useRailWide();
-    const dockMode = !!chatDock && isWide && railShown;
+    const dockMode = !!chatDock && railShown;
     isDockModeRef.current = dockMode;
     useEffect(() => {
         const openWidth = dockMode ? DOCK_WIDTH : RAIL_WIDTH;
@@ -313,7 +316,7 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage, 
     // 채팅 탭 안에서는 화면을 그리지 않는다 — 위의 훅들(폴링·STOMP)은 계속 살아 있어야 하므로
     // 컴포넌트를 언마운트하지 않고 여기서만 렌더를 건너뛴다.
     // 다만 채팅 꼬리줄의 알약이 업무진행도 업무를 열어 달라고 할 수 있다 — 창만 뜨도록 화면 밖 칸을 둔다
-    if (hidden) {
+    if (hiddenHere) {
         return (
             <WorkTaskSection
                 dialogOnly

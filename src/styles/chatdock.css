@@ -1,8 +1,9 @@
 /* 대시보드 오른쪽 칸 '채팅' (2026-12-01 숲속 대시보드 그림)
    대시보드에서는 오른쪽 패널(ChatRail)이 직원·업무 대신 채팅을 품는다. 패널은 자리(.carev-chat-dock-slot)만 내놓고,
    셸의 FloatingChat이 그 자리에 붙어 방 목록('채팅 ●' 머리줄)부터 입력칸까지 그린다 — src/lib/chatDock.ts.
-   패널이 보이는 1280px 이상에서만 쓰인다. 그보다 좁으면 패널이 숨고 말풍선이 그대로 맡는다. */
-@media (min-width: 1280px) {
+   1440px 이상에서만 쓰인다(본문 세 칸이 칸마다 278px 이상 남는 폭 — src/lib/chatDock.ts DOCK_MEDIA_QUERY).
+   그보다 좁은 대시보드는 패널 없이 말풍선이 맡는다. */
+@media (min-width: 1440px) {
   /* 대화 말풍선이 읽힐 만큼 직원·업무 패널(264px)보다 넓게 — ChatRail DOCK_WIDTH와 같은 값 */
   .carev-chat-rail.carev-chat-rail--chat { width: 320px; }
 }
