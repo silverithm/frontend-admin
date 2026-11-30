@@ -375,7 +375,8 @@ export default function NursingHomeFee2026Page() {
             <ul>
               <li>
                 시설급여 비용 산정은 단기보호 급여비용 산정 방법(제38조)을 준용합니다(제45조제1항). 급여비용은 일 단위로 산정하며 1일은
-                0시부터 24시까지입니다(제38조제1항).
+                0시부터 24시까지입니다(제38조제1항). 단기보호의 등급별 1일 급여비용은{' '}
+                <Link href="/ltc/short-term-care-fee-2026">2026년 단기보호 수가표</Link>에 있습니다.
               </li>
               <li>
                 입·퇴소 당일 급여제공 시간이 <strong>{ADMISSION_DAY.fullHours}시간 이상</strong>이면 급여비용의 100%,{' '}
