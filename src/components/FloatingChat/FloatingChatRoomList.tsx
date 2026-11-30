@@ -4,7 +4,7 @@ import { subheaderStyle } from '@/components/subheaderStyle';
 import { lastMessagePreview } from "@/lib/chatMessageGrouping";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { filterRoomsBySearch } from "@/lib/chatRoomSearch";
 import { ChatRoomAvatarStack } from "@/components/chat/ChatRoomAvatarStack";
 import { chatRoomRowLabel, chatRoomRowDescription } from "@/components/chat/ChatRoomRow";
@@ -49,6 +49,10 @@ interface FloatingChatRoomListProps {
     /** 1:1 대화 열기 실패 안내 */
     directError?: string | null;
     onDismissDirectError: () => void;
+    /** 대시보드 오른쪽 칸에 붙어 있다 — 떠 있는 창의 둥근 위 모서리를 없앤다 */
+    isDocked?: boolean;
+    /** 머리줄 오른쪽 끝 — 붙어 있을 때 '패널 접기' */
+    headerEnd?: ReactNode;
 }
 
 export function FloatingChatRoomList({
@@ -70,6 +74,8 @@ export function FloatingChatRoomList({
     onSelectMember,
     directError,
     onDismissDirectError,
+    isDocked,
+    headerEnd,
 }: FloatingChatRoomListProps) {
     // 방 목록 검색어 — 방 이름·참여자 이름으로 거른다
     const [roomSearch, setRoomSearch] = useState("");
@@ -81,8 +87,8 @@ export function FloatingChatRoomList({
                 style={{
                     ...subheaderStyle,
                     padding: "var(--spacing-3) var(--spacing-4)",
-                    borderTopLeftRadius: "var(--radius-container)",
-                    borderTopRightRadius: "var(--radius-container)",
+                    borderTopLeftRadius: isDocked ? 0 : "var(--radius-container)",
+                    borderTopRightRadius: isDocked ? 0 : "var(--radius-container)",
                     display: "flex",
                     alignItems: "center",
                     gap: "var(--spacing-2)",
@@ -96,6 +102,7 @@ export function FloatingChatRoomList({
                     tooltip={isConnected ? "실시간 연결됨" : authExhausted ? "다시 로그인 필요" : "연결 중..."}
                     isPulsing={isConnected}
                 />
+                {headerEnd && <div style={{ marginLeft: "auto", display: "flex", alignItems: "center" }}>{headerEnd}</div>}
             </div>
 
             {(authExhausted || connectionIsStale) && (

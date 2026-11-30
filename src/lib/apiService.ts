@@ -3504,6 +3504,15 @@ export async function getAttendanceMonthly(month: string): Promise<AttendanceMon
     return fetchWithAuth(`/api/v1/attendance/monthly?month=${encodeURIComponent(month)}`);
 }
 
+/** 직원 본인의 오늘 출퇴근 — 대시보드 '출근' 칸(직원 화면). 관리자 계정은 서버가 거절한다 */
+export interface MyAttendanceToday {
+    today?: { date: string; checkInTime?: string | null; checkOutTime?: string | null } | null;
+}
+
+export async function getMyAttendanceToday(): Promise<MyAttendanceToday> {
+    return fetchWithAuth('/api/v1/attendance/me');
+}
+
 /** 출퇴근 시간을 관리자가 직접 고친다 (HH:mm, 비우면 null). 기록 방법은 '직접 입력'이 된다 */
 export async function saveAttendanceRecord(data: {
     memberId: number;

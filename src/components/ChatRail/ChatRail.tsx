@@ -26,9 +26,13 @@ import { CHAT_ROOM_PIN_EVENT, keepLocalPins, setRoomPinned, sortRoomsPinnedFirst
 import { createChatClient } from "@/lib/chatSocket";
 import { useOrgPresenceStore, sortMembersByPresence } from "@/lib/orgPresenceStore";
 import { useVisiblePolling } from "@/lib/useVisiblePolling";
+import { setChatDockSlot, clearChatDockSlot, useRailWide } from "@/lib/chatDock";
 import { duration } from "@/theme/motion";
+import "@/styles/chatdock.css";
 
 const RAIL_WIDTH = 264;
+/** 대시보드에서 채팅을 품은 패널 폭 — 대화 말풍선이 읽힐 만큼. chatdock.css와 같은 값 */
+const DOCK_WIDTH = 320;
 /** 접힌 패널(펼치기 막대) 폭 — globals.css .carev-chat-rail-strip과 같은 값 */
 const STRIP_WIDTH = 44;
 
@@ -61,6 +65,12 @@ interface ChatRailProps {
     currentRoomId?: number | null;
     /** 어떤 방이든 안읽음 수가 늘면(내가 보고 있는 방 제외) 호출한다 — 셸이 토스트를 띄운다 */
     onNewMessage?: (room: RailRoom) => void;
+    /**
+     * 대시보드(2026-12-01 숲속 그림) — 패널이 직원·업무 대신 채팅을 품는다.
+     * 패널은 자리만 내놓고, 셸의 FloatingChat이 그 자리에 붙어 그린다 ([[chatDock]]).
+     * 업무진행도는 대시보드 본문 칸으로 옮겨 갔다.
+     */
+    chatDock?: boolean;
 }
 
 type RailState = { isOpen: boolean; showPeople: boolean; showTasks: boolean };
@@ -88,7 +98,7 @@ function readStoredState(): RailState {
  * 대화방 목록을 그리지 않아도 안 읽은 수 폴링은 여기서 계속 돈다 — 사이드바 채팅 탭 배지와
  * 채팅 탭 안의 '다른 방' 새 메시지 알림이 이 값을 쓴다.
  */
-export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }: ChatRailProps) {
+export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage, chatDock }: ChatRailProps) {
     const [state, setState] = useState<RailState>(DEFAULT_STATE);
     const [hydrated, setHydrated] = useState(false);
 
@@ -255,10 +265,12 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
 
     // 알림의 '열기'로 업무를 열 때 — 패널·업무 칸이 접혀 있으면 펴고, 편 뒤의 업무 칸에 번호를 넘긴다.
     // 신호를 업무 칸이 직접 받으면, 접힌 상태에서는 받은 칸이 펼치면서 사라져 창이 안 열린다.
+    // 채팅을 품은 패널(대시보드)에는 업무 칸이 없다 — 펴지 않고 창만 띄운다
+    const isDockModeRef = useRef(false);
     useEffect(() => {
         const onOpen = (event: Event) => {
             const taskId = (event as CustomEvent<{ taskId: number | null }>).detail?.taskId ?? null;
-            update({ isOpen: true, showTasks: true });
+            if (!isDockModeRef.current) update({ isOpen: true, showTasks: true });
             setPendingTaskId(taskId);
         };
         window.addEventListener(OPEN_WORK_TASK_EVENT, onOpen);
@@ -270,10 +282,29 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
     // (원장 그림 2026-10-22). 좁은 화면에서는 패널이 숨으므로 CSS가 0으로 본다.
     const railIsOpen = hydrated ? state.isOpen : DEFAULT_STATE.isOpen;
     const railShown = !!companyId && !!userId && !!userName && !hidden;
+    // 채팅을 품는 것은 패널이 실제로 보이는 폭에서만 — 좁으면 패널이 숨으므로 말풍선이 그대로 맡는다
+    const isWide = useRailWide();
+    const dockMode = !!chatDock && isWide && railShown;
+    isDockModeRef.current = dockMode;
     useEffect(() => {
-        const offset = railShown ? (railIsOpen ? RAIL_WIDTH : STRIP_WIDTH) : 0;
+        const openWidth = dockMode ? DOCK_WIDTH : RAIL_WIDTH;
+        const offset = railShown ? (railIsOpen ? openWidth : STRIP_WIDTH) : 0;
         document.documentElement.style.setProperty("--carev-rail-offset", `${offset}px`);
-    }, [railShown, railIsOpen]);
+    }, [railShown, railIsOpen, dockMode]);
+
+    // 채팅 자리 — 붙어 있는 동안 FloatingChat이 이 안에 그린다. 머리줄의 '패널 접기'가 이 패널을 접는다.
+    const collapseRail = useCallback(() => update({ isOpen: false }), [update]);
+    const dockSlotRef = useRef<HTMLDivElement | null>(null);
+    const dockSlotCallback = useCallback((el: HTMLDivElement | null) => {
+        if (el) {
+            dockSlotRef.current = el;
+            setChatDockSlot(el, collapseRail);
+        } else {
+            clearChatDockSlot(dockSlotRef.current);
+            dockSlotRef.current = null;
+        }
+    }, [collapseRail]);
+    const totalUnread = useMemo(() => rooms.reduce((sum, r) => sum + (r.unreadCount || 0), 0), [rooms]);
     useEffect(() => () => {
         document.documentElement.style.setProperty("--carev-rail-offset", "0px");
     }, []);
@@ -299,6 +330,19 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
     // 하이드레이션 전에는 저장된 접힘 상태를 모르므로 펼친 모습으로 그린다 (기본값과 동일)
     const isOpen = railIsOpen;
 
+    // 알림의 '열기'로 업무를 열 때 쓰는 창 — 채팅을 품은 패널에는 업무 칸이 없어 창만 둔다
+    const taskDialogOnly = (
+        <WorkTaskSection
+            dialogOnly
+            meId={userId}
+            members={orgMembers}
+            isOpen={false}
+            onToggle={() => {}}
+            openTaskId={pendingTaskId}
+            onOpenedTask={clearPendingTask}
+        />
+    );
+
     const peopleGroupClass = `carev-chat-rail-group carev-chat-rail-group-people${state.showPeople ? "" : " carev-chat-rail-group-closed"}`;
     const tasksGroupClass = `carev-chat-rail-group carev-chat-rail-group-tasks${state.showTasks ? "" : " carev-chat-rail-group-closed"}`;
 
@@ -307,7 +351,22 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
             {/* 패널은 오른쪽에서 밀려 들어오고, 접으면 오른쪽 끝의 펼치기 막대로 줄어든다.
                 업무진행도는 접힌 패널 안에 있으므로 함께 접힌다. 막대를 다시 누르면 펼친다. */}
             <AnimatePresence initial={false}>
-                {isOpen ? (
+                {/* 탭을 옮겨 채팅(대시보드) ↔ 직원·업무로 바뀔 때는 같은 패널이 폭만 바꾼다 — key를 같게 둬
+                    빠지고 들어오는 효과가 겹치지 않게 한다 */}
+                {isOpen && dockMode ? (
+                    <motion.aside
+                        key="rail"
+                        className="carev-chat-rail carev-chat-rail--chat"
+                        aria-label="채팅"
+                        initial={{ width: 0, opacity: 0 }}
+                        animate={{ width: DOCK_WIDTH, opacity: 1 }}
+                        exit={{ width: 0, opacity: 0 }}
+                        transition={{ duration: duration.fast, ease: "easeOut" }}
+                    >
+                        {/* 머리줄('채팅'·연결 점·접기)부터 입력칸까지 FloatingChat이 이 자리에 그린다 */}
+                        <div ref={dockSlotCallback} className="carev-chat-dock-slot" />
+                    </motion.aside>
+                ) : isOpen ? (
                     <motion.aside
                         key="rail"
                         className="carev-chat-rail"
@@ -424,11 +483,17 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
                             icon={<Icon icon={FiChevronsLeft} size="sm" />}
                             onClick={() => update({ isOpen: true })}
                         />
-                        {/* 원장 요청(2026-10-22): 접었을 때 이름은 '상태표시바' */}
+                        {/* 원장 요청(2026-10-22): 접었을 때 이름은 '상태표시바'. 대시보드에서는 채팅을 품으므로 '채팅' */}
                         <button type="button" className="carev-chat-rail-strip-label" onClick={() => update({ isOpen: true })}>
-                            상태표시바
+                            {dockMode ? "채팅" : "상태표시바"}
                         </button>
-                        {myTaskCount > 0 && (
+                        {dockMode ? (
+                            totalUnread > 0 && (
+                                <span className="carev-chat-rail-strip-badge">
+                                    <Badge variant="error" label={totalUnread > 99 ? "99+" : totalUnread} />
+                                </span>
+                            )
+                        ) : myTaskCount > 0 && (
                             <span className="carev-chat-rail-strip-badge">
                                 <Badge variant="neutral" label={myTaskCount > 99 ? "99+" : myTaskCount} />
                             </span>
@@ -437,8 +502,10 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
                 )}
             </AnimatePresence>
 
+            {dockMode && taskDialogOnly}
+
             {/* 접혀 있는 동안에도 막대의 '내 업무' 배지가 맞으려면 목록은 계속 받아야 한다 — 화면 밖에서 조용히 */}
-            {!isOpen && (
+            {!isOpen && !dockMode && (
                 <div hidden>
                     <WorkTaskSection
                         meId={userId}

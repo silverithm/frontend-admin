@@ -1,9 +1,9 @@
 'use client';
 
 import MemberAvatar, { MemberName } from '@/components/MemberAvatar';
-import { compareScheduleTime, scheduleWhenText } from '@/components/ScheduleDetailParts';
-import { useState, useEffect, useMemo, useRef, useCallback, type CSSProperties, type ReactNode } from 'react';
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, isSameMonth, isToday, addMonths, subMonths } from 'date-fns';
+import { compareScheduleTime } from '@/components/ScheduleDetailParts';
+import { useState, useEffect, useMemo, useCallback, type CSSProperties, type ReactNode } from 'react';
+import { format, startOfMonth, endOfMonth, addDays } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { motion } from 'framer-motion';
 import '@/styles/staff.css';
@@ -13,45 +13,31 @@ import DashboardClock from '@/components/DashboardClock';
 import { Card } from '@astryxdesign/core/Card';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
-import { IconButton } from '@astryxdesign/core/IconButton';
 import { Icon } from '@astryxdesign/core/Icon';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import DashboardSkeleton from './DashboardSkeleton';
-import { CalendarCellBars } from './CalendarLoading';
 import { CountUp } from './CountUp';
-import { ClickableCard } from '@astryxdesign/core/ClickableCard';
-import { VStack, HStack, StackItem } from '@astryxdesign/core/Stack';
-import { SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { SegmentedControl } from '@/components/ui/SlidingSegmentedControl';
-import { Popover } from '@astryxdesign/core/Popover';
-import ScheduleFilterPanel from '@/components/ScheduleFilterPanel';
-import { matchesScheduleFilter, scheduleFilterButtonLabel, type FilterableSchedule } from '@/lib/scheduleFilter';
+import { VStack, HStack } from '@astryxdesign/core/Stack';
 import {
   IconUsers,
   IconCalendar,
-  IconBell,
   IconCircleCheck,
   IconMoon,
-  IconHome,
-  IconBan,
   IconSpeakerphone,
   IconFileText,
   IconClock,
   IconMapPin,
   IconAlignLeft,
   IconChevronRight,
-  IconX,
-  IconCircleCheckFilled,
   IconChecklist,
   IconUserCheck,
   IconNews,
   IconPencil,
   IconTrash,
   IconPlus,
-  IconChevronsDown,
-  IconChevronsUp,
   IconCalendarPlus,
   IconFilePlus,
+  IconClockCheck,
   type TablerIcon,
 } from '@tabler/icons-react';
 import {
@@ -71,24 +57,19 @@ import {
   getScheduleTasks,
   createScheduleTask,
   updateScheduleTask,
-  deleteScheduleTask, getScheduleLabels, getScheduleCategorySettings } from '@/lib/apiService';
-import { getScheduleColor, getScheduleTextColor, withAlpha, SCHEDULE_CATEGORIES, ScheduleCategorySetting, DEFAULT_CATEGORY_SETTINGS } from '@/types/schedule';
+  deleteScheduleTask, getScheduleCategorySettings,
+  getAttendanceDaily, getAttendanceSite, getMyAttendanceToday, type AttendanceDailyRow } from '@/lib/apiService';
+import { summarizeDailyAttendance, attendanceHeadline } from '@/lib/dashboardAttendance';
+import { seoulToday, toHm } from '@/lib/attendanceDisplay';
+import WorkTaskSection from '@/components/WorkTask/WorkTaskSection';
+import { FitChips } from '@/components/dashboard/FitChips';
+import { useOrgPresenceStore } from '@/lib/orgPresenceStore';
+import { getMyChatUserId } from '@/lib/chatIdentity';
+import { useVisiblePolling } from '@/lib/useVisiblePolling';
+import { getScheduleColor, SCHEDULE_CATEGORIES, ScheduleCategorySetting, DEFAULT_CATEGORY_SETTINGS } from '@/types/schedule';
 import { useConfirm } from '@/components/ConfirmDialog';
 import ScheduleCreateDialog from '@/components/ScheduleCreateDialog';
-import { buildWeekBarLayouts, WEEK_GRID_COLUMNS } from '@/lib/scheduleBars';
-import {
-  buildBarSegments,
-  loadCalendarPane,
-  saveCalendarPane,
-  schedulePaneFraction,
-  showsSchedules,
-  showsVacations,
-  vacationPaneFraction,
-  CALENDAR_PANE_OPTIONS,
-  type CalendarPane,
-} from '@/lib/calendarPanes';
-import { fetchMonthVacations, vacationKindBadgeStyle, type VacationPerson } from '@/lib/monthVacations';
-import CalendarVacationPane from '@/components/CalendarVacationPane';
+import { toVacationPerson, vacationKindBadgeStyle, type RawPerson, type VacationPerson } from '@/lib/monthVacations';
 import type { ScheduleTask } from '@/types/schedule';
 import { loadNews, getNewsCategoryMeta, type NewsItem } from '@/components/plaza/newsMock';
 import { dedupeNews } from '@/components/plaza/newsDedup';
@@ -150,43 +131,6 @@ interface ApprovalItem {
   requesterId?: string;
   createdAt?: string;
 }
-
-/**
- * 대시보드 달력에서 여러 날 일정을 잇는 바의 크기.
- * 월간일정 탭보다 셀이 낮아 바를 얇게 잡고 줄 수도 3줄로 제한한다.
- */
-const DASH_BAR_HEIGHT = 15;
-const DASH_BAR_GAP = 2;
-const DASH_BAR_AREA_TOP = 30; // 셀 패딩 + 날짜 숫자 높이
-const DASH_BAR_EDGE_INSET = 2;
-/** 측정 전(첫 렌더)에 가정하는 행 높이. 데스크톱 5주 달의 기본 밀도다. */
-const DASH_CELL_DEFAULT_HEIGHT = 92;
-/**
- * 행이 이보다 낮아지면 더 줄이지 않고 안전판 스크롤로 넘긴다.
- * (날짜 숫자 30 + 바 두 줄 15+2+15가 겨우 서는 높이 — 아래 줄 수 최소 2와 짝이다)
- */
-const DASH_CELL_FLOOR = 64;
-/**
- * 펼침 모드에서 행 높이를 미리 계산할 때 쓰는 휴무자 한 줄 높이.
- * CalendarVacationPane의 한 줄 + 줄 간격(gap 1)을 실측한 근사치다 — 이 값이
- * 실제보다 작으면 펼쳤는데도 아래쪽 이름이 칸 밖으로 잘린다.
- */
-const DASH_VACATION_ROW_HEIGHT = 17;
-/**
- * 달력은 패널이 주는 높이를 주 수만큼 균등하게 나눠 갖는다. 5주 달에 맞던 고정
- * 높이를 6주 달(예: 2026-08)에 그대로 쓰면 마지막 줄이 잘리므로, 실제 행 높이를
- * 재서 그 높이에 들어가는 만큼만 일정 바·휴무자 줄 수를 편성한다.
- *
- * 줄 수는 2 밑으로 줄이지 않는다 — 1줄이 되면 "보호자 상담 주간" 같은 여러 날
- * 바가 그 줄을 독점해, 같은 주의 단일 일정(소방 안전 교육 등)이 "+1개"로만 접혀
- * 그날 무슨 일정이 있는지 달력에서 보이지 않게 된다. 그만큼 필요한 최소 높이는
- * DASH_CELL_FLOOR가 보장한다.
- */
-const dashBarLanesForRow = (rowHeight: number) => (rowHeight >= 88 ? 3 : 2);
-const dashVacationRowsForRow = (rowHeight: number) => (rowHeight >= 84 ? 3 : rowHeight >= 66 ? 2 : 1);
-
-/* 달력 격자선. 월간일정 탭과 같은 굵기·색으로 맞춘다. */
-const GRID_LINE = '1px solid var(--color-border-emphasized)';
 
 interface ScheduleItem {
   id: string;
@@ -271,9 +215,10 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
   const [showTodayScheduleAlert, setShowTodayScheduleAlert] = useState(false);
   const [vacationCalendar, setVacationCalendar] = useState<VacationCalendarItem[]>([]);
   const [todayVacationCount, setTodayVacationCount] = useState(0);
+  const [tomorrowVacationPeople, setTomorrowVacationPeople] = useState<VacationPerson[]>([]);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
-  const [monthlySchedules, setMonthlySchedules] = useState<ScheduleItem[]>([]);
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  /** 대시보드에서 여는 일정 등록 창의 날짜 — 오늘 */
+  const [selectedDate] = useState<Date>(() => new Date());
   /** 대시보드에서 바로 여는 일정 등록 다이얼로그 */
   const [showCreateSchedule, setShowCreateSchedule] = useState(false);
   const [selectedSchedule, setSelectedSchedule] = useState<ScheduleItem | null>(null);
@@ -285,7 +230,6 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
     }
     setSelectedSchedule(schedule);
   };
-  const [showDaySchedules, setShowDaySchedules] = useState(false);
   // 일정 상세 모달의 할 일 관리 (월간일정 탭과 동일한 UX)
   const [detailTasks, setDetailTasks] = useState<ScheduleTask[] | null>(null);
   const [newTaskContent, setNewTaskContent] = useState('');
@@ -300,24 +244,14 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
   const [elderAttendance, setElderAttendance] = useState({ total: 0, present: 0, absent: 0, personalPickup: 0, personalDropoff: 0 });
   const [currentUserEmail, setCurrentUserEmail] = useState('');
   const [currentMemberId, setCurrentMemberId] = useState<number | null>(null);
-  // 관리자 로그인의 app_user.id — '나'에서 관리자 담당(ADMIN) 일정을 알아보는 데만 쓴다
-  const [currentAdminId, setCurrentAdminId] = useState<number | null>(null);
   const [togglingScheduleId, setTogglingScheduleId] = useState<string | null>(null);
   const [myTasks, setMyTasks] = useState<ScheduleTask[]>([]);
   const [taskBusyId, setTaskBusyId] = useState<string | null>(null);
   // null = 아직 불러오는 중 (빈 배열이면 불러오지 못했거나 소식이 없음)
   const [newsItems, setNewsItems] = useState<NewsItem[] | null>(null);
-  // 기관 커스텀 일정 구분 — 범례에 색 점으로 함께 보여준다
-  const [customCategories, setCustomCategories] = useState<{ id: string; name: string; color: string }[]>([]);
-  // 기본 구분의 기관별 상태 (이름·색 변경, 숨김) — 범례·구분명 표시에 반영
+  // 기본 구분의 기관별 상태 (이름·색 변경, 숨김) — 오늘의 일정 줄의 구분명에 반영
   const [baseCategories, setBaseCategories] = useState<ScheduleCategorySetting[]>(DEFAULT_CATEGORY_SETTINGS);
   useEffect(() => {
-    getScheduleLabels()
-      .then((data) => {
-        const list = Array.isArray(data) ? data : (data?.labels || data?.content || data?.data || []);
-        setCustomCategories((list as { id: string | number; name: string; color?: string }[]).map((l) => ({ id: String(l.id), name: l.name, color: l.color || 'var(--color-background-muted)' })));
-      })
-      .catch(() => setCustomCategories([]));
     getScheduleCategorySettings()
       .then((data) => {
         if (Array.isArray(data?.categories) && data.categories.length > 0) {
@@ -329,49 +263,6 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
       });
   }, []);
 
-  // 달력이 보고 있는 달 (월간일정 탭처럼 앞뒤로 넘길 수 있다)
-  const [calendarMonth, setCalendarMonth] = useState<Date>(() => startOfMonth(new Date()));
-  const [isMonthLoading, setIsMonthLoading] = useState(false);
-  // 일정 필터: 빈 배열이면 전체 표시. 값 규칙(담당자·일정 구분)은 lib/scheduleFilter.
-  // 월간일정 탭(ScheduleCalendar)과 같은 규칙 — 기관별로 localStorage에 저장한다.
-  const [scheduleFilterValues, setScheduleFilterValues] = useState<string[]>([]);
-  const [isScheduleFilterOpen, setIsScheduleFilterOpen] = useState(false);
-  const scheduleFilterStorageKey = () => {
-    if (typeof window === 'undefined') return null;
-    const companyId = localStorage.getItem('companyId');
-    return companyId ? `carev.scheduleFilter.${companyId}` : null;
-  };
-  useEffect(() => {
-    const key = scheduleFilterStorageKey();
-    if (!key) return;
-    try {
-      const saved = localStorage.getItem(key);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setScheduleFilterValues(parsed);
-      }
-    } catch {
-      // 저장값이 깨져 있으면 무시하고 전체 보기로 시작한다
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const updateScheduleFilterValues = (values: string[]) => {
-    setScheduleFilterValues(values);
-    const key = scheduleFilterStorageKey();
-    if (key) {
-      try {
-        localStorage.setItem(key, JSON.stringify(values));
-      } catch {
-        // 저장 실패는 무시 — 필터는 이번 세션에서만 유지된다
-      }
-    }
-  };
-  // 달력 칸을 일정/휴무자로 어떻게 나눠 볼지 (월간일정 탭과 선택을 공유한다)
-  const [pane, setPane] = useState<CalendarPane>('both');
-  // 칸이 낮아 "+N개"·"+N"으로 접힌 것들을 한 번에 다 펼쳐 보는 모드.
-  // 켜면 행이 내용만큼 자라고, 패널 높이를 넘는 만큼은 주 영역이 스크롤한다.
-  const [isCalExpanded, setIsCalExpanded] = useState(false);
-  const [monthVacations, setMonthVacations] = useState<Map<string, VacationPerson[]>>(new Map());
   // 케어브이 시스템 공지 — 광장에 [운영]으로 올린 글을 기관 공지 위에 함께 보여준다
   const [officialNotices, setOfficialNotices] = useState<ApiOfficialNotice[]>([]);
 
@@ -410,7 +301,6 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
       const validId = Number.isFinite(storedId) && storedId > 0 ? storedId : null;
       const isEmployeeLogin = localStorage.getItem('loginType') === 'employee';
       setCurrentMemberId(isEmployeeLogin ? validId : null);
-      setCurrentAdminId(isEmployeeLogin ? null : validId);
     }
   }, []);
 
@@ -418,8 +308,9 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
     const loadData = async () => {
       setIsLoading(true);
       const todayStr = format(new Date(), 'yyyy-MM-dd');
+      // 휴무는 내일까지 받는다 — 휴무자 칸 아래 '내일 휴무' 한 줄
+      const tomorrowStr = format(addDays(new Date(), 1), 'yyyy-MM-dd');
 
-      // 달력에 얹는 월간 일정·휴무자는 보고 있는 달이 바뀔 때마다 따로 불러온다(아래 useEffect)
       // 직원은 기본 데이터만 로드, 관리자는 전체 데이터 로드
       const apiCalls = isAdmin
         ? [
@@ -428,7 +319,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
             getApprovalRequests({ status: 'PENDING' }),
             getPendingJoinRequests(),
             getSchedules(todayStr, todayStr),
-            getVacationCalendar(todayStr, todayStr),
+            getVacationCalendar(todayStr, tomorrowStr),
             getNotices(),
             getCompanyElderCount(),
             getEmployeeAttendanceSummary(todayStr),
@@ -441,7 +332,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
             Promise.resolve([]),
             getSchedules(todayStr, todayStr),
             // 직원 대시보드에도 오늘 출근·휴무 현황을 보여준다
-            getVacationCalendar(todayStr, todayStr),
+            getVacationCalendar(todayStr, tomorrowStr),
             getNotices(),
             Promise.resolve({ count: 0 }),
             Promise.resolve({ total: 0, present: 0, absent: 0, vacation: 0, vacationNames: [] }),
@@ -509,6 +400,13 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
               totalVacationers?: number;
             }
           >;
+          const tomorrowRaw = datesObj[tomorrowStr]?.people || datesObj[tomorrowStr]?.vacations || [];
+          setTomorrowVacationPeople(
+            tomorrowRaw
+              .filter((person) => person.status !== 'rejected')
+              .map((person, i) => toVacationPerson(person as RawPerson, i))
+              .filter((person): person is VacationPerson => person !== null),
+          );
           const todayData = datesObj[todayStr];
           if (todayData) {
             const rawPeople = todayData.people || todayData.vacations || [];
@@ -583,51 +481,21 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
     loadData();
   }, [isAdmin]);
 
-  // 저장해 둔 보기 선택을 복원한다 (일정만/휴무만/둘 다)
-  useEffect(() => {
-    setPane(loadCalendarPane());
-  }, []);
-
-  const changePane = (next: CalendarPane) => {
-    setPane(next);
-    saveCalendarPane(next);
+  // 대시보드에서 일정을 등록하면 오늘 일정을 다시 받는다
+  const reloadTodaySchedules = async () => {
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    try {
+      const raw = await getSchedules(todayStr, todayStr);
+      const arr = Array.isArray(raw)
+        ? raw
+        : ((raw as Record<string, unknown>)?.schedules as unknown[]) ||
+          ((raw as Record<string, unknown>)?.content as unknown[]) ||
+          [];
+      setSchedules(arr as ScheduleItem[]);
+    } catch (error) {
+      console.error('[Dashboard] 오늘 일정 다시 받기 실패:', error);
+    }
   };
-
-  // 등록 다이얼로그에서 일정을 만들면 이 값을 올려 아래 effect가 같은 달을 다시 읽는다
-  const [monthReloadKey, setMonthReloadKey] = useState(0);
-  const reloadCalendarMonth = () => setMonthReloadKey((key) => key + 1);
-
-  // 달력이 보고 있는 달의 일정·휴무자. 달을 넘길 때마다 다시 불러온다.
-  useEffect(() => {
-    let cancelled = false;
-    const monthStartStr = format(startOfMonth(calendarMonth), 'yyyy-MM-dd');
-    const monthEndStr = format(endOfMonth(calendarMonth), 'yyyy-MM-dd');
-
-    setIsMonthLoading(true);
-    Promise.allSettled([getSchedules(monthStartStr, monthEndStr), fetchMonthVacations(calendarMonth)])
-      .then(([scheduleResult, vacationResult]) => {
-        if (cancelled) return;
-        if (scheduleResult.status === 'fulfilled') {
-          const raw = scheduleResult.value;
-          const arr = Array.isArray(raw)
-            ? raw
-            : ((raw as Record<string, unknown>)?.schedules as unknown[]) ||
-              ((raw as Record<string, unknown>)?.content as unknown[]) ||
-              [];
-          setMonthlySchedules(arr as ScheduleItem[]);
-        } else {
-          console.error('[Dashboard] 월간일정 로드 실패:', scheduleResult.reason);
-          setMonthlySchedules([]);
-        }
-        setMonthVacations(vacationResult.status === 'fulfilled' ? vacationResult.value : new Map());
-        setIsMonthLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-    // monthReloadKey: 일정 등록 직후 새로고침 신호
-  }, [calendarMonth, monthReloadKey]);
 
   const pendingVacationCount = vacationRequests.filter(
     (v) => v.status === 'pending' || v.status === 'PENDING'
@@ -662,116 +530,114 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
     return map;
   }, [members]);
 
-  // 오늘 휴무자 명단 — 회원 목록에서 직종(직책)을 찾아 "요양보호사 김영희" 형식으로 만든다
-  const todayVacationRosterText = (() => {
-    const lookup = buildMemberRoleLookup(members);
-    return vacationCalendar
-      .map((person) => {
-        const name = (person.memberName || person.userName || person.name || '').trim();
-        if (!name) return '';
-        // lookup에는 'caregiver' 같은 원본 키가 담긴다 — 화면에는 등록된 직종명으로 보여준다
-        const role = lookup.byName.get(name) || '';
-        const roleLabel = role ? getRoleDisplayName(role) : '';
-        return roleLabel ? `${roleLabel} ${name}` : name;
-      })
-      .filter(Boolean)
-      .join(', ');
-  })();
   const elderAttendanceBase = elderAttendance.total || elderCount;
-  // 개인 등·하원이나 휴무자 중 하나라도 있으면 현황 카드 아래 한 줄을 쓴다(양쪽 동시에).
-  const hasStatusNote =
-    employeeAttendance.vacationNames.length > 0 ||
-    elderAttendance.personalPickup > 0 ||
-    elderAttendance.personalDropoff > 0;
   const todayWorkingCount = Math.max(visibleMembersCount - todayVacationCount, 0);
 
-  // 내가 관련된 일정인지 (작성자 / 담당자 / 참석자 / 내 할 일이 걸린 일정)
-  // 월간일정 탭(ScheduleCalendar)의 '내 업무만'과 같은 규칙이다.
-  const isMySchedule = (schedule: ScheduleItem) => {
-    if (schedule.authorId && schedule.authorId === currentUserEmail) return true;
-    if (currentAdminId != null && schedule.managerType === 'ADMIN'
-        && Number(schedule.managerId) === currentAdminId) return true;
-    if (currentMemberId == null) return false;
-    // managerId는 managerType이 MEMBER일 때만 members.id 공간이다 — ADMIN이면 app_user.id라
-    // currentMemberId(항상 members.id)와 비교하면 우연히 겹칠 수 있다(V1.88 사고 참고).
-    if (schedule.managerId != null && (schedule.managerType || 'MEMBER') === 'MEMBER'
-        && Number(schedule.managerId) === currentMemberId) return true;
-    if (myTasks.some((task) => String(task.scheduleId) === String(schedule.id))) return true;
-    return !!schedule.participants?.some((p) => {
-      const participant = p as { memberId?: number; userId?: number; id?: number };
-      return Number(participant.memberId ?? participant.userId ?? participant.id) === currentMemberId;
-    });
-  };
+  // ==================== 대시보드 칸 (2026-12-01 원장 그림) ====================
 
-  // 필터의 '나' — 판정과 '나' 옆 완료 수가 같은 함수를 쓴다
-  const isMineForFilter = useCallback(
-    (schedule: FilterableSchedule) => isMySchedule(schedule as ScheduleItem),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [currentMemberId, currentAdminId, currentUserEmail, myTasks],
-  );
-  // 일정 필터 — 담당자 묶음·일정 구분 묶음 각각 하나라도 맞고, 두 묶음을 다 골랐으면 둘 다 맞아야 보인다.
-  const visibleMonthlySchedules = useMemo(
-    () => (scheduleFilterValues.length === 0
-      ? monthlySchedules
-      : monthlySchedules.filter((s) => matchesScheduleFilter(s, scheduleFilterValues, isMineForFilter))),
-    [monthlySchedules, scheduleFilterValues, isMineForFilter],
-  );
+  // 업무진행도 칸 — 오른쪽 패널에서 쓰던 것과 같은 목록·창. 담당자 고르기에 기관 명단이 필요하다
+  const noop = useCallback(() => {}, []);
+  const [chatUserId] = useState<string | null>(() => getMyChatUserId());
+  const orgMembers = useOrgPresenceStore((st) => st.members);
+  const loadOrgPresence = useOrgPresenceStore((st) => st.load);
+  useEffect(() => {
+    const companyId = typeof window !== 'undefined' ? localStorage.getItem('companyId') : null;
+    if (companyId) void loadOrgPresence(companyId);
+  }, [loadOrgPresence]);
 
-  const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
-  const selectedDayVacations = monthVacations.get(selectedDateStr) || [];
-  const selectedSchedules = visibleMonthlySchedules.filter((s) => {
-    const start = s.startDate?.substring(0, 10);
-    const end = s.endDate?.substring(0, 10);
-    if (start && end) {
-      return selectedDateStr >= start && selectedDateStr <= end;
+  // 출근 칸 — 관리자는 오늘 QR 출퇴근 현황(아침에 사람이 들어오는 대로 1분마다), 직원은 내 오늘 기록
+  const [attendanceDaily, setAttendanceDaily] = useState<{ rows: AttendanceDailyRow[]; siteConfigured: boolean } | null>(null);
+  const [myAttendance, setMyAttendance] = useState<{ checkInTime: string | null; checkOutTime: string | null; hasRecords: boolean; workedDays: number } | null>(null);
+  const loadAttendance = useCallback(async () => {
+    if (isAdmin) {
+      const [daily, site] = await Promise.allSettled([getAttendanceDaily(seoulToday()), getAttendanceSite()]);
+      if (daily.status === 'fulfilled' && Array.isArray(daily.value?.rows)) {
+        setAttendanceDaily({
+          rows: daily.value.rows,
+          siteConfigured: site.status === 'fulfilled' && !!site.value?.configured,
+        });
+      }
+      return;
     }
-    return start === selectedDateStr;
-    // 시각 순(종일 먼저) — 등록 순서대로 두면 타임라인이 09:30·14:00·11:00처럼 뒤섞였다
-  }).sort(compareScheduleTime);
+    try {
+      const mine = await getMyAttendanceToday();
+      const today = mine?.today ?? null;
+      const records = (mine as { records?: { date?: string; checkInTime?: string | null }[] } | null)?.records;
+      const list = Array.isArray(records) ? records : [];
+      // 이번 달 출근한 날 — 서버가 오늘 기록을 목록에 아직 안 넣었으면 오늘을 더한다
+      const days = new Set(list.filter((r) => r?.checkInTime && r.date).map((r) => String(r.date)));
+      if (today?.checkInTime && today.date) days.add(today.date);
+      setMyAttendance({
+        checkInTime: today?.checkInTime ?? null,
+        checkOutTime: today?.checkOutTime ?? null,
+        hasRecords: !!today?.checkInTime || list.length > 0,
+        workedDays: days.size,
+      });
+    } catch {
+      // 받지 못하면 근무 인원 숫자로 둔다
+    }
+  }, [isAdmin]);
+  useVisiblePolling(() => { void loadAttendance(); }, 60_000);
+  const attendanceSummary = useMemo(
+    () => (attendanceDaily
+      ? summarizeDailyAttendance(attendanceDaily.rows, { siteConfigured: attendanceDaily.siteConfigured })
+      : null),
+    [attendanceDaily],
+  );
+  const attendanceSub = isAdmin
+    ? attendanceSummary?.mode === 'qr' ? attendanceHeadline(attendanceSummary) : '오늘 근무 인원'
+    : myAttendance?.hasRecords
+      ? myAttendance.checkInTime
+        ? myAttendance.checkOutTime ? '오늘 기록을 마쳤어요' : '근무 중'
+        : '아직 출근 전'
+      : '오늘 근무 인원';
 
-  const monthlySchedulesByDay = useMemo(() => {
-    const dayMap = new Map<string, ScheduleItem[]>();
-    const push = (key: string, schedule: ScheduleItem) => {
-      const list = dayMap.get(key);
-      if (list) list.push(schedule);
-      else dayMap.set(key, [schedule]);
-    };
-
-    visibleMonthlySchedules.forEach((schedule) => {
-      const start = schedule.startDate?.substring(0, 10);
-      const end = schedule.endDate?.substring(0, 10);
-
-      if (!start) return;
-
-      if (!end || end < start) {
-        push(start, schedule);
-        return;
-      }
-
-      const cursor = new Date(`${start}T00:00:00`);
-      const endDate = new Date(`${end}T00:00:00`);
-
-      while (cursor <= endDate) {
-        push(format(cursor, 'yyyy-MM-dd'), schedule);
-        cursor.setDate(cursor.getDate() + 1);
-      }
-    });
-
-    return dayMap;
-  }, [visibleMonthlySchedules]);
-
-  // 골라 둔 담당자가 이번 달 일정에 없을 때 필터 목록에 띄울 이름
-  const filterPersonName = useCallback(
-    (personKey: string) => members.find((m) => `MEMBER:${m.id}` === personKey)?.name,
-    [members],
+  // 휴무자 칸 — 근무조정 달력과 같은 이름·종류 배지
+  const todayVacationPeople = useMemo(
+    () => vacationCalendar
+      .map((person, i) => toVacationPerson(person as RawPerson, i))
+      .filter((person): person is VacationPerson => person !== null),
+    [vacationCalendar],
   );
 
-  // 보고 있는 달의 일정 진행도
-  const monthlyProgress = useMemo(() => {
-    const total = visibleMonthlySchedules.length;
-    const done = visibleMonthlySchedules.filter((s) => s.isCompleted).length;
-    return { total, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 };
-  }, [visibleMonthlySchedules]);
+  // 오늘의 일정 칸 — 시각 순(종일 먼저)
+  const todaySchedules = useMemo(() => [...schedules].sort(compareScheduleTime), [schedules]);
+
+  // 칸 머리줄 — 공지사항·전자결재·요양 소식 칸과 같은 모양(아이콘 · 제목/보조 · 오른쪽 단추)
+  const cardHeader = (opts: { icon: TablerIcon; title: string; sub?: ReactNode; action?: ReactNode }) => (
+    <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
+      <HStack hAlign="between" vAlign="center" gap={2}>
+        <HStack gap={2} vAlign="center">
+          <div style={iconBox('')}>
+            <Icon icon={opts.icon} size="sm" color="inherit" />
+          </div>
+          <VStack gap={0} align="start">
+            <Text type="body" weight="bold" color="primary">{opts.title}</Text>
+            {opts.sub != null && <Text type="supporting" color="secondary">{opts.sub}</Text>}
+          </VStack>
+        </HStack>
+        {opts.action}
+      </HStack>
+    </div>
+  );
+  // 두 줄을 넘는 알약은 '외 N명' 하나로 — 누르면 그 화면으로 간다
+  const moreChip = (tab: string) =>
+    function renderMoreChip(hiddenCount: number) {
+      return (
+        <button type="button" className="carev-dash-person-pill carev-dash-more" onClick={() => onTabChange(tab)}>
+          <Text type="supporting" color="secondary">외 {hiddenCount}명</Text>
+        </button>
+      );
+    };
+  const viewAll = (label: string, tab: string) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      label={label}
+      endContent={<Icon icon={IconChevronRight} size="xsm" />}
+      onClick={() => onTabChange(tab)}
+    />
+  );
 
   // 내 할 일 로드 (이번 달 기준)
   useEffect(() => {
@@ -833,7 +699,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
   const handleToggleCompletion = async (schedule: ScheduleItem, completed: boolean) => {
     setTogglingScheduleId(schedule.id);
     const applyState = (value: boolean) => {
-      setMonthlySchedules((prev) => prev.map((s) => (s.id === schedule.id ? { ...s, isCompleted: value } : s)));
+      setSchedules((prev) => prev.map((s) => (s.id === schedule.id ? { ...s, isCompleted: value } : s)));
       setSelectedSchedule((prev) => (prev && prev.id === schedule.id ? { ...prev, isCompleted: value } : prev));
     };
 
@@ -883,7 +749,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
       taskCompleted: done,
       isCompleted: tasks.length > 0 ? done === tasks.length : s.isCompleted,
     });
-    setMonthlySchedules((prev) => prev.map((s) => (s.id === scheduleId ? patch(s) : s)));
+    setSchedules((prev) => prev.map((s) => (s.id === scheduleId ? patch(s) : s)));
     setSelectedSchedule((prev) => (prev && prev.id === scheduleId ? patch(prev) : prev));
   };
 
@@ -976,77 +842,6 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
     }
   };
 
-  const monthlyCalendarDays = useMemo(() => {
-    const monthStart = startOfMonth(calendarMonth);
-    const monthEnd = endOfMonth(calendarMonth);
-    const calendarStart = startOfWeek(monthStart, { weekStartsOn: 0 });
-    const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 0 });
-    const days = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
-
-    const cells = days.map((day) => {
-      const dayStr = format(day, 'yyyy-MM-dd');
-      const daySchedules = monthlySchedulesByDay.get(dayStr) || [];
-
-      return {
-        date: day,
-        dayStr,
-        inMonth: isSameMonth(day, calendarMonth),
-        todayFlag: isToday(day),
-        dayOfWeek: day.getDay(),
-        scheduleCount: daySchedules.length,
-        daySchedules,
-      };
-    });
-
-    // 주 단위로 잘라서 담는다. 여러 날 일정을 한 줄로 잇는 바가 주 안에서 좌표를 잡기 때문이다.
-    const weeks: (typeof cells)[] = [];
-    for (let i = 0; i < cells.length; i += 7) {
-      weeks.push(cells.slice(i, i + 7));
-    }
-
-    return { weeksCount: weeks.length, days: cells, weeks };
-  }, [monthlySchedulesByDay, calendarMonth]);
-
-  // 주 영역이 실제로 받은 높이. 행 높이 = 이 값 ÷ 주 수 — 여기에 맞춰 셀 안 밀도를 고른다.
-  // 로딩 스켈레톤 ↔ 본문 전환으로 노드가 새로 붙어도 놓치지 않게 callback ref로 관찰한다.
-  const [weeksAreaHeight, setWeeksAreaHeight] = useState(0);
-  const weeksAreaObserver = useRef<ResizeObserver | null>(null);
-  const weeksAreaRef = useCallback((el: HTMLDivElement | null) => {
-    weeksAreaObserver.current?.disconnect();
-    weeksAreaObserver.current = null;
-    if (!el) return;
-    // 첫 측정은 즉시 한다 — 백그라운드 탭은 렌더링이 멈춰 ResizeObserver 첫 전달이 보류된다
-    setWeeksAreaHeight(el.clientHeight);
-    const observer = new ResizeObserver((entries) => {
-      const height = entries[0]?.contentRect.height;
-      if (typeof height === 'number') setWeeksAreaHeight(height);
-    });
-    observer.observe(el);
-    weeksAreaObserver.current = observer;
-  }, []);
-
-  const dashRowHeight = weeksAreaHeight > 0
-    ? Math.max(weeksAreaHeight / monthlyCalendarDays.weeksCount, DASH_CELL_FLOOR)
-    : DASH_CELL_DEFAULT_HEIGHT;
-  // 펼침 모드에서는 줄 수 상한을 없앤다. buildWeekBarLayouts는 `lane < maxLanes`,
-  // CalendarVacationPane은 `people.length > limit` 비교라 Infinity를 그대로 받아준다.
-  const dashMaxBarLanes = isCalExpanded ? Number.POSITIVE_INFINITY : dashBarLanesForRow(dashRowHeight);
-  const dashVacationMaxVisible = isCalExpanded ? Number.POSITIVE_INFINITY : dashVacationRowsForRow(dashRowHeight);
-
-  /**
-   * 주별 바 레이아웃. 월간일정 탭과 같은 규칙으로 여러 날 일정을 하나로 잇는다.
-   * 대시보드 셀은 월간일정보다 낮아서 줄 수만 더 좁게 잡는다.
-   */
-  const monthlyWeekBars = useMemo(
-    () =>
-      buildWeekBarLayouts(
-        visibleMonthlySchedules,
-        monthlyCalendarDays.weeks.map((week) => week.map((cell) => cell.dayStr)),
-        dashMaxBarLanes,
-      ),
-    [visibleMonthlySchedules, monthlyCalendarDays, dashMaxBarLanes],
-  );
-
   if (isLoading) {
     // 실제 화면과 같은 틀의 뼈대 — 회색 판 세 장이면 데이터가 들어올 때 구조가 통째로 바뀌어 튄다(2026-11-20)
     return <DashboardSkeleton />;
@@ -1054,7 +849,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
 
   return (
     // 높이를 내용 아래로 줄이지 않는다(min-height: auto) — 화면이 낮으면 칸들이 눌리는 대신 대시보드가
-    // 아래로 넘어가 본문이 스크롤된다(2026-11-20). 달력 칸은 .carev-dash-panel-cal이 최소 높이만 내세운다.
+    // 아래로 넘어가 본문이 스크롤된다(2026-11-20). 마지막 줄(오늘의 일정·업무진행도)은 .carev-dash-grid가 최소 높이만 내세운다.
     <div className="carev-dash-root" style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 'var(--spacing-3)', paddingBottom: 'var(--spacing-4)' }}>
       {/* 1. Header Bar */}
       <motion.div
@@ -1095,213 +890,151 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
         </div>
       )}
 
-      {/* 오늘 현황 — 수급자(총원·출석·결석)와 종사자(총원·근무·휴무).
-          문을 열 때 제일 먼저 봐야 하는 숫자라 맨 위에 두되, 한 줄 높이로만 쓴다.
-          카드 두 장으로 나눠 뒀더니 종사자 쪽에만 휴무 이름 줄이 붙는 날
-          수급자 카드가 같은 높이로 늘어나 아래가 텅 비었다 — 그래서 한 장으로 합쳤다.
-          숫자는 서버 요약을 그대로 쓴다(직접 세지 않는다). 종사자 '근무'에는 반차가 포함된다. */}
+      {/* 대시보드 칸 배치 — 2026-12-01 숲속 원장 그림.
+          ① 출근 · 휴무자  ② 공지사항 · 전자결재 · 요양 소식  ③ 오늘의 일정 · 업무진행도 (오른쪽 채팅은 셸의 패널).
+          예전 맨 아래 월간일정 달력은 '오늘의 일정'으로 바뀌었다 — 달력은 '월간일정 열기'로 일정 탭에서 본다.
+          마지막 줄(③)이 남는 높이를 다 가져가고 각 칸 안에서 스크롤한다. */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: duration.mediumMin, delay: 0.1 }}
-        style={{ marginBottom: 'var(--spacing-3)' }}
+        className="carev-dash-grid"
       >
-        <Card padding={4}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', rowGap: 'var(--spacing-2)' }}>
-            {[
-              {
-                key: 'elder',
-                title: '수급자',
-                stats: [
-                  { label: '총원', value: elderAttendanceBase, tone: 'normal' },
-                  { label: '출석', value: elderAttendance.present, tone: 'normal' },
-                  { label: '결석', value: elderAttendance.absent, tone: 'alert' },
-                ],
-              },
-              {
-                key: 'staff',
-                title: '종사자',
-                stats: [
-                  { label: '총원', value: employeeAttendanceBase, tone: 'normal' },
-                  { label: '근무', value: employeeAttendance.present, tone: 'normal' },
-                  { label: '휴무', value: employeeAttendance.vacation, tone: 'normal' },
-                ],
-              },
-            ].map((group, gi) => (
-              <div
-                key={group.key}
-                style={{
-                  paddingRight: gi === 0 ? 'var(--spacing-4)' : 0,
-                  paddingLeft: gi === 0 ? 0 : 'var(--spacing-4)',
-                  borderLeft: gi === 0 ? 'none' : '1px solid var(--color-border)',
-                }}
-              >
-                {/* 제목은 왼쪽에 고정하고, 남는 폭은 세 숫자가 똑같이 나눠 갖는다 */}
-                <HStack gap={3} vAlign="center">
-                  <StackItem size="static">
-                    <Text type="supporting" weight="semibold" color="secondary">{group.title}</Text>
-                  </StackItem>
-                  <StackItem size="fill">
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'center' }}>
-                      {group.stats.map((stat) => (
-                        <div
-                          key={stat.label}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            /* 자리 비운 숫자만 붉게 — 0인 날은 조용히 둔다 */
-                            color: stat.tone === 'alert' && stat.value > 0 ? 'var(--color-text-red)' : undefined,
-                          }}
-                        >
-                          <Text type="large" weight="bold" hasTabularNumbers color={stat.tone === 'alert' && stat.value > 0 ? 'inherit' : 'primary'}>
-                            {/* 처음 보일 때만 0에서 값까지 센다(400ms). 갱신·동작 줄이기·0은 바로 값 */}
-                            <CountUp value={stat.value} />
-                          </Text>
-                          <Text type="supporting" color="secondary">{stat.label}</Text>
-                        </div>
-                      ))}
-                    </div>
-                  </StackItem>
-                </HStack>
-              </div>
-            ))}
-
-            {/* 아래 한 줄은 좌우가 같이 나거나 같이 없다 — 한쪽만 나면 반대쪽이 빈칸으로 남는다.
-                왼쪽은 개인 등·하원(차량을 타지 않는 인원), 오른쪽은 오늘 쉬는 사람 이름.
-                숫자만으로는 누가 없는지 몰라 근무조정 탭까지 가야 했다. */}
-            {hasStatusNote && (
-              <div style={{ gridColumn: '1', paddingRight: 'var(--spacing-4)' }}>
-                <Text type="supporting" color="secondary" maxLines={2}>
-                  {elderAttendance.personalPickup > 0 || elderAttendance.personalDropoff > 0
-                    ? `개인 등원 ${elderAttendance.personalPickup}명 · 개인 하원 ${elderAttendance.personalDropoff}명`
-                    : '개인 등·하원 없음'}
-                </Text>
-              </div>
-            )}
-            {hasStatusNote && (
-              <div
-                style={{
-                  gridColumn: '2',
-                  paddingLeft: 'var(--spacing-4)',
-                  borderLeft: '1px solid var(--color-border)',
-                }}
-              >
-                {employeeAttendance.vacationNames.length > 0 ? (
-                  // 오늘 휴무인 사람 얼굴(2026-11-18) — 이름만 늘어놓으면 누가 빠졌는지 한눈에 안 들어온다.
-                  // 출결 응답에는 이름만 와서, 같은 날 휴무 목록의 직원 번호로 사진을 찾는다
-                  <div className="carev-dash-offtoday">
-                    <Text type="supporting" color="secondary">오늘 휴무</Text>
-                    {employeeAttendance.vacationNames.slice(0, 6).map((name, i) => (
-                      <span key={`${name}-${i}`} className="carev-dash-offtoday-person">
-                        <MemberAvatar
-                          name={name}
-                          id={vacationCalendar.find((v) => (v.userName || v.memberName || v.name) === name)?.userId}
-                          size={20}
-                        />
-                        <Text type="supporting" color="primary">{name}</Text>
-                      </span>
-                    ))}
-                    {employeeAttendance.vacationNames.length > 6 && (
-                      <Text type="supporting" color="secondary">외 {employeeAttendance.vacationNames.length - 6}명</Text>
+        {/* 출근 — 관리자는 QR 출퇴근 오늘 현황(누가 몇 시에 왔고 누가 아직인지), QR을 안 쓰는 기관은 근무 인원 숫자.
+            직원은 내 출근 기록. 수급자 출석은 아래 한 줄로 함께 둔다(주야간보호 기관이 아침에 보는 숫자). */}
+        <div className="carev-dash-a-att">
+          <Card padding={0} height="100%">
+            <VStack gap={0} height="100%">
+              {cardHeader({
+                icon: IconClockCheck,
+                title: '출근',
+                sub: attendanceSub,
+                action: isAdmin ? viewAll('전체보기', 'attendance') : undefined,
+              })}
+              <div className="carev-dash-cardbody carev-dash-cardbody--short">
+                {isAdmin && attendanceSummary?.mode === 'qr' ? (
+                  attendanceSummary.checkedIn.length === 0 && attendanceSummary.notYet.length === 0 ? (
+                    <Text type="supporting" color="secondary">오늘 출근할 사람이 없어요</Text>
+                  ) : (
+                    /* 아직 안 찍은 사람을 앞에(아침에 먼저 챙길 사람), 그다음 출근한 사람을 출근 시각 순으로 */
+                    <FitChips
+                      signature={`${attendanceSummary.notYet.map((r) => r.memberId).join(',')}|${attendanceSummary.checkedIn.map((r) => `${r.memberId}@${r.checkInTime}`).join(',')}`}
+                      renderMore={moreChip('attendance')}
+                      chips={[
+                      ...attendanceSummary.notYet.map((row) => (
+                        <span key={`n-${row.memberId}`} className="carev-dash-person-pill carev-dash-pill-pending" title={`${row.name} · 아직 출근 전`}>
+                          <MemberAvatar name={row.name} id={row.memberId} size={20} />
+                          <Text type="supporting" color="primary">{row.name}</Text>
+                          <Text type="supporting" color="secondary">아직</Text>
+                        </span>
+                      )),
+                      ...attendanceSummary.checkedIn.map((row) => (
+                        <span key={row.memberId} className="carev-dash-person-pill" title={`${row.name} · 출근 ${toHm(row.checkInTime)}${row.checkOutTime ? ` · 퇴근 ${toHm(row.checkOutTime)}` : ''}`}>
+                          <MemberAvatar name={row.name} id={row.memberId} size={20} />
+                          <Text type="supporting" color="primary">{row.name}</Text>
+                          <Text type="supporting" color="secondary" hasTabularNumbers>{toHm(row.checkInTime)}</Text>
+                        </span>
+                      )),
+                      ]}
+                    />
+                  )
+                ) : !isAdmin && myAttendance?.hasRecords ? (
+                  <HStack gap={4} vAlign="center" wrap="wrap">
+                    <VStack gap={0} align="start">
+                      <Text type="supporting" color="secondary">출근</Text>
+                      <Text type="large" weight="bold" color="primary" hasTabularNumbers>{myAttendance.checkInTime ? toHm(myAttendance.checkInTime) : '-'}</Text>
+                    </VStack>
+                    <VStack gap={0} align="start">
+                      <Text type="supporting" color="secondary">퇴근</Text>
+                      <Text type="large" weight="bold" color="primary" hasTabularNumbers>{myAttendance.checkOutTime ? toHm(myAttendance.checkOutTime) : '-'}</Text>
+                    </VStack>
+                    {!myAttendance.checkInTime && (
+                      <Text type="supporting" color="secondary">앱에서 사무실 QR을 찍으면 기록돼요</Text>
                     )}
-                  </div>
+                  </HStack>
                 ) : (
-                  <Text type="supporting" color="secondary">오늘 휴무 없음</Text>
+                  /* QR을 안 쓰는 기관 — 예전 '오늘 현황'의 종사자 숫자(서버 요약 그대로, 근무에는 반차 포함) */
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'center' }}>
+                    {[
+                      { label: '총원', value: isAdmin ? employeeAttendanceBase : visibleMembersCount },
+                      { label: '근무', value: isAdmin ? employeeAttendance.present : todayWorkingCount },
+                      { label: '휴무', value: isAdmin ? employeeAttendance.vacation : todayVacationCount },
+                    ].map((stat) => (
+                      <div key={stat.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <Text type="large" weight="bold" hasTabularNumbers color="primary">
+                          <CountUp value={stat.value} />
+                        </Text>
+                        <Text type="supporting" color="secondary">{stat.label}</Text>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-        </Card>
-      </motion.div>
-
-      {/* 3. Three-panel grid: 공지사항, 전자결재, 월간일정(하단 전체) */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: duration.mediumMin, delay: 0.15 }}
-        className={myTasks.length > 0 ? "carev-dash-panels carev-dash-panels--tasks" : "carev-dash-panels"}
-        style={{ display: 'grid', gap: 'var(--spacing-3)', flex: 1 }}
-      >
-        {/* 내 할 일 — 담당자로 지정된 업무를 여기서 바로 완료 처리한다 */}
-        {myTasks.length > 0 && (
-          <div className="carev-dash-panel-full">
-            <Card padding={0} height="100%">
-              <VStack gap={0} height="100%">
-                <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
-                  <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
-                    <HStack gap={2} vAlign="center">
-                      <div style={{ ...iconBox('var(--color-background-blue)'), color: 'var(--color-text-blue)' }}>
-                        <Icon icon={IconChecklist} size="sm" color="inherit" />
-                      </div>
-                      <VStack gap={0} align="start">
-                        <Text type="body" weight="bold" color="primary">내 할 일</Text>
-                        <Text type="supporting" color="secondary">
-                          {format(new Date(), 'M월', { locale: ko })} · 미완료 {myTasks.filter((t) => !t.isCompleted).length}건 / 전체 {myTasks.length}건
-                        </Text>
-                      </VStack>
-                    </HStack>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      label="월간일정 열기"
-                      endContent={<Icon icon={IconChevronRight} size="xsm" />}
-                      onClick={() => onTabChange('schedule')}
-                    />
-                  </HStack>
+              {!isAdmin && myAttendance?.hasRecords && (
+                <div className="carev-dash-cardfoot">
+                  <Text type="supporting" color="secondary">이번 달 출근 {myAttendance.workedDays}일</Text>
                 </div>
-
-                <div style={{ padding: 'var(--spacing-3) var(--spacing-4) var(--spacing-4)', overflowY: 'auto', flex: 1, minHeight: 0 }}>
-                  <VStack gap={0}>
-                    {[...myTasks]
-                      .sort((a, b) => Number(a.isCompleted) - Number(b.isCompleted))
-                      .map((task) => (
-                        /* 줄마다 테두리 상자를 두르면 카드 안에 카드가 한 겹 더 생긴다(옆 공지·결재 칸은
-                           상자 없이 줄로 쌓는다). 상자는 빼고 줄 사이에 머리카락 선만 긋는다. */
-                        <div
-                          key={task.id}
-                          className="carev-dash-task-row"
-                          data-done={task.isCompleted ? 'true' : undefined}
-                        >
-                          <Icon
-                            icon={task.isCompleted ? 'success' : IconUserCheck}
-                            size="sm"
-                            color={task.isCompleted ? 'success' : 'secondary'}
-                          />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            {/* [#12] 끝난 일은 줄 전체를 흐리게(opacity) 했더니 보조 글씨가 흰 바탕에서
-                                2.8:1로 떨어졌다. 흐리기 대신 제목을 보조색+취소선으로 물러나게 한다. */}
-                            <div className="carev-dash-task-title">
-                              <Text as="p" type="body" weight="semibold" color="inherit" maxLines={1}>{task.content}</Text>
-                            </div>
-                            <Text as="p" type="supporting" color="secondary" maxLines={1}>
-                              {task.scheduleTitle || ''}
-                              {task.scheduleStartDate ? ` · ${formatListDate(task.scheduleStartDate)}` : ''}
-                            </Text>
-                          </div>
-                          <div style={{ flexShrink: 0 }}>
-                            <Button
-                              label={task.isCompleted ? '완료 해제' : '완료'}
-                              variant={task.isCompleted ? 'ghost' : 'primary'}
-                              size="sm"
-                              isLoading={taskBusyId === task.id}
-                              isDisabled={taskBusyId === task.id}
-                              onClick={() => handleToggleMyTask(task, !task.isCompleted)}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                  </VStack>
+              )}
+              {elderAttendanceBase > 0 && (
+                <div className="carev-dash-cardfoot">
+                  <Text type="supporting" color="secondary" maxLines={1}>
+                    수급자 출석 {elderAttendance.present} / {elderAttendanceBase}명
+                    {elderAttendance.absent > 0 ? ` · 결석 ${elderAttendance.absent}명` : ''}
+                    {elderAttendance.personalPickup > 0 || elderAttendance.personalDropoff > 0
+                      ? ` · 개인 등원 ${elderAttendance.personalPickup}명 · 개인 하원 ${elderAttendance.personalDropoff}명`
+                      : ''}
+                  </Text>
                 </div>
-              </VStack>
-            </Card>
-          </div>
-        )}
+              )}
+            </VStack>
+          </Card>
+        </div>
 
-        {/* Top-Left: 공지사항 — 3개가 보이는 높이, 나머지는 스크롤 */}
+        {/* 휴무자 — 오늘 쉬는 사람 사진·이름·종류(연/반/필…). 숫자만으로는 누가 빠졌는지 몰라 근무조정 탭까지 가야 했다 */}
+        <div className="carev-dash-a-off">
+          <Card padding={0} height="100%">
+            <VStack gap={0} height="100%">
+              {cardHeader({
+                icon: IconMoon,
+                title: '휴무자',
+                sub: `오늘 ${todayVacationCount}명`,
+                action: viewAll('전체보기', 'work'),
+              })}
+              <div className="carev-dash-cardbody carev-dash-cardbody--short">
+                {todayVacationPeople.length === 0 ? (
+                  <Text type="supporting" color="secondary">오늘 휴무 없음</Text>
+                ) : (
+                  <FitChips
+                    signature={todayVacationPeople.map((p) => `${p.id}:${p.short}`).join(',')}
+                    renderMore={moreChip('work')}
+                    chips={todayVacationPeople.map((person) => {
+                      const role = vacationRoleByName.get(person.name);
+                      return (
+                        <span key={person.id} className="carev-dash-person-pill" title={`${role ? `${role} ` : ''}${person.name} · ${person.kindLabel}`}>
+                          <MemberAvatar name={person.name} id={person.userId ?? undefined} size={20} />
+                          <Text type="supporting" color="primary">{person.name}</Text>
+                          <span style={vacationKindBadgeStyle(person.color)}>{person.short}</span>
+                        </span>
+                      );
+                    })}
+                  />
+                )}
+              </div>
+              {/* 내일 쉬는 사람 — 오늘 근무표를 마감하며 내일 빈자리를 미리 본다 */}
+              <div className="carev-dash-cardfoot">
+                <Text type="supporting" color="secondary" maxLines={1}>
+                  {tomorrowVacationPeople.length === 0
+                    ? '내일 휴무 없음'
+                    : `내일 휴무 ${tomorrowVacationPeople.length}명 · ${tomorrowVacationPeople.map((p) => p.name).join(', ')}`}
+                </Text>
+              </div>
+            </VStack>
+          </Card>
+        </div>
+        {/* 공지사항 — 기관 고정·긴급 → [운영] 1개 → 나머지, 두 줄 */}
         {/* 요양 소식처럼 div로 한 번 감싼다. Card가 격자 칸에 바로 놓이면 height:100%가
             auto 행에서 0으로 풀려, 한 줄 격자(1024px 미만)에서 카드가 선 한 줄로 접힌다 — [#62] */}
-        <div>
+        <div className="carev-dash-a-notice">
         <Card padding={0} height="100%">
           <VStack gap={0} height="100%">
             <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
@@ -1405,8 +1138,8 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
         </Card>
         </div>
 
-        {/* Top-Right: 전자결재 — 3개가 보이는 높이, 나머지는 스크롤 */}
-        <div>
+        {/* 전자결재 — 대기 두 줄, 나머지는 '전체보기' */}
+        <div className="carev-dash-a-approval">
         <Card padding={0} height="100%">
           <VStack gap={0} height="100%">
             <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
@@ -1475,8 +1208,8 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
         </Card>
         </div>
 
-        {/* 요양 소식 — 데스크탑 와이드에선 3번째 열, 그 외엔 전체 폭 */}
-        <div className="carev-dash-panel-news">
+        {/* 요양 소식 */}
+        <div className="carev-dash-a-news">
           <Card padding={0} height="100%">
             <VStack gap={0} height="100%">
               <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
@@ -1534,517 +1267,165 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
           </Card>
         </div>
 
-        {/* Bottom: 월간일정 (하단 전체 폭) */}
-        <div className="carev-dash-panel-full carev-dash-panel-cal">
+
+        {/* 오늘의 일정 — 시각 순(종일 먼저). 줄마다 분류·장소·담당과 담당 사진(오늘 일정 알림·앱 오늘 일정과 같은 모양).
+            누르면 월간일정 탭에서 그 일정을 연다. 내가 맡은 할 일이 있으면 아래에 '내 할 일'로 이어 둔다. */}
+        <div className="carev-dash-a-today">
           <Card padding={0} height="100%">
             <VStack gap={0} height="100%">
-                  <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
-                    {/* [#10] 제목 줄과 조작 줄을 명확히 나눈다.
-                        '월간일정 열기'는 다른 패널의 '전체보기'와 같은 자리(제목 줄 오른쪽)로
-                        옮겨, 조작이 몰린 아래 줄에서 혼자 떨어져 보이던 문제를 없앤다. */}
-                    <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
-                      <HStack gap={2} vAlign="center">
-                        <div style={{ ...iconBox('var(--color-background-green)'), color: 'var(--color-text-green)' }}>
-                          <Icon icon={IconCalendar} size="sm" color="inherit" />
-                        </div>
-                        <VStack gap={0} align="start">
-                          <Text type="body" weight="bold" color="primary">월간일정</Text>
-                          <Text type="supporting" color="secondary">
-                            {format(calendarMonth, 'yyyy년 M월', { locale: ko })}{isMonthLoading ? '' : ` · ${visibleMonthlySchedules.length}건`}
-                            {isMonthLoading ? ' · 불러오는 중' : ''}
-                          </Text>
-                        </VStack>
-                      </HStack>
-                      <Button variant="ghost" size="sm" label="월간일정 열기" endContent={<Icon icon={IconChevronRight} size="xsm" />} onClick={() => onTabChange('schedule')} />
-                    </HStack>
-
-                    <div className="carev-dash-cal-head" style={{ marginTop: 'var(--spacing-2)' }}>
-                      <HStack gap={1} vAlign="center">
-                        <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-inner)' }}>
-                          <IconButton label="이전 달" variant="ghost" size="sm" icon={<Icon icon="chevronLeft" size="sm" />} onClick={() => setCalendarMonth((prev) => startOfMonth(subMonths(prev, 1)))} />
-                          <IconButton label="다음 달" variant="ghost" size="sm" icon={<Icon icon="chevronRight" size="sm" />} onClick={() => setCalendarMonth((prev) => startOfMonth(addMonths(prev, 1)))} />
-                        </div>
-                        {/* 칸이 낮아 접힌 일정·휴무자를 한 번에 다 펼친다 */}
-                        <Button
-                          label={isCalExpanded ? '접기' : '펼치기'}
-                          variant={isCalExpanded ? 'primary' : 'ghost'}
-                          size="sm"
-                          icon={<Icon icon={isCalExpanded ? IconChevronsUp : IconChevronsDown} size="sm" />}
-                          onClick={() => setIsCalExpanded((v) => !v)}
-                        />
-                        <Button label="오늘" variant="ghost" size="sm" onClick={() => { setCalendarMonth(startOfMonth(new Date())); setSelectedDate(new Date()); }} />
-                      </HStack>
-                      {/* 읽기만 하는 숫자 둘을 한 덩어리로 묶는다 */}
-                      <div className="carev-dash-cal-stat">
-                        <button type="button" onClick={() => onTabChange('work')} title={todayVacationRosterText || '오늘 휴무자 없음'} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
-                          <HStack gap={1} vAlign="center">
-                            <span style={{ display: 'flex', color: 'var(--color-text-yellow)' }}>
-                              <Icon icon={IconMoon} size="xsm" color="inherit" />
-                            </span>
-                            <Text type="supporting" color="secondary">휴무</Text>
-                            <Text type="supporting" weight="bold" color="primary" hasTabularNumbers>{todayVacationCount}</Text>
-                          </HStack>
-                        </button>
-                        <span className="carev-dash-cal-stat-sep" />
-                        <HStack gap={1.5} vAlign="center">
-                          <Icon icon={IconCircleCheckFilled} size="xsm" color="success" />
-                          <Text type="supporting" color="secondary" hasTabularNumbers>{monthlyProgress.done}/{monthlyProgress.total}</Text>
-                          <div role="progressbar" aria-label={scheduleFilterValues.length > 0 ? "필터한 일정 진행도" : "이번 달 일정 진행도"} aria-valuenow={monthlyProgress.percent} aria-valuemin={0} aria-valuemax={100} style={{ width: 48, height: 4, borderRadius: 'var(--radius-full)', background: 'var(--color-background-muted)', overflow: 'hidden' }}>
-                            <div style={{ width: '100%', height: '100%', background: 'var(--color-background-green)', transformOrigin: 'left', transform: `scaleX(${monthlyProgress.percent / 100})`, transition: 'transform var(--duration-fast) var(--ease-standard)' }} />
-                          </div>
-                        </HStack>
-                      </div>
-                      {/* 범례는 색 점 — 이름은 마우스를 올리면 나온다.
-                          점 앞에 '분류' 글자를 붙여 뜻 없는 점으로 보이지 않게 한다([#10]).
-                          셀의 모바일용 도트(carev-dash-cal-dots)와 같은 클래스를 쓰면 이 규칙이
-                          그쪽 미디어쿼리를 덮어 데스크탑에서 도트가 바 위에 겹쳐 되살아난다. */}
-                      <span title="일정 분류 색상 — 점에 마우스를 올리면 이름이 보입니다">
-                        <HStack gap={1} vAlign="center">
-                          <Text type="supporting" color="secondary">분류</Text>
-                          <div className="carev-dash-cal-legend">
-                            {baseCategories.filter((c) => !c.hidden).map((cat) => (
-                              <span key={cat.category} title={cat.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--spacing-1)' }}>
-                                <span className="carev-dash-cal-dot" style={{ background: cat.color }} />
-                              </span>
-                            ))}
-                            {customCategories.map((c) => (
-                              <span key={`custom-${c.id}`} title={c.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--spacing-1)' }}>
-                                <span className="carev-dash-cal-dot" style={{ background: c.color }} />
-                              </span>
-                            ))}
-                          </div>
-                        </HStack>
-                      </span>
-                      <div className="carev-dash-cal-head-fill" />
-                      <SegmentedControl value={pane} onChange={(v) => changePane(v as CalendarPane)} label="달력 표시 내용" size="sm">
-                        {CALENDAR_PANE_OPTIONS.map((option) => (
-                          <SegmentedControlItem key={option.value} value={option.value} label={option.label} />
-                        ))}
-                      </SegmentedControl>
-                      <Popover
-                        isOpen={isScheduleFilterOpen}
-                        onOpenChange={setIsScheduleFilterOpen}
-                        label="일정 필터"
-                        placement="below"
-                        alignment="end"
-                        content={
-                          <ScheduleFilterPanel
-                            values={scheduleFilterValues}
-                            onChange={updateScheduleFilterValues}
-                            labels={customCategories}
-                            schedules={monthlySchedules}
-                            fallbackName={filterPersonName}
-                            isMine={isMineForFilter}
-                          />
-                        }
-                      >
-                        <Button
-                          label={scheduleFilterButtonLabel(scheduleFilterValues, monthlySchedules, filterPersonName)}
-                          variant={scheduleFilterValues.length > 0 ? 'primary' : 'ghost'}
-                          size="sm"
-                          icon={<Icon icon={IconUserCheck} size="sm" />}
-                        />
-                      </Popover>
-                    </div>
+              {cardHeader({
+                icon: IconCalendar,
+                title: '오늘의 일정',
+                sub: `${format(new Date(), 'M월 d일 (EEE)', { locale: ko })} · ${todaySchedules.length}건`,
+                action: (
+                  <HStack gap={1} vAlign="center">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      label="등록"
+                      icon={<Icon icon={IconPlus} size="sm" />}
+                      onClick={() => setShowCreateSchedule(true)}
+                    />
+                    {viewAll('월간일정 열기', 'schedule')}
+                  </HStack>
+                ),
+              })}
+              <div className="carev-dash-cardbody">
+                {todaySchedules.length === 0 ? (
+                  <div className="carev-dash-empty">
+                    <EmptyState
+                      isCompact
+                      title="오늘 일정이 없습니다"
+                      icon={<Icon icon={IconClock} size="lg" color="secondary" />}
+                    />
                   </div>
-
-              {/* 격자는 월간일정 탭과 같은 규칙 — 칸마다 아래·오른쪽 선을 긋고 바깥은 테두리로 닫는다.
-                  칸 사이 여백(gap)을 쓰던 예전 방식은 선이 없어 날짜 경계가 흐릿했다. */}
-              <div style={{ padding: 'var(--spacing-3) var(--spacing-4)', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flex: 1,
-                    minHeight: 0,
-                    border: GRID_LINE,
-                    borderRadius: 'var(--radius-inner)',
-                    overflow: 'hidden',
-                  }}
-                >
-                <div style={{ display: 'grid', gridTemplateColumns: WEEK_GRID_COLUMNS, flexShrink: 0, borderBottom: GRID_LINE, background: 'var(--color-background-muted)' }}>
-                  {['일','월','화','수','목','금','토'].map((d) => (
-                    <div key={d} style={{ display: 'flex', height: 28, alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 'var(--font-size-sm)', fontWeight: 'var(--font-weight-medium)', color: d === '일' ? 'var(--color-text-red)' : d === '토' ? 'var(--color-text-blue)' : 'var(--color-text-primary)' }}>{d}</div>
-                  ))}
-                </div>
-                {/* 주 단위로 감싼다 — 여러 날 일정을 이어 그리는 바가 주 안에서 좌표를 잡기 때문.
-                    행이 바닥값보다 낮아질 만큼 패널이 낮으면 잘리는 대신 스크롤한다 (월간일정 탭과 같은 안전판) */}
-                <div ref={weeksAreaRef} className={isMonthLoading ? undefined : 'carev-content-in'} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflowY: 'auto' }}>
-                {monthlyCalendarDays.weeks.map((week, weekIndex) => {
-                  const layout = monthlyWeekBars[weekIndex];
-                  // 펼침 모드에서는 행이 높이를 나눠 갖는 대신, 그 주에 실제로 그려야 하는
-                  // 바 줄 수·휴무자 수만큼 키운다. 안 보이는 쪽(일정만/휴무만 보기)은 계산에서 뺀다.
-                  let expandedMinHeight = DASH_CELL_DEFAULT_HEIGHT;
-                  if (isCalExpanded) {
-                    const laneCount = showsSchedules(pane) ? (layout?.laneCount ?? 0) : 0;
-                    const barArea = DASH_BAR_AREA_TOP + laneCount * (DASH_BAR_HEIGHT + DASH_BAR_GAP) + 8;
-                    const maxPeople = showsVacations(pane)
-                      ? week.reduce((max, cell) => Math.max(max, monthVacations.get(cell.dayStr)?.length || 0), 0)
-                      : 0;
-                    const vacationArea = DASH_BAR_AREA_TOP + maxPeople * DASH_VACATION_ROW_HEIGHT + 8;
-                    expandedMinHeight = Math.max(barArea, vacationArea, DASH_CELL_DEFAULT_HEIGHT);
-                  }
-                  return (
-                <div
-                  key={`week-${weekIndex}`}
-                  style={{
-                    position: 'relative',
-                    display: 'grid',
-                    gridTemplateColumns: WEEK_GRID_COLUMNS,
-                    // 접힘: 남는 높이를 주끼리 나눠 갖는다 / 펼침: 내용이 요구하는 만큼 고정으로 자란다
-                    flex: isCalExpanded ? '0 0 auto' : 1,
-                    minHeight: isCalExpanded ? expandedMinHeight : DASH_CELL_FLOOR,
-                  }}
-                >
-                  {week.map(({ date, dayStr, inMonth, todayFlag, dayOfWeek, scheduleCount, daySchedules }) => {
-                    const hiddenCount = layout?.hiddenCounts[dayStr] || 0;
-                    // 달을 넘기는 동안은 이전 달 데이터를 새 달 날짜에 얹지 않는다 — 뼈대만 보인다(2026-11-20)
-                    const dayVacations = isMonthLoading ? [] : monthVacations.get(dayStr) || [];
-                    const isLastWeek = weekIndex === monthlyCalendarDays.weeks.length - 1;
-                    return (
-                      <button
-                        key={date.toISOString()}
-                        type="button"
-                        onClick={() => {
-                          if (!inMonth) return;
-                          setSelectedDate(date);
-                          setShowDaySchedules(true);
-                        }}
-                        className={!inMonth ? undefined : todayFlag ? 'carev-dash-cal-cell carev-dash-cal-cell-today' : 'carev-dash-cal-cell carev-dash-cal-cell-day'}
-                        style={{
-                          position: 'relative', display: 'flex', height: '100%', minHeight: DASH_CELL_FLOOR,
-                          flexDirection: 'column', alignItems: 'stretch', gap: 'var(--spacing-0-5)', padding: 'var(--spacing-1)', textAlign: 'left',
-                          /* [#3] '오늘' 칸을 통째로 민트로 칠하면 큰 면적이 가장 먼저 눈에 들어온다.
-                             칸 배경은 빼고, 날짜 숫자의 원형 배지(아래)만으로 오늘을 표시한다. */
-                          background: 'transparent',
-                          border: 'none',
-                          // 격자선 — 마지막 열·마지막 주는 바깥 테두리와 겹치므로 긋지 않는다
-                          borderRight: dayOfWeek === 6 ? 'none' : GRID_LINE,
-                          borderBottom: isLastWeek ? 'none' : GRID_LINE,
-                          opacity: inMonth ? 1 : 0.6,
-                          cursor: !inMonth ? 'default' : 'pointer',
-                        }}
-                        disabled={!inMonth}
-                      >
-                        <span
-                          style={{
-                            // 날짜는 칸 왼쪽 위에 붙인다 (오른쪽은 휴무자 자리)
-                            display: 'flex', height: 22, width: 22, flexShrink: 0, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: 'var(--radius-full)', fontSize: 'var(--font-size-sm)',
-                            ...(
-                              !inMonth ? { color: 'var(--color-text-gray)' } :
-                              todayFlag ? { background: 'var(--color-background-green)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-text-green)' } :
-                              dayOfWeek === 0 ? { fontWeight: 'var(--font-weight-medium)', color: 'var(--color-text-red)' } :
-                              dayOfWeek === 6 ? { fontWeight: 'var(--font-weight-medium)', color: 'var(--color-text-blue)' } :
-                              { fontWeight: 'var(--font-weight-medium)', color: 'var(--color-text-primary)' }
-                            ),
-                          }}
-                        >
-                          {format(date, 'd')}
-                        </span>
-                        {/* 오른쪽(또는 칸 전체) 휴무자 명단 */}
-                        {isMonthLoading && inMonth && (
-                          <CalendarCellBars
-                            seed={date.getDate() + date.getMonth() * 3}
-                            barHeight={DASH_BAR_HEIGHT}
-                            gap={DASH_BAR_GAP}
-                            top={DASH_BAR_AREA_TOP}
-                            inset={DASH_BAR_EDGE_INSET}
-                            index={weekIndex + dayOfWeek}
-                          />
-                        )}
-                        {!isMonthLoading && showsVacations(pane) && inMonth && (
-                          <CalendarVacationPane
-                            people={dayVacations}
-                            // 그날 일정이 없으면 휴무자가 칸을 통째로 쓴다 (왼쪽이 빈 채로 남지 않게)
-                            fraction={pane === 'both' && scheduleCount === 0 ? 1 : vacationPaneFraction(pane)}
-                            maxVisible={dashVacationMaxVisible}
-                            topOffset={DASH_BAR_AREA_TOP}
-                            hasDivider={pane === 'both' && scheduleCount > 0}
-                            roleByName={vacationRoleByName}
-                          />
-                        )}
-                        {!isMonthLoading && showsSchedules(pane) && scheduleCount > 0 && inMonth && (
-                          <>
-                            {/* 모바일: 도트 표시 (일정 색상 그대로) */}
-                            <div className="carev-dash-cal-dots" style={{ alignItems: 'center', justifyContent: 'flex-start', gap: 'var(--spacing-0-5)' }}>
-                              {/* 펼침 모드면 도트도 전부 — 모바일에서 "+N"만 남는 걸 피한다 */}
-                              {daySchedules.slice(0, isCalExpanded ? daySchedules.length : 3).map((schedule, i) => (
-                                <div
-                                  key={`${schedule.id}-dot-${i}`}
-                                  style={{
-                                    height: 5,
-                                    width: 5,
-                                    borderRadius: 'var(--radius-full)',
-                                    background: getScheduleColor(schedule),
-                                    opacity: schedule.isCompleted ? 0.35 : 1,
-                                  }}
-                                />
-                              ))}
-                              {!isCalExpanded && scheduleCount > 3 && (
-                                <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-bold)', lineHeight: 'var(--text-display-1-leading)', color: 'var(--color-text-gray)' }}>+{scheduleCount - 3}</span>
-                              )}
-                            </div>
-                            {/* 데스크탑: 일정 제목은 주 단위 바 오버레이가 그린다(여러 날 일정을 한 줄로 잇기 위해).
-                                여기서는 줄 수 제한에 걸려 못 그린 개수만 셀 아래에 남긴다. */}
-                            {hiddenCount > 0 && (
-                              // 행이 낮으면 이 자리가 바 오버레이와 겹친다 — z-index와 바탕색을 줘서
-                              // 바 위에서도 읽히게 한다. 안 그러면 "숨은 일정이 있다"는 표시 자체가 숨는다.
-                              <div className="carev-dash-cal-chips" style={{ position: 'relative', zIndex: 1, marginTop: 'auto', justifyContent: 'flex-start', width: `calc(${schedulePaneFraction(pane) * 100}% - var(--spacing-1))` }}>
-                                {/* 문구는 월간일정 달력과 같게 — 같은 뜻인데 다르게 적으면 다른 수로 읽힌다 */}
-                                <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-text-gray)', background: 'var(--color-background-card)', borderRadius: 'var(--radius-inner)', padding: '0 var(--spacing-0-5)' }}>
-                                  +{hiddenCount}개
-                                </span>
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </button>
-                    );
-                  })}
-
-                  {/* 여러 날 일정을 하나의 바로 이어서 표시하는 오버레이 (월간일정 탭과 같은 규칙) */}
-                  <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} className="carev-dash-cal-bars">
-                    {!isMonthLoading && showsSchedules(pane) && layout?.bars.flatMap((bar) =>
-                      buildBarSegments(bar, pane, (col) => {
-                        const day = week[col];
-                        return !!day && (monthVacations.get(day.dayStr)?.length ?? 0) > 0;
-                      }).map((segment) => {
-                      const schedule = bar.schedule;
-                      const color = getScheduleColor(schedule);
-                      const done = !!schedule.isCompleted;
-                      const leftInset = segment.continuesBefore ? 0 : DASH_BAR_EDGE_INSET;
-                      const rightInset = segment.continuesAfter ? 0 : DASH_BAR_EDGE_INSET;
-                      const startRadius = segment.continuesBefore ? '0' : 'var(--radius-inner)';
-                      const endRadius = segment.continuesAfter ? '0' : 'var(--radius-inner)';
+                ) : (
+                  <VStack gap={1}>
+                    {todaySchedules.map((schedule) => {
+                      const sub = [
+                        schedule.label?.name || getCategoryLabel(schedule.category),
+                        schedule.location?.trim() || null,
+                        schedule.managerName ? `${schedule.managerName} 담당` : null,
+                      ].filter(Boolean).join(' · ');
                       return (
-                        <button
-                          key={`${schedule.id}-${weekIndex}-${segment.startCol}`}
-                          type="button"
-                          title={done ? `${schedule.title} (수행완료)` : schedule.title}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openSchedule(schedule);
-                          }}
-                          style={{
-                            position: 'absolute',
-                            top: DASH_BAR_AREA_TOP + bar.lane * (DASH_BAR_HEIGHT + DASH_BAR_GAP),
-                            left: `calc(${segment.leftPct}% + ${leftInset}px)`,
-                            width: `calc(${segment.widthPct}% - ${leftInset + rightInset}px)`,
-                            height: DASH_BAR_HEIGHT,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 'var(--spacing-0-5)',
-                            padding: '0 var(--spacing-1)',
-                            /* 월간일정 탭과 같은 규칙 — 아직 수행하지 않은 일정은 진한 색으로
-                               칠해 한눈에 남은 일이 보이게 하고, 수행완료는 연한 배경 + 테두리로
-                               물러나게 한다 (현장 요청: "수행하지 않은 예정 업무는 진한 색으로").
-                               글자는 [#11]에서 키운 크기를 유지하고, 진한 배경 위 글자색은
-                               배경 밝기에 맞춰 대비가 나는 색을 고른다. */
-                            border: done ? `1px solid ${color}` : '1px solid transparent',
-                            borderRadius: `${startRadius} ${endRadius} ${endRadius} ${startRadius}`,
-                            background: done ? withAlpha(color, 0.14) : color,
-                            color: done ? 'var(--color-text-primary)' : getScheduleTextColor(color),
-                            opacity: done ? 0.85 : 0.9,
-                            fontSize: 'var(--font-size-sm)',
-                            fontWeight: 'var(--font-weight-medium)',
-                            lineHeight: '15px',
-                            overflow: 'hidden',
-                            whiteSpace: 'nowrap',
-                            cursor: 'pointer',
-                            pointerEvents: 'auto',
-                          }}
+                        <ClickableRow
+                          key={schedule.id}
+                          label={`일정 열기: ${schedule.title}`}
+                          className="carev-dash-row"
+                          style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-3)', padding: 'var(--spacing-2)', borderRadius: 'var(--radius-element)' }}
+                          onClick={() => openSchedule(schedule)}
                         >
-                          {segment.continuesBefore && <span style={{ flexShrink: 0 }}>◀</span>}
-                          {done && <Icon icon={IconCircleCheckFilled} size="xsm" color="inherit" />}
-                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: done ? 'line-through' : 'none' }}>
-                            {schedule.title}
-                          </span>
-                          {segment.continuesAfter && <span style={{ flexShrink: 0 }}>▶</span>}
-                        </button>
+                          <div className="carev-dash-sched-time">
+                            <Text type="body" weight="semibold" color={schedule.isCompleted ? 'secondary' : 'primary'} hasTabularNumbers>
+                              {schedule.isAllDay ? '종일' : (schedule.startTime || '').slice(0, 5) || '-'}
+                            </Text>
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <HStack gap={1.5} vAlign="center">
+                              <Text type="body" weight="semibold" color={schedule.isCompleted ? 'secondary' : 'primary'} maxLines={1}>{schedule.title}</Text>
+                              {schedule.isCompleted && <Badge variant="green" label="완료" />}
+                            </HStack>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, minWidth: 0 }}>
+                              <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: getScheduleColor(schedule) }} />
+                              <Text type="supporting" color="secondary" maxLines={1}>{sub}</Text>
+                            </div>
+                          </div>
+                          {schedule.managerName && (
+                            <MemberAvatar
+                              name={schedule.managerName}
+                              id={schedule.managerId}
+                              type={schedule.managerType}
+                              size={32}
+                            />
+                          )}
+                        </ClickableRow>
                       );
-                      })
-                    )}
+                    })}
+                  </VStack>
+                )}
+
+                {/* 내 할 일 — 담당자로 지정된 이번 달 할 일을 여기서 바로 완료 처리한다 */}
+                {myTasks.length > 0 && (
+                  <div className="carev-dash-mytasks">
+                    <Text type="label" weight="semibold" color="secondary">
+                      내 할 일 · 미완료 {myTasks.filter((t) => !t.isCompleted).length}건 / 전체 {myTasks.length}건
+                    </Text>
+                    <VStack gap={0}>
+                      {[...myTasks]
+                        .sort((a, b) => Number(a.isCompleted) - Number(b.isCompleted))
+                        .map((task) => (
+                          <div
+                            key={task.id}
+                            className="carev-dash-task-row"
+                            data-done={task.isCompleted ? 'true' : undefined}
+                          >
+                            <Icon
+                              icon={task.isCompleted ? 'success' : IconUserCheck}
+                              size="sm"
+                              color={task.isCompleted ? 'success' : 'secondary'}
+                            />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div className="carev-dash-task-title">
+                                <Text as="p" type="body" weight="semibold" color="inherit" maxLines={1}>{task.content}</Text>
+                              </div>
+                              <Text as="p" type="supporting" color="secondary" maxLines={1}>
+                                {task.scheduleTitle || ''}
+                                {task.scheduleStartDate ? ` · ${formatListDate(task.scheduleStartDate)}` : ''}
+                              </Text>
+                            </div>
+                            <div style={{ flexShrink: 0 }}>
+                              <Button
+                                label={task.isCompleted ? '완료 해제' : '완료'}
+                                variant={task.isCompleted ? 'ghost' : 'primary'}
+                                size="sm"
+                                isLoading={taskBusyId === task.id}
+                                isDisabled={taskBusyId === task.id}
+                                onClick={() => handleToggleMyTask(task, !task.isCompleted)}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                    </VStack>
                   </div>
-                </div>
-                  );
-                })}
-                </div>
-                </div>
+                )}
               </div>
             </VStack>
           </Card>
         </div>
-      </motion.div>
 
-      {/* 날짜별 일정 목록 */}
-      <Dialog
-        isOpen={showDaySchedules}
-        onOpenChange={(open) => { if (!open) setShowDaySchedules(false); }}
-        purpose="info"
-        width={480}
-      >
-        <Layout
-          header={
-            <DialogHeader
-              title={isToday(selectedDate) ? '오늘의 일정' : format(selectedDate, 'M월 d일 (EEEE)', { locale: ko })}
-              subtitle={`총 ${selectedSchedules.length}개의 일정 · 완료 ${selectedSchedules.filter((s) => s.isCompleted).length}개 · 휴무 ${selectedDayVacations.length}명`}
-              onOpenChange={(open) => { if (!open) setShowDaySchedules(false); }}
-            />
-          }
-          content={
-            <LayoutContent>
-              {/* 그날 휴무자 — 달력 칸에는 몇 명만 보이므로 여기서 전부 펼친다 */}
-              {selectedDayVacations.length > 0 && (
-                <div style={{ marginBottom: 'var(--spacing-4)' }}>
-                  <VStack gap={1.5}>
-                    <Text type="label" weight="semibold" color="secondary">휴무자</Text>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--spacing-1)' }}>
-                      {selectedDayVacations.map((person) => (
-                        <span
-                          key={person.id}
-                          title={`${person.name} · ${person.kindLabel}`}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 6,
-                            padding: '2px var(--spacing-2) 2px 2px',
-                            borderRadius: 'var(--radius-full)',
-                            border: '1px solid var(--color-border)',
-                            background: 'var(--color-background-muted)',
-                          }}
-                        >
-                          {/* 그 직원 사진(2026-11-16) + 이름 + 종류 원 — 월간일정 날짜 패널과 같은 알약 */}
-                          <MemberAvatar name={person.name} id={person.userId} size={20} />
-                          <Text type="supporting" color="primary">{person.name}</Text>
-                          <span style={vacationKindBadgeStyle(person.color)}>{person.short}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </VStack>
-                </div>
-              )}
-              {selectedSchedules.length === 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'var(--spacing-3)', padding: 'var(--spacing-8) 0' }}>
-                  <EmptyState
-                    isCompact
-                    title={`${format(selectedDate, 'M월 d일')} 일정이 없습니다`}
-                    icon={<Icon icon={IconClock} size="lg" color="secondary" />}
-                  />
-                </div>
-              ) : (
-                <VStack gap={0}>
-                  {selectedSchedules.map((schedule, idx) => (
-                    /* ClickableRow(button) 안에 '수행완료' Button이 중첩되던 자리 —
-                       중첩 버튼은 보조기술에서 안쪽 버튼이 사라진다. 완료 버튼을 행 밖 형제로 빼고
-                       클릭 영역(ClickableRow)은 내용까지만 감싼다. */
-                    <div
-                      key={schedule.id}
-                      className="carev-dash-timeline"
-                      style={{ display: 'flex', gap: 'var(--spacing-1)', borderRadius: 'var(--radius-inner)', padding: '0 var(--spacing-2)', margin: '0 calc(var(--spacing-2) * -1)' }}
-                    >
-                    <ClickableRow
-                      label={`일정 상세 보기: ${schedule.title}`}
-                      style={{ display: 'flex', gap: 'var(--spacing-3)', flex: 1, minWidth: 0 }}
-                      onClick={() => {
-                        setShowDaySchedules(false);
-                        openSchedule(schedule);
-                      }}
-                    >
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
-                        <div style={{ width: 10, height: 10, borderRadius: 'var(--radius-full)', background: getScheduleColor(schedule), boxShadow: `0 0 0 4px ${withAlpha(getScheduleColor(schedule), 0.15)}`, flexShrink: 0, marginTop: 'var(--spacing-1-5)', opacity: schedule.isCompleted ? 0.4 : 1 }} />
-                        {idx < selectedSchedules.length - 1 && (
-                          <div style={{ width: 2, flex: 1, background: 'var(--color-background-muted)', margin: 'var(--spacing-1) 0' }} />
-                        )}
-                      </div>
-                      <div style={{ paddingBottom: 'var(--spacing-4)', flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)' }}>
-                          <Text type="supporting" weight="semibold" color="accent" hasTabularNumbers>
-                            {schedule.isAllDay ? '종일' : scheduleWhenText(schedule).time}
-                          </Text>
-                          {(schedule.label?.name || schedule.category) && <Badge variant="neutral" label={schedule.label?.name || getCategoryLabel(schedule.category)} />}
-                          {schedule.isCompleted && <Badge variant="green" label="수행완료" />}
-                          {hasTasks(schedule) && !schedule.isCompleted && (
-                            <Badge
-                              variant="neutral"
-                              label={`할 일 ${schedule.taskCompleted || 0}/${schedule.taskTotal}`}
-                            />
-                          )}
-                        </div>
-                        <div style={{ marginTop: 'var(--spacing-0-5)', textDecoration: schedule.isCompleted ? 'line-through' : 'none', opacity: schedule.isCompleted ? 0.6 : 1 }}>
-                          <Text as="p" type="body" weight="semibold" color="primary" maxLines={1}>{schedule.title}</Text>
-                        </div>
-                        {schedule.location && (
-                          <Text as="p" type="supporting" color="secondary" maxLines={1}>{schedule.location}</Text>
-                        )}
-                        {/* 담당자 사진 + 이름(2026-11-16) */}
-                        {schedule.managerName && (
-                          <div style={{ marginTop: 'var(--spacing-1-5)', fontSize: 'var(--font-size-base)' }}>
-                            <MemberName
-                              name={schedule.managerName}
-                              id={schedule.managerId}
-                              type={schedule.managerType}
-                              size={20}
-                              suffix="담당"
-                            />
-                          </div>
-                        )}
-                      </div>
-                      <div style={{ flexShrink: 0, alignSelf: 'center', display: 'flex', alignItems: 'center' }}>
-                        <Icon icon={IconChevronRight} size="sm" color="secondary" />
-                      </div>
-                    </ClickableRow>
-                    {!hasTasks(schedule) && canToggleCompletion(schedule) && (
-                      <div style={{ flexShrink: 0, alignSelf: 'center', display: 'flex' }}>
-                        <Button
-                          variant={schedule.isCompleted ? 'secondary' : 'primary'}
-                          size="sm"
-                          label={schedule.isCompleted ? '완료 해제' : '수행완료'}
-                          isLoading={togglingScheduleId === schedule.id}
-                          isDisabled={togglingScheduleId === schedule.id}
-                          onClick={() => handleToggleCompletion(schedule, !schedule.isCompleted)}
-                        />
-                      </div>
-                    )}
-                    </div>
-                  ))}
-                </VStack>
-              )}
-            </LayoutContent>
-          }
-          footer={
-            <LayoutFooter hasDivider>
-              <HStack gap={2} hAlign="between" vAlign="center">
-                <Button
-                  label="월간일정 전체보기"
-                  variant="ghost"
-                  onClick={() => {
-                    setShowDaySchedules(false);
-                    onTabChange('schedule');
-                  }}
-                />
-                <HStack gap={2}>
-                  <Button
-                    label="닫기"
-                    variant="secondary"
-                    onClick={() => setShowDaySchedules(false)}
-                  />
-                  {/* 탭 이동 없이 이 자리에서 바로 등록한다 — 날짜는 이미 채워져 있다 */}
-                  <Button
-                    label="일정 추가"
-                    variant="primary"
-                    icon={<Icon icon={IconPlus} size="sm" />}
-                    onClick={() => {
-                      setShowDaySchedules(false);
-                      setShowCreateSchedule(true);
-                    }}
-                  />
-                </HStack>
-              </HStack>
-            </LayoutFooter>
-          }
-        />
-      </Dialog>
+        {/* 업무진행도 — 예전엔 오른쪽 패널 아래 칸이었다. 원장 그림대로 본문으로 옮기고, 오른쪽 패널은 대시보드에서 채팅이 된다 */}
+        <div className="carev-dash-a-work">
+          <Card padding={0} height="100%">
+            <VStack gap={0} height="100%">
+              <WorkTaskSection
+                variant="card"
+                meId={chatUserId}
+                members={orgMembers}
+                isOpen
+                onToggle={noop}
+                openTaskId={null}
+                onOpenedTask={noop}
+                renderHeader={({ inProgressCount, onCreate }) =>
+                  cardHeader({
+                    icon: IconChecklist,
+                    title: '업무진행도',
+                    sub: inProgressCount == null ? '불러오는 중' : `진행 중 ${inProgressCount}건`,
+                    action: (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        label="등록"
+                        icon={<Icon icon={IconPlus} size="sm" />}
+                        onClick={onCreate}
+                      />
+                    ),
+                  })
+                }
+              />
+            </VStack>
+          </Card>
+        </div>
+      </motion.div>
 
       {/* 일정 상세 — 월간일정(ScheduleCalendar)과 같은 Astryx Dialog를 쓴다.
           Dialog가 backdrop·ESC·포커스 트랩·애니메이션을 자체 처리한다. */}
@@ -2527,7 +1908,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
         isOpen={showCreateSchedule}
         initialDate={selectedDate}
         onClose={() => setShowCreateSchedule(false)}
-        onCreated={reloadCalendarMonth}
+        onCreated={() => { void reloadTodaySchedules(); }}
       />
     </div>
   );

@@ -1,0 +1,30 @@
+/* 대시보드 오른쪽 칸 '채팅' (2026-12-01 숲속 대시보드 그림)
+   대시보드에서는 오른쪽 패널(ChatRail)이 직원·업무 대신 채팅을 품는다. 패널은 자리(.carev-chat-dock-slot)만 내놓고,
+   셸의 FloatingChat이 그 자리에 붙어 방 목록('채팅 ●' 머리줄)부터 입력칸까지 그린다 — src/lib/chatDock.ts.
+   패널이 보이는 1280px 이상에서만 쓰인다. 그보다 좁으면 패널이 숨고 말풍선이 그대로 맡는다. */
+@media (min-width: 1280px) {
+  /* 대화 말풍선이 읽힐 만큼 직원·업무 패널(264px)보다 넓게 — ChatRail DOCK_WIDTH와 같은 값 */
+  .carev-chat-rail.carev-chat-rail--chat { width: 320px; }
+}
+
+/* 자리 — 패널 높이를 다 받아 그 안에서만 스크롤한다(패널 자체는 스크롤하지 않는다).
+   폭을 고정해 패널이 펼쳐지는 동안 안쪽이 찌그러지지 않고 잘려 나오게 한다(.carev-chat-rail-inner와 같은 방식). */
+.carev-chat-dock-slot {
+  width: 320px;
+  height: 100%;
+  min-height: 0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 붙은 채팅 판 — 떠 있는 창의 크기(.carev-fchat-panel)·둥근 모서리·그림자 없이 자리를 꽉 채운다.
+   왼쪽 경계선은 패널(.carev-chat-rail)의 선이 맡는다. */
+.carev-fchat-docked {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-background-card);
+}

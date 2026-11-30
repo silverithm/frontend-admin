@@ -2114,6 +2114,7 @@ export default function AdminPage() {
                 사이드바 채팅 배지와 채팅 탭 안의 '다른 방' 새 메시지 알림에 계속 필요하다.
                 다른 탭의 새 메시지는 오른쪽 아래 말풍선(FloatingChat)이 직접 알린다. */}
             <ChatRail
+                chatDock={activeMainTab === "dashboard"}
                 hidden={activeMainTab === "chat"}
                 currentRoomId={activeMainTab === "chat" ? activeChatRoomId : null}
                 onUnreadChange={setChatUnread}
@@ -2123,7 +2124,7 @@ export default function AdminPage() {
             </div>
 
             {/* 대화는 오른쪽 아래 말풍선에서 — 채팅 탭에서는 화면 안에 같은 대화가 있어 띄우지 않는다 */}
-            {activeMainTab !== "chat" && <FloatingChat />}
+            {activeMainTab !== "chat" && <FloatingChat dockable={activeMainTab === "dashboard"} />}
 
             {/* 확인할 때까지 떠 있는 알림 — 오른쪽 위 */}
             <NotificationPopups targets={ADMIN_NOTIFICATION_TARGETS} onOpen={openFromNotification} />

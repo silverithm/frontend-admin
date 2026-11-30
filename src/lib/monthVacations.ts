@@ -44,7 +44,7 @@ export const vacationKindBadgeStyle = (background: string, size = 12): CSSProper
   lineHeight: 1,
 });
 
-interface RawPerson {
+export interface RawPerson {
   id?: string | number;
   userId?: string | number | null;
   userName?: string;
@@ -56,7 +56,8 @@ interface RawPerson {
   duration?: string;
 }
 
-const toPerson = (raw: RawPerson, index: number): VacationPerson | null => {
+/** 휴무 API 한 사람 → 이름·종류 배지 — 대시보드 '휴무자' 칸도 같은 모양을 쓴다 */
+export const toVacationPerson = (raw: RawPerson, index: number): VacationPerson | null => {
   // 이름은 근무조정 달력(VacationCalendar)과 같은 필드를 같은 순서로 본다 —
   // 두 화면에 다른 이름이 뜨면 같은 사람인지 알 수 없다.
   const name = (raw.userName || raw.memberName || raw.name || '').trim();
@@ -92,7 +93,7 @@ export async function fetchMonthVacations(monthDate: Date): Promise<Map<string, 
     if (!Array.isArray(raw)) return;
     const people = raw
       .filter((person) => person && person.status !== 'rejected')
-      .map(toPerson)
+      .map(toVacationPerson)
       .filter((person): person is VacationPerson => person !== null);
     if (people.length > 0) result.set(dateKey, people);
   });

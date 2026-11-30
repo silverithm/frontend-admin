@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
@@ -41,6 +41,12 @@ interface Props {
   hasDividerAbove?: boolean;
   /** 목록·머리줄은 그리지 않고 업무 창만 — 채팅 탭에서 꼬리줄 알약이 업무를 열 때 */
   dialogOnly?: boolean;
+  /**
+   * 'card' — 대시보드 본문 칸(2026-12-01 원장 그림). 접기 없이 늘 펼치고, 머리줄은 대시보드가
+   * 다른 칸과 같은 모양으로 그린다(renderHeader). 기본 'rail'은 오른쪽 패널의 접히는 구역.
+   */
+  variant?: 'rail' | 'card';
+  renderHeader?: (header: { inProgressCount: number | null; onCreate: () => void }) => ReactNode;
 }
 
 /**
@@ -48,7 +54,7 @@ interface Props {
  * 한 줄에 [중요도] 업무 내용 · 기한, 아랫줄에 담당자 이름 뒤 진행도 게이지(중요도 색).
  * 기관 전체가 같은 목록을 본다. 1분마다, 그리고 창을 닫을 때마다 다시 받는다.
  */
-export default function WorkTaskSection({ meId, members, isOpen, onToggle, openTaskId, onOpenedTask, onMyCountChange, hasDividerAbove, dialogOnly }: Props) {
+export default function WorkTaskSection({ meId, members, isOpen, onToggle, openTaskId, onOpenedTask, onMyCountChange, hasDividerAbove, dialogOnly, variant = 'rail', renderHeader }: Props) {
   const [tasks, setTasks] = useState<WorkTask[]>([]);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [showDone, setShowDone] = useState(false);
@@ -109,6 +115,72 @@ export default function WorkTaskSection({ meId, members, isOpen, onToggle, openT
   );
   if (dialogOnly) return dialogEl;
 
+  const listBody = (
+    <>
+      {status === 'loading' ? (
+        <Loading variant="rows" size="inline" label="업무를 불러오는 중..." />
+      ) : status === 'error' ? (
+        <div className="carev-chat-rail-notice">
+          <Banner
+            status="error"
+            title="업무를 불러오지 못했습니다"
+            endContent={<Button label="다시 시도" variant="secondary" size="sm" onClick={() => { setStatus('loading'); void load(); }} />}
+          />
+        </div>
+      ) : tasks.length === 0 ? (
+        <div className="carev-chat-rail-empty">
+          <EmptyState
+            isCompact
+            icon={<Icon icon={FiCheckSquare} size="lg" color="tertiary" />}
+            title="진행 중인 업무가 없습니다"
+            description="등록을 눌러 담당자·기한·중요도를 정해 올려 주세요."
+          />
+        </div>
+      ) : (
+        <>
+          {inProgress.length === 0 && (
+            <div className="carev-wt-allclear">
+              <Text type="supporting" color="secondary">진행 중인 업무를 모두 끝냈습니다</Text>
+            </div>
+          )}
+          <ul className="carev-wt-list" aria-label="진행 중인 업무">
+            {inProgress.map((task) => (
+              <WorkTaskRow key={task.id} task={task} today={today} onOpen={() => setDialog({ open: true, task })} />
+            ))}
+          </ul>
+          {done.length > 0 && (
+            <>
+              <button type="button" className="carev-wt-done-toggle" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+                <Icon icon={showDone ? FiChevronDown : FiChevronRight} size="sm" color="secondary" />
+                <Text type="supporting" color="secondary">끝낸 업무 {done.length}건</Text>
+              </button>
+              {showDone && (
+                <ul className="carev-wt-list" aria-label="끝낸 업무">
+                  {done.map((task) => (
+                    <WorkTaskRow key={task.id} task={task} today={today} onOpen={() => setDialog({ open: true, task })} />
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+
+  if (variant === 'card') {
+    return (
+      <>
+        {renderHeader?.({
+          inProgressCount: status === 'loaded' ? inProgress.length : null,
+          onCreate: () => setDialog({ open: true, task: null }),
+        })}
+        <div className="carev-wt-cardbody">{listBody}</div>
+        {dialogEl}
+      </>
+    );
+  }
+
   return (
     <>
       <div className={`carev-chat-rail-sechead-row${hasDividerAbove ? ' carev-chat-rail-sechead-divided' : ''}`}>
@@ -126,58 +198,7 @@ export default function WorkTaskSection({ meId, members, isOpen, onToggle, openT
         />
       </div>
 
-      {isOpen && (
-        <div className="carev-chat-rail-section">
-          {status === 'loading' ? (
-            <Loading variant="rows" size="inline" label="업무를 불러오는 중..." />
-          ) : status === 'error' ? (
-            <div className="carev-chat-rail-notice">
-              <Banner
-                status="error"
-                title="업무를 불러오지 못했습니다"
-                endContent={<Button label="다시 시도" variant="secondary" size="sm" onClick={() => { setStatus('loading'); void load(); }} />}
-              />
-            </div>
-          ) : tasks.length === 0 ? (
-            <div className="carev-chat-rail-empty">
-              <EmptyState
-                isCompact
-                icon={<Icon icon={FiCheckSquare} size="lg" color="tertiary" />}
-                title="진행 중인 업무가 없습니다"
-                description="등록을 눌러 담당자·기한·중요도를 정해 올려 주세요."
-              />
-            </div>
-          ) : (
-            <>
-              {inProgress.length === 0 && (
-                <div className="carev-wt-allclear">
-                  <Text type="supporting" color="secondary">진행 중인 업무를 모두 끝냈습니다</Text>
-                </div>
-              )}
-              <ul className="carev-wt-list" aria-label="진행 중인 업무">
-                {inProgress.map((task) => (
-                  <WorkTaskRow key={task.id} task={task} today={today} onOpen={() => setDialog({ open: true, task })} />
-                ))}
-              </ul>
-              {done.length > 0 && (
-                <>
-                  <button type="button" className="carev-wt-done-toggle" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
-                    <Icon icon={showDone ? FiChevronDown : FiChevronRight} size="sm" color="secondary" />
-                    <Text type="supporting" color="secondary">끝낸 업무 {done.length}건</Text>
-                  </button>
-                  {showDone && (
-                    <ul className="carev-wt-list" aria-label="끝낸 업무">
-                      {done.map((task) => (
-                        <WorkTaskRow key={task.id} task={task} today={today} onOpen={() => setDialog({ open: true, task })} />
-                      ))}
-                    </ul>
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </div>
-      )}
+      {isOpen && <div className="carev-chat-rail-section">{listBody}</div>}
 
       {dialogEl}
     </>

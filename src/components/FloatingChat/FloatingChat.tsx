@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { Client, IMessage } from "@stomp/stompjs";
 import { motion, AnimatePresence } from "framer-motion";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { Icon } from "@astryxdesign/core/Icon";
+import { FiChevronsRight } from "react-icons/fi";
 import { Card } from "@astryxdesign/core/Card";
 import { Badge } from "@astryxdesign/core/Badge";
 import { ChatRoom, ChatMessage, WebSocketMessage } from "./floatingChatTypes";
@@ -22,6 +25,7 @@ import { useOrgPresenceStore, sortMembersByPresence } from '@/lib/orgPresenceSto
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import { OPEN_CHAT_ROOM_EVENT, requestNotificationsRefresh, setViewingChatRoom } from '@/lib/alertBus';
 import { duration, easeStandard } from '@/theme/motion';
+import { useChatDockCollapse, useChatDockSlot } from '@/lib/chatDock';
 
 
 type ChatView = "rooms" | "messages";
@@ -67,8 +71,21 @@ function saveFabPos(pos: FabPos): void {
     }
 }
 
-export function FloatingChat() {
+interface FloatingChatProps {
+    /**
+     * 대시보드(2026-12-01 숲속 그림) — 오른쪽 패널이 자리를 내놓으면 말풍선 대신 그 자리에 붙어 그린다.
+     * 자리가 없으면(좁은 화면·패널 접힘) 평소처럼 말풍선이다. 같은 창 한 벌이라 고른 방·소켓이 이어진다.
+     */
+    dockable?: boolean;
+}
+
+export function FloatingChat({ dockable = false }: FloatingChatProps) {
     const [isOpen, setIsOpen] = useState(false);
+    const dockSlot = useChatDockSlot();
+    const collapseDock = useChatDockCollapse();
+    const docked = dockable && !!dockSlot;
+    /** 지금 대화 창이 화면에 보이는가 — 붙어 있으면 늘 보인다. 말풍선의 여닫힘(isOpen)은 따로 남겨 둔다 */
+    const isShown = docked || isOpen;
     /** 끌어서 옮긴 자리(오른쪽·아래에서 떨어진 px). null이면 CSS 기본 자리 */
     const [fabPos, setFabPos] = useState<FabPos | null>(null);
     const rootRef = useRef<HTMLDivElement | null>(null);
@@ -115,7 +132,7 @@ export function FloatingChat() {
     const roomsRef = useRef<ChatRoom[]>([]);
 
     useEffect(() => { selectedRoomIdRef.current = selectedRoomId; }, [selectedRoomId]);
-    useEffect(() => { isOpenRef.current = isOpen; }, [isOpen]);
+    useEffect(() => { isOpenRef.current = isShown; }, [isShown]);
     useEffect(() => { roomsRef.current = rooms; }, [rooms]);
 
     const [companyId] = useState(() => typeof window !== "undefined" ? localStorage.getItem("companyId") : null);
@@ -273,9 +290,9 @@ export function FloatingChat() {
      * 이미 받았거나 받는 중이면 load()가 알아서 넘기므로 여러 번 불러도 된다.
      */
     useEffect(() => {
-        if (!isOpen || !companyId) return;
+        if (!isShown || !companyId) return;
         loadOrgPresence(companyId);
-    }, [isOpen, companyId, loadOrgPresence]);
+    }, [isShown, companyId, loadOrgPresence]);
 
     const retryLoadMembers = useCallback(() => {
         if (companyId) loadOrgPresence(companyId, { force: true });
@@ -518,8 +535,8 @@ export function FloatingChat() {
 
     // 지금 펼쳐 보고 있는 방 — 알림 카드가 이 방의 새 메시지는 띄우지 않는다
     useEffect(() => {
-        setViewingChatRoom("floating", isOpen && currentView === "messages" ? selectedRoomId : null);
-    }, [isOpen, currentView, selectedRoomId]);
+        setViewingChatRoom("floating", isShown && currentView === "messages" ? selectedRoomId : null);
+    }, [isShown, currentView, selectedRoomId]);
     useEffect(() => () => setViewingChatRoom("floating", null), []);
 
     const [pendingJump, setPendingJump] = useState<{ roomId: number; messageId: number } | null>(null);
@@ -684,6 +701,92 @@ export function FloatingChat() {
 
     const selectedRoom = rooms.find(r => r.id === selectedRoomId);
 
+    // 방 목록 ↔ 대화 — 떠 있는 창과 대시보드에 붙은 칸이 같은 내용을 그린다
+    const panelViews = (
+        <AnimatePresence initial={false}>
+            {currentView === "rooms" ? (
+                <motion.div
+                    key="rooms"
+                    initial={{ y: 6, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ duration: 0.2, ease: easeStandard }}
+                    style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}
+                >
+                    <FloatingChatRoomList
+                        rooms={rooms}
+                        isLoadingRooms={isLoadingRooms}
+                        isConnected={isConnected}
+                        authExhausted={authExhausted}
+                        connectionIsStale={connectionIsStale}
+                        onSelectRoom={handleSelectRoom}
+                        listTab={listTab}
+                        onListTabChange={setListTab}
+                        members={sortedMembers}
+                        onlineUserIds={onlineUserIds}
+                        membersStatus={membersStatus}
+                        onRetryLoadMembers={retryLoadMembers}
+                        myName={userName}
+                        myProfileImageUrl={myProfileImageUrl}
+                        isOpeningDirect={isOpeningDirect}
+                        onSelectMember={openDirectChat}
+                        directError={directError}
+                        onDismissDirectError={() => setDirectError(null)}
+                        isDocked={docked}
+                        headerEnd={docked && collapseDock ? (
+                            <IconButton
+                                label="패널 접기"
+                                tooltip="접기"
+                                variant="ghost"
+                                size="sm"
+                                icon={<Icon icon={FiChevronsRight} size="sm" />}
+                                onClick={collapseDock}
+                            />
+                        ) : undefined}
+                    />
+                </motion.div>
+            ) : (
+                <motion.div
+                    key="messages"
+                    initial={{ y: 6, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ duration: 0.2, ease: easeStandard }}
+                    style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}
+                >
+                    <FloatingChatMessages
+                        roomId={selectedRoomId!}
+                        roomName={selectedRoom?.name || "채팅방"}
+                        roomAvatars={selectedRoom?.avatars}
+                        participantCount={selectedRoom?.participantCount || 0}
+                        messages={messages}
+                        isLoadingMessages={isLoadingMessages}
+                        isSendingMessage={false}
+                        userId={userId}
+                        messageInput={messageInput}
+                        onMessageInputChange={setMessageInput}
+                        onBack={handleBack}
+                        onSendMessage={sendMessage}
+                        onRetryMessage={retry}
+                        onDiscardMessage={discard}
+                        onMessagesUpdate={setMessages}
+                        onPrependOlder={(older) => setMessages(prev => prependUniqueMessages(prev, older))}
+                        onJumpedChange={handleJumpedChange}
+                        jumpToMessageRequest={pendingJump && pendingJump.roomId === selectedRoomId ? pendingJump.messageId : null}
+                        onJumpRequestHandled={() => setPendingJump(null)}
+                    />
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+
+    // 대시보드 오른쪽 칸에 붙어 있다 — 말풍선 단추 없이 그 자리를 꽉 채운다(테두리는 패널의 왼쪽 선이 맡는다)
+    if (docked && dockSlot) {
+        // 떠 있는 창의 Card(둥근 모서리·테두리·그림자) 대신 평평한 판 — 패널 안에 카드가 한 겹 더 생기지 않게
+        return createPortal(
+            <div className="carev-fchat-docked">{panelViews}</div>,
+            dockSlot,
+        );
+    }
+
     return (
         // 자리는 carev-fchat-root가 정한다 — 오른쪽 패널이 떠 있으면 그 왼쪽 옆으로 비켜 선다
         // (원장 그림 2026-10-22: 채팅 말풍선은 패널과 안 겹치게 옆에)
@@ -716,68 +819,7 @@ export function FloatingChat() {
                                 flexDirection: "column",
                             }}
                         >
-                            <AnimatePresence initial={false}>
-                                {currentView === "rooms" ? (
-                                    <motion.div
-                                        key="rooms"
-                                        initial={{ y: 6, opacity: 0 }}
-                                        animate={{ y: 0, opacity: 1 }}
-                                        transition={{ duration: 0.2, ease: easeStandard }}
-                                        style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}
-                                    >
-                                        <FloatingChatRoomList
-                                            rooms={rooms}
-                                            isLoadingRooms={isLoadingRooms}
-                                            isConnected={isConnected}
-                                            authExhausted={authExhausted}
-                                            connectionIsStale={connectionIsStale}
-                                            onSelectRoom={handleSelectRoom}
-                                            listTab={listTab}
-                                            onListTabChange={setListTab}
-                                            members={sortedMembers}
-                                            onlineUserIds={onlineUserIds}
-                                            membersStatus={membersStatus}
-                                            onRetryLoadMembers={retryLoadMembers}
-                                            myName={userName}
-                                            myProfileImageUrl={myProfileImageUrl}
-                                            isOpeningDirect={isOpeningDirect}
-                                            onSelectMember={openDirectChat}
-                                            directError={directError}
-                                            onDismissDirectError={() => setDirectError(null)}
-                                        />
-                                    </motion.div>
-                                ) : (
-                                    <motion.div
-                                        key="messages"
-                                        initial={{ y: 6, opacity: 0 }}
-                                        animate={{ y: 0, opacity: 1 }}
-                                        transition={{ duration: 0.2, ease: easeStandard }}
-                                        style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}
-                                    >
-                                        <FloatingChatMessages
-                                            roomId={selectedRoomId!}
-                                            roomName={selectedRoom?.name || "채팅방"}
-                                            roomAvatars={selectedRoom?.avatars}
-                                            participantCount={selectedRoom?.participantCount || 0}
-                                            messages={messages}
-                                            isLoadingMessages={isLoadingMessages}
-                                            isSendingMessage={false}
-                                            userId={userId}
-                                            messageInput={messageInput}
-                                            onMessageInputChange={setMessageInput}
-                                            onBack={handleBack}
-                                            onSendMessage={sendMessage}
-                                            onRetryMessage={retry}
-                                            onDiscardMessage={discard}
-                                            onMessagesUpdate={setMessages}
-                                            onPrependOlder={(older) => setMessages(prev => prependUniqueMessages(prev, older))}
-                                            onJumpedChange={handleJumpedChange}
-                                            jumpToMessageRequest={pendingJump && pendingJump.roomId === selectedRoomId ? pendingJump.messageId : null}
-                                            onJumpRequestHandled={() => setPendingJump(null)}
-                                        />
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
+                            {panelViews}
                         </Card>
                     </motion.div>
                 )}
