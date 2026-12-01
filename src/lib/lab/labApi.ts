@@ -7,6 +7,12 @@
 import { authorizedFetch } from '../apiService';
 import { redactDeep, rememberElderNames, rememberStaffNames, replaceNames } from './nameRedaction.ts';
 import type {
+  AttendDay,
+  AttendSettings,
+  AttendSettingsInput,
+  HomeRow,
+  TripDetail,
+  VehicleQr,
   CareRecordForm,
   CareRecordFormView,
   FacilityItemCode,
@@ -200,7 +206,7 @@ import type {
   VaccinationQuery,
 } from './labTypes.ts';
 
-const LAB = '/api/v1/lab';
+export const LAB = '/api/v1/lab';
 const LAB_AI = '/api/v1/lab-ai';
 
 export class LabApiError extends Error {
@@ -218,7 +224,7 @@ const GENERIC_ERROR = /^API 오류:/;
 /** 실험실 기록이 저장·삭제되면 이 이름의 이벤트를 보낸다 — "오늘 확인할 것" 카드가 낡은 숫자를 남기지 않게 다시 불러오는 신호다. */
 export const LAB_CHANGED_EVENT = 'carev:lab-changed';
 
-async function request<T>(path: string, init: RequestInit | undefined, fallback: string): Promise<T> {
+export async function request<T>(path: string, init: RequestInit | undefined, fallback: string): Promise<T> {
   try {
     const result = (await authorizedFetch(path, init)) as T;
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -231,11 +237,11 @@ async function request<T>(path: string, init: RequestInit | undefined, fallback:
   }
 }
 
-function json(method: 'POST' | 'PUT', body: unknown): RequestInit {
+export function json(method: 'POST' | 'PUT', body: unknown): RequestInit {
   return { method, body: JSON.stringify(body) };
 }
 
-const q = encodeURIComponent;
+export const q = encodeURIComponent;
 
 // ---------- 접근 ----------
 
@@ -1649,4 +1655,49 @@ export function updateFacilityLog(id: number, input: FacilityLogInput): Promise<
 
 export async function deleteFacilityLog(id: number): Promise<void> {
   await request<null>(`${LAB}/facility/logs/${q(String(id))}`, { method: 'DELETE' }, '시설 점검 기록을 삭제하지 못했습니다');
+}
+
+// ---------- 송영 출퇴근 실험(관리자) — /transport-attend/** ----------
+// 기사용 /drive/** 호출은 transportAttendApi.ts에 둔다(같은 프록시를 탄다).
+
+const TA = `${LAB}/transport-attend`;
+
+export function getAttendSettings(): Promise<AttendSettings> {
+  return request<AttendSettings>(`${TA}/settings`, undefined, '송영 출퇴근 설정을 불러오지 못했어요');
+}
+
+export function saveAttendSettings(input: AttendSettingsInput): Promise<AttendSettings> {
+  return request<AttendSettings>(`${TA}/settings`, json('PUT', input), '송영 출퇴근 설정을 저장하지 못했어요');
+}
+
+export function listAttendHomes(): Promise<HomeRow[]> {
+  return request<HomeRow[]>(`${TA}/homes`, undefined, '어르신 댁 목록을 불러오지 못했어요');
+}
+
+export function setAttendHome(elderlyId: number, latitude: number, longitude: number): Promise<HomeRow> {
+  return request<HomeRow>(`${TA}/homes/${q(String(elderlyId))}`, json('PUT', { latitude, longitude }), '어르신 댁 위치를 저장하지 못했어요');
+}
+
+export async function deleteAttendHome(elderlyId: number): Promise<void> {
+  await request<null>(`${TA}/homes/${q(String(elderlyId))}`, { method: 'DELETE' }, '어르신 댁 위치를 지우지 못했어요');
+}
+
+export function listAttendVehicleQrs(): Promise<VehicleQr[]> {
+  return request<VehicleQr[]>(`${TA}/vehicle-qrs`, undefined, '차량 QR을 불러오지 못했어요');
+}
+
+export function reissueAttendVehicleQr(vehicleId: number): Promise<VehicleQr> {
+  return request<VehicleQr>(`${TA}/vehicle-qrs/${q(String(vehicleId))}/reissue`, { method: 'POST' }, '차량 QR을 새로 만들지 못했어요');
+}
+
+export function getAttendDay(date: string): Promise<AttendDay> {
+  return request<AttendDay>(`${TA}/day?date=${q(date)}`, undefined, '그날 기록을 불러오지 못했어요');
+}
+
+export function getAttendTrip(id: number): Promise<TripDetail> {
+  return request<TripDetail>(`${TA}/trips/${q(String(id))}`, undefined, '운행 기록을 불러오지 못했어요');
+}
+
+export function getAttendCheckPhoto(id: number): Promise<{ dataUrl: string }> {
+  return request<{ dataUrl: string }>(`${TA}/checks/${q(String(id))}/photo`, undefined, '사진을 불러오지 못했어요');
 }

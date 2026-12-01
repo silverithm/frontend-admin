@@ -36,6 +36,7 @@ import StaffTrainingLab from '@/components/labRecords/StaffTrainingLab';
 import ElderDocsLab from '@/components/labRecords/ElderDocsLab';
 import MedicalVisitLab from '@/components/labRecords/MedicalVisitLab';
 import TransportLab from '@/components/labRecords/TransportLab';
+import TransportAttendLab from '@/components/transportAttend/TransportAttendLab';
 import VaccinationLab from '@/components/labRecords/VaccinationLab';
 import OutbreakLab from '@/components/labRecords/OutbreakLab';
 import FacilityLedgerLab from '@/components/labPlans/FacilityLedgerLab';
@@ -61,7 +62,7 @@ import RiskAssessmentLab from './RiskAssessmentLab';
 import { readStored, writeStored } from './labFormat';
 import styles from './lab.module.css';
 
-type LabTool = 'care' | 'nursing' | 'program' | 'consult' | 'copay' | 'risk' | 'carePlan' | 'training' | 'eval' | 'meal' | 'safety' | 'payroll' | 'ledger' | 'donation' | 'careEvent' | 'rehab' | 'guardian' | 'community' | 'budget' | 'medication' | 'bath' | 'contract' | 'claimCheck' | 'intake' | 'programPlan' | 'businessPlan' | 'satisfaction' | 'severance' | 'elderDocs' | 'medicalVisit' | 'staffing' | 'committee' | 'staffHr' | 'bankRecon' | 'vaccination' | 'transport' | 'policyDocs' | 'caseMeeting' | 'outbreak' | 'staffWelfare' | 'facilityLedger' | 'dutyLog' | 'facilityDiary' | 'safetyBriefing' | 'cashReceipt';
+type LabTool = 'care' | 'nursing' | 'program' | 'consult' | 'copay' | 'risk' | 'carePlan' | 'training' | 'eval' | 'meal' | 'safety' | 'payroll' | 'ledger' | 'donation' | 'careEvent' | 'rehab' | 'guardian' | 'community' | 'budget' | 'medication' | 'bath' | 'contract' | 'claimCheck' | 'intake' | 'programPlan' | 'businessPlan' | 'satisfaction' | 'severance' | 'elderDocs' | 'medicalVisit' | 'staffing' | 'committee' | 'staffHr' | 'bankRecon' | 'vaccination' | 'transport' | 'transportAttend' | 'policyDocs' | 'caseMeeting' | 'outbreak' | 'staffWelfare' | 'facilityLedger' | 'dutyLog' | 'facilityDiary' | 'safetyBriefing' | 'cashReceipt';
 
 interface ToolGroup {
   id: string;
@@ -104,6 +105,7 @@ const GROUPS: readonly ToolGroup[] = [
       { id: 'committee', label: '운영위원회' },
       { id: 'staffHr', label: '직원 인사' },
       { id: 'transport', label: '송영 일지' },
+      { id: 'transportAttend', label: '송영 출퇴근' },
       { id: 'policyDocs', label: '규정·지침' },
       { id: 'outbreak', label: '감염병 대응' },
       { id: 'staffWelfare', label: '직원 복지' },
@@ -251,6 +253,7 @@ export default function LabHome() {
       {tool === 'bankRecon' && <BankReconLab />}
       {tool === 'vaccination' && <VaccinationLab onOpenContracts={() => choose('contract')} />}
       {tool === 'transport' && <TransportLab />}
+      {tool === 'transportAttend' && <TransportAttendLab />}
       {tool === 'policyDocs' && <PolicyDocsLab />}
       {tool === 'caseMeeting' && <CaseMeetingLab />}
       {tool === 'outbreak' && <OutbreakLab />}

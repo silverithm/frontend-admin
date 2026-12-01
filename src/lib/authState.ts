@@ -24,7 +24,7 @@ export function readAuthState(): AuthState {
  * 로그인 뒤 돌아갈 화면. 외부 주소로 튕겨 나가는 오픈 리다이렉트를 막기 위해
  * 정해 둔 내부 경로만 받는다.
  */
-const ALLOWED_RETURN_PATHS = ['/payment', '/subscription'] as const;
+const ALLOWED_RETURN_PATHS = ['/payment', '/subscription', '/drive'] as const;
 
 export function readReturnPath(search: string): string | null {
     const value = new URLSearchParams(search).get('redirect');

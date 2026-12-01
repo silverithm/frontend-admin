@@ -2549,3 +2549,6 @@ export interface RecordLog {
 }
 
 export type RecordLogInput = Omit<RecordLog, 'id' | 'elderlyName' | 'updatedAt'>;
+
+// 송영 출퇴근 실험의 모양은 transportAttendTypes.ts에 있다. 화면은 거기서 가져다 쓴다.
+export type { AttendDay, AttendSettings, AttendSettingsInput, HomeRow, TripDetail, VehicleQr } from './transportAttendTypes.ts';

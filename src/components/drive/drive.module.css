@@ -1,0 +1,114 @@
+/* 송영 기사 화면(/drive) — 휴대폰 우선. 색·간격·모서리는 토큰, 글자 크기는 Text·Heading이 정한다. */
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-background-muted);
+  padding: var(--spacing-4);
+  padding-bottom: calc(var(--spacing-8) + env(safe-area-inset-bottom, 0px));
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.statusGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-3);
+}
+
+.statusCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-0-5);
+  padding: var(--spacing-3);
+  background: var(--color-background-muted);
+  border-radius: var(--radius-inner);
+  min-width: 0;
+}
+
+.result {
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: flex-start;
+  padding: var(--spacing-3);
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--color-border-green);
+  background: var(--color-background-green);
+  color: var(--color-text-green);
+}
+
+.resultFail {
+  border-color: var(--color-border-red);
+  background: var(--color-background-red);
+  color: var(--color-text-red);
+}
+
+.stopList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stopItem {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.stopItem:first-child {
+  border-top: 0;
+}
+
+.stopText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.hiddenInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.thumb {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: cover;
+  border-radius: var(--radius-inner);
+}

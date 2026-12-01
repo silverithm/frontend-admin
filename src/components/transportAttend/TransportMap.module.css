@@ -1,0 +1,16 @@
+/* 지도 칸 — 색·모서리·간격은 토큰. leaflet 기본 글꼴 크기는 건드리지 않는다. */
+.map {
+  width: 100%;
+  min-height: 200px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  overflow: hidden;
+  background: var(--color-background-muted);
+  /* leaflet 패널(z-index 400~)이 위쪽 고정 막대·대화상자 위로 올라오지 않게 가둔다 */
+  isolation: isolate;
+  position: relative;
+}
+
+.map[data-clickable='true'] {
+  cursor: crosshair;
+}

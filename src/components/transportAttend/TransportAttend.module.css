@@ -1,0 +1,317 @@
+/* 송영 출퇴근 실험실 화면 — 색·간격·모서리는 모두 토큰이다. 글자 크기는 Text 컴포넌트가 정한다. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.fill {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.spacer {
+  margin-inline-start: auto;
+}
+
+/* 날짜 앞뒤로 */
+.dateBar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.dateLabel {
+  min-width: 132px;
+  text-align: center;
+}
+
+/* 지도 | 목록 두 칸. 좁은 화면에서는 위아래로 쌓는다 */
+.twoCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--spacing-4);
+  align-items: start;
+}
+
+.twoColList {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: var(--spacing-4);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .twoCol,
+  .twoColList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-4);
+  border-top: 1px solid var(--color-border);
+  min-width: 0;
+}
+
+.item:first-child {
+  border-top: 0;
+}
+
+.itemFailed {
+  background: var(--color-background-muted);
+  color: var(--color-text-secondary);
+}
+
+.itemMain {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-0-5);
+}
+
+.time {
+  min-width: 44px;
+}
+
+/* 누르면 지도에 그 운행만 보이는 줄 */
+.pick {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 200px;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--spacing-0-5);
+  cursor: pointer;
+  border-radius: var(--radius-inner);
+  padding: var(--spacing-1) var(--spacing-2);
+  margin: calc(var(--spacing-1) * -1) calc(var(--spacing-2) * -1);
+}
+
+.pick:hover {
+  background: var(--color-background-muted);
+}
+
+.pick:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.pick[aria-pressed='true'] {
+  background: var(--color-background-teal);
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  flex: none;
+}
+
+/* 방식 카드 */
+.methodGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--spacing-4);
+  align-items: start;
+}
+
+.methodHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.proCon {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proCon li {
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: baseline;
+}
+
+.proCon li > :first-child {
+  flex: none;
+  min-width: 5.5em;
+  white-space: nowrap;
+}
+
+.pickList {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-inner);
+  padding: var(--spacing-1) var(--spacing-3);
+}
+
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-4);
+  background: var(--color-background-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+}
+
+.urlBox {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.qrBox {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  background: var(--color-background-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-inner);
+  padding: var(--spacing-2);
+}
+
+.qrBox svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.qrGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--spacing-4);
+}
+
+.homeButton {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-4);
+  border-top: 1px solid var(--color-border);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.homeButton:hover {
+  background: var(--color-background-muted);
+}
+
+.homeButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.homeButton[aria-pressed='true'] {
+  background: var(--color-background-teal);
+}
+
+.homeScroll {
+  max-height: 520px;
+  overflow: auto;
+}
+
+.photo {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin-inline: auto;
+  border-radius: var(--radius-inner);
+}
+
+/* ---- 인쇄: 화면에서는 숨기고, 인쇄할 때만 나머지를 가리고 이것만 보인다 ---- */
+.printRoot {
+  display: none;
+}
+
+@media print {
+  .printRoot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8mm;
+    min-height: 260mm;
+    text-align: center;
+    color: var(--color-text-primary);
+    background: var(--color-background-card);
+    font-family: var(--font-family-body);
+  }
+  .printQr {
+    width: 120mm;
+    height: 120mm;
+  }
+  .printQr svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .printEyebrow {
+    margin: 0;
+    font-size: 20pt;
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-secondary);
+  }
+  .printNo {
+    margin: 0;
+    font-size: 54pt;
+    font-weight: var(--font-weight-bold);
+    letter-spacing: -0.02em;
+  }
+  .printNote {
+    margin: 0;
+    font-size: 20pt;
+    font-weight: var(--font-weight-bold);
+  }
+  .printSmall {
+    margin: 0;
+    font-size: 12pt;
+    color: var(--color-text-secondary);
+  }
+}

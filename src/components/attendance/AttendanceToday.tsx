@@ -19,7 +19,7 @@ import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/A
 import { getAttendanceDaily, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import {
-  seoulToday, shiftDate, weekdayOf, toHm, distanceVerdict, methodLabel, scanResultLabel, formatDistance,
+  seoulToday, shiftDate, weekdayOf, toHm, distanceVerdict, methodLabel, isTransportMethod, scanResultLabel, formatDistance,
 } from '@/lib/attendanceDisplay';
 
 interface Props {
@@ -38,6 +38,9 @@ function TimeCell({ time, method, distanceM, radiusM }: { time?: string | null; 
       </HStack>
       {method === 'QR' && distanceM != null && (
         <Text type="supporting" color="secondary">{methodLabel(method)} · {distanceVerdict(distanceM, radiusM)}</Text>
+      )}
+      {isTransportMethod(method) && (
+        <Text type="supporting" color="secondary">송영 · {methodLabel(method)}</Text>
       )}
     </VStack>
   );

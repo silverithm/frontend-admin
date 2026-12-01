@@ -49,7 +49,8 @@ export default function LoginPage() {
     const path = readReturnPath(window.location.search);
     setReturnPath(path);
     // 결제는 관리자만 한다 — 직원 탭이 기억돼 있어도 관리자 탭으로 연다
-    if (path) setLoginType('admin');
+    // 송영 기사 화면(/drive)은 직원 계정으로 들어온다 — 직원 탭을 그대로 둔다
+    if (path && path !== '/drive') setLoginType('admin');
   }, []);
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export default function LoginPage() {
         setFormData(prev => ({ ...prev, email: savedEmail }));
         setRememberEmail(true);
       }
-      if (savedLoginType && !readReturnPath(window.location.search)) {
+      if (savedLoginType && (!readReturnPath(window.location.search) || readReturnPath(window.location.search) === '/drive')) {
         setLoginType(savedLoginType);
       }
     } catch (error) {
@@ -203,7 +204,7 @@ export default function LoginPage() {
 
         // 직원은 직원 전용 페이지로 이동
         localStorage.setItem('loginType', 'employee');
-        router.push('/employee');
+        router.push(returnPath === '/drive' ? '/drive' : '/employee');
       }
     } catch (error) {
       console.error('로그인 오류:', error);

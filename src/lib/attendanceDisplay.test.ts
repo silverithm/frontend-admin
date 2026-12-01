@@ -71,3 +71,17 @@ test('실패 기록 설명과 반경 선택지', () => {
   assert.equal(scanResultLabel('OUT_OF_RANGE'), '장소 밖에서 시도');
   assert.deepEqual([...RADIUS_OPTIONS], [50, 100, 200, 300, 500]);
 });
+
+test('송영 출퇴근 방식 코드 라벨', async () => {
+  const { methodLabel, isTransportMethod } = await import('./attendanceDisplay.ts');
+  assert.equal(methodLabel('T_HOME'), '어르신 댁');
+  assert.equal(methodLabel('T_PHOTO'), '사진');
+  assert.equal(methodLabel('T_FREE'), '송영 담당');
+  assert.equal(methodLabel('T_CAR'), '차량 QR');
+  assert.equal(methodLabel('T_TRIP'), '송영 운행');
+  assert.equal(methodLabel('QR'), 'QR');
+  assert.equal(methodLabel('X'), '');
+  assert.equal(isTransportMethod('T_CAR'), true);
+  assert.equal(isTransportMethod('QR'), false);
+  assert.equal(isTransportMethod(null), false);
+});

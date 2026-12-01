@@ -71,7 +71,20 @@ export function toHm(value: string | null | undefined): string {
 export function methodLabel(method: string | null | undefined): string {
   if (method === 'QR') return 'QR';
   if (method === 'MANUAL') return '직접 입력';
-  return '';
+  return TRANSPORT_METHOD_LABEL[method ?? ''] ?? '';
+}
+
+/** 송영 출퇴근 실험(실험실)이 남기는 방식 코드 — check_in_method 열 길이 10 이하 */
+export const TRANSPORT_METHOD_LABEL: Record<string, string> = {
+  T_HOME: '어르신 댁',
+  T_PHOTO: '사진',
+  T_FREE: '송영 담당',
+  T_CAR: '차량 QR',
+  T_TRIP: '송영 운행',
+};
+
+export function isTransportMethod(method: string | null | undefined): boolean {
+  return !!method && method in TRANSPORT_METHOD_LABEL;
 }
 
 /** 오늘 현황 표의 실패 기록 설명 */
