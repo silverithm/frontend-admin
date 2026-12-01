@@ -93,7 +93,8 @@ export function checkResultSentence(r: CheckResult, ctx: SentenceContext): { ok:
     case 'NO_HOME': return { ok: false, text: '아직 등록된 어르신 댁이 없어요. 어르신 댁 앞에서 "댁 위치 등록"을 먼저 눌러 주세요' };
     case 'LOW_ACCURACY': return { ok: false, text: '휴대폰 위치가 정확하지 않아요. 건물 밖이나 창가에서 잠시 뒤에 다시 눌러 주세요' };
     case 'NO_LOCATION': return { ok: false, text: '위치를 받지 못했어요. 휴대폰 위치를 켜고 다시 눌러 주세요' };
-    case 'BAD_PHOTO': return { ok: false, text: '사진을 읽지 못했어요. 사진을 다시 찍어 보내 주세요' };
+    case 'BAD_PHOTO':
+      return { ok: false, text: r.detail && r.detail.includes('저장') ? '사진을 저장하지 못했어요. 잠시 뒤에 다시 찍어 보내 주세요' : '사진을 읽지 못했어요. 사진을 다시 찍어 보내 주세요' };
     case 'PHOTO_TOO_OLD': return { ok: false, text: '지금 찍은 사진만 쓸 수 있어요. 사진을 새로 찍어 보내 주세요' };
     case 'SITE_NOT_SET': return { ok: false, text: '센터 위치가 아직 정해지지 않았어요. 관리자에게 알려 주세요' };
     case 'OUT_OF_AREA':

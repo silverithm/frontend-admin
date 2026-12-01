@@ -18,6 +18,7 @@ import { getAttendDay, getAttendTrip } from '@/lib/lab/labApi';
 import { ATTEND_METHOD_LABEL, directionLabel, resultReason } from '@/lib/lab/transportAttendText';
 import type { AttendDay, AttendSettings, CheckRow, TripDetail, TripSummary } from '@/lib/lab/transportAttendTypes';
 import { errorText } from '@/components/lab/labFormat';
+import MapLegend from './MapLegend';
 import TransportMapLazy from './TransportMapLazy';
 import { TRIP_COLOR_TOKENS, type MapCheck, type MapHome, type MapTrip } from './mapTypes';
 import AttendPhotoDialog from './AttendPhotoDialog';
@@ -133,7 +134,10 @@ export default function AttendTodayView({ settings }: { settings: AttendSettings
                 </Text>
               </div>
               {hasMapContent ? (
-                <TransportMapLazy center={mapCenter} homes={mapHomes} trips={mapTrips} checks={mapChecks} fitKey={`${date}:${selectedTrip ?? 'all'}:${Object.keys(details).length}`} ariaLabel="송영 출퇴근 지도" height={380} />
+                <>
+                  <TransportMapLazy center={mapCenter} homes={mapHomes} trips={mapTrips} checks={mapChecks} fitKey={`${date}:${selectedTrip ?? 'all'}:${Object.keys(details).length}`} ariaLabel="송영 출퇴근 지도" height={380} />
+                  <MapLegend items={['center', 'home', 'trip', 'checkOk', 'checkFail']} />
+                </>
               ) : (
                 <EmptyState isCompact title="지도에 보여 줄 위치가 없어요" description="센터 위치나 어르신 댁이 정해지면 여기에 나와요." />
               )}
@@ -199,7 +203,8 @@ function CheckLine({ row, onPhoto }: { row: CheckRow; onPhoto: () => void }) {
   const tripMark = row.result === 'TRIP_START' ? '송영 출발' : row.result === 'TRIP_END' ? '송영 끝' : null;
   const chip = tripMark ?? (row.mode === 'IN' ? '출근' : '퇴근');
   const reason = failed ? `안 됨 · ${resultReason(row.result)}` : already ? resultReason(row.result) : '';
-  const dist = row.distanceM != null && !(row.detail ?? '').includes(formatDistance(row.distanceM)) ? formatDistance(row.distanceM) : '';
+  // 서버 detail에 거리가 이미 들어 있으면(예: '센터에서 14.2km') 다시 붙이지 않는다
+  const dist = row.distanceM != null && !row.detail ? formatDistance(row.distanceM) : '';
   const meta = [reason, row.detail, dist, row.locationSource === 'PHOTO' ? '사진 위치' : ''].filter(Boolean).join(' · ');
   return (
     <li className={`${styles.item} ${muted ? styles.itemFailed : ''}`}>

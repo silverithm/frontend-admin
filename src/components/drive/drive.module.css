@@ -66,6 +66,21 @@
   color: var(--color-text-green);
 }
 
+.resultAsk {
+  flex-direction: column;
+  align-items: stretch;
+  border-color: var(--color-border);
+  background: var(--color-background-muted);
+  color: var(--color-text-primary);
+}
+
+/* 퇴근 확인 — 두 단추를 반씩 나눠 엄지로 누르기 쉽게 */
+.askActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-2);
+}
+
 .resultFail {
   border-color: var(--color-border-red);
   background: var(--color-background-red);

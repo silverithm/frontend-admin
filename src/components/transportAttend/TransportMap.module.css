@@ -21,3 +21,60 @@
     height: 300px !important;
   }
 }
+
+/* 범례 — 지도 아래 한 줄, 좁으면 줄을 바꾼다 */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1-5);
+}
+
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-text-secondary);
+}
+
+.swatch[data-kind='center'] {
+  background: var(--color-accent);
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.swatch[data-kind='home'] {
+  width: 10px;
+  height: 10px;
+  background: var(--color-text-secondary);
+}
+
+.swatch[data-kind='selectedHome'] {
+  background: var(--color-text-secondary);
+  border: 2px solid var(--color-text-primary);
+}
+
+.swatch[data-kind='checkOk'] {
+  background: var(--color-accent);
+}
+
+.swatch[data-kind='checkFail'] {
+  background: var(--color-text-red);
+  opacity: 0.7;
+}
+
+.swatch[data-kind='trip'] {
+  width: 20px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--color-text-teal) 0 50%, var(--color-text-blue) 50% 100%);
+}

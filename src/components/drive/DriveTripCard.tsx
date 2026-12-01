@@ -106,7 +106,7 @@ function StartTrip({ me, reload, onNote, note }: Props) {
         <div className={styles.head}>
           <Heading level={3}>송영 출발</Heading>
         </div>
-        <SegmentedControl label="방향" value={direction} onChange={(v) => v && setDirection(v as 'PICKUP' | 'DROPOFF')}>
+        <SegmentedControl label="방향" layout="fill" value={direction} onChange={(v) => v && setDirection(v as 'PICKUP' | 'DROPOFF')}>
           <SegmentedControlItem value="PICKUP" label="등원" />
           <SegmentedControlItem value="DROPOFF" label="하원" />
         </SegmentedControl>

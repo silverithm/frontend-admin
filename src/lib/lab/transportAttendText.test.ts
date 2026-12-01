@@ -64,3 +64,8 @@ test('송영 출발·끝 결과는 성공으로 본다', () => {
   assert.equal(checkResultSentence({ ...base, result: 'TRIP_END', time: '09:10' }, ctx).ok, true);
   assert.equal(resultReason('ALREADY_IN'), '이미 출근해 있었어요');
 });
+
+test('사진 저장 실패는 따로 알려 준다', () => {
+  assert.match(checkResultSentence({ ...base, result: 'BAD_PHOTO', detail: '사진을 저장하지 못했어요' }, ctx).text, /저장하지 못했어요/);
+  assert.match(checkResultSentence({ ...base, result: 'BAD_PHOTO' }, ctx).text, /읽지 못했어요/);
+});

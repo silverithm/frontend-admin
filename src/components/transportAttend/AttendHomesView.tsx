@@ -16,6 +16,7 @@ import { errorText } from '@/components/lab/labFormat';
 import { useRecordsLoader } from '@/components/labRecords/useRecordsLoader';
 import { deleteAttendHome, listAttendHomes, setAttendHome } from '@/lib/lab/labApi';
 import type { AttendSettings, HomeRow } from '@/lib/lab/transportAttendTypes';
+import MapLegend from './MapLegend';
 import TransportMapLazy from './TransportMapLazy';
 import type { MapHome } from './mapTypes';
 import styles from './TransportAttend.module.css';
@@ -140,9 +141,10 @@ export default function AttendHomesView({ settings, onChanged }: { settings: Att
               )}
             </div>
             <Text type="supporting" color="secondary">
-              {current ? (current.registered ? '지도에서 다른 자리를 누르면 위치가 바뀌어요.' : '지도에서 댁 자리를 눌러 주세요.') : '왼쪽에서 어르신을 먼저 골라 주세요.'}
+              {current ? (current.registered ? '지도에서 다른 자리를 누르면 위치가 바뀌어요.' : '지도에서 댁 자리를 눌러 주세요.') : '목록에서 어르신을 먼저 골라 주세요.'}
             </Text>
             <TransportMapLazy center={center} homes={mapHomes} fitKey={`homes:${selected ?? 'none'}:${mapHomes.length}`} onMapClick={selected !== null ? (lat, lng) => void place(lat, lng) : undefined} ariaLabel="어르신 댁 지도" height={440} />
+            <MapLegend items={['center', 'home', 'selectedHome']} />
           </div>
         </Card>
       </div>
