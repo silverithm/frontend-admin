@@ -36,6 +36,8 @@ export interface TransportMapProps {
   /** 이 값이 바뀔 때만 내용에 맞춰 화면을 다시 맞춘다 */
   fitKey?: string | number;
   onMapClick?: (lat: number, lng: number) => void;
+  /** 값이 바뀌면 그 자리로 지도를 옮긴다(주소 찾기 결과 등). 같은 자리를 다시 보내려면 새 객체를 넘긴다 */
+  focus?: { at: LatLng } | null;
   height?: number | string;
   ariaLabel: string;
 }

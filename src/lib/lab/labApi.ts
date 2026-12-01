@@ -5,6 +5,7 @@
  * 에러는 서버 JSON의 message를 그대로 Error 메시지로 던진다. 서버가 메시지를 주지 않으면 한국어 기본 문구.
  */
 import { authorizedFetch } from '../apiService';
+import type { GeocodeResult } from './kakaoLocal.ts';
 import { redactDeep, rememberElderNames, rememberStaffNames, replaceNames } from './nameRedaction.ts';
 import type {
   AttendDay,
@@ -1700,4 +1701,20 @@ export function getAttendTrip(id: number): Promise<TripDetail> {
 
 export function getAttendCheckPhoto(id: number): Promise<{ dataUrl: string }> {
   return request<{ dataUrl: string }>(`${TA}/checks/${q(String(id))}/photo`, undefined, '사진을 불러오지 못했어요');
+}
+
+// ---------- 주소 찾기(카카오 로컬, Next 서버 라우트 /api/v1/lab-geocode) ----------
+
+/** 주소 찾기를 쓸 수 있는지(서버에 카카오 키가 있는지). 안 되면 false — 화면은 찾기 칸을 감춘다 */
+export async function geocodeReady(): Promise<boolean> {
+  try {
+    await authorizedFetch('/api/v1/lab-geocode?probe=1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function geocodeAddress(query: string): Promise<GeocodeResult[]> {
+  return request<GeocodeResult[]>(`/api/v1/lab-geocode?q=${q(query)}`, undefined, '주소를 찾지 못했어요');
 }

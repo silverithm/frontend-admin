@@ -1,7 +1,7 @@
 'use client';
 
 /** 어르신 댁 보기 — 위치 등록 목록(검색·등록됨/아직)과 지도. 목록에서 고른 뒤 지도를 누르면 그 자리로 저장한다. */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
@@ -14,10 +14,11 @@ import { Chip, ErrorBanner, LabConfirm, useNotify } from '@/components/lab/LabUi
 import { Loading } from '@/components/Loading';
 import { errorText } from '@/components/lab/labFormat';
 import { useRecordsLoader } from '@/components/labRecords/useRecordsLoader';
-import { deleteAttendHome, listAttendHomes, setAttendHome } from '@/lib/lab/labApi';
+import { deleteAttendHome, geocodeReady, listAttendHomes, setAttendHome } from '@/lib/lab/labApi';
 import type { AttendSettings, HomeRow } from '@/lib/lab/transportAttendTypes';
 import MapLegend from './MapLegend';
 import TransportMapLazy from './TransportMapLazy';
+import AddressSearch from './AddressSearch';
 import type { MapHome } from './mapTypes';
 import styles from './TransportAttend.module.css';
 
@@ -39,6 +40,16 @@ export default function AttendHomesView({ settings, onChanged }: { settings: Att
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // 주소 찾기는 서버에 카카오 키가 있을 때만 보인다
+  const [canSearch, setCanSearch] = useState(false);
+  const [focus, setFocus] = useState<{ at: [number, number] } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void geocodeReady().then((ok) => alive && setCanSearch(ok));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const rows = homes.data;
   const current = rows.find((r) => r.elderlyId === selected) ?? null;
@@ -143,7 +154,17 @@ export default function AttendHomesView({ settings, onChanged }: { settings: Att
             <Text type="supporting" color="secondary">
               {current ? (current.registered ? '지도에서 다른 자리를 누르면 위치가 바뀌어요.' : '지도에서 댁 자리를 눌러 주세요.') : '목록에서 어르신을 먼저 골라 주세요.'}
             </Text>
-            <TransportMapLazy center={center} homes={mapHomes} fitKey={`homes:${selected ?? 'none'}:${mapHomes.length}`} onMapClick={selected !== null ? (lat, lng) => void place(lat, lng) : undefined} ariaLabel="어르신 댁 지도" height={440} />
+            {canSearch && selected !== null && (
+              <AddressSearch
+                key={selected}
+                isDisabled={busy}
+                onPick={(r) => {
+                  setFocus({ at: [r.latitude, r.longitude] });
+                  void place(r.latitude, r.longitude);
+                }}
+              />
+            )}
+            <TransportMapLazy center={center} focus={focus} homes={mapHomes} fitKey={`homes:${selected ?? 'none'}:${mapHomes.length}`} onMapClick={selected !== null ? (lat, lng) => void place(lat, lng) : undefined} ariaLabel="어르신 댁 지도" height={440} />
             <MapLegend items={['center', 'home', 'selectedHome']} />
           </div>
         </Card>
