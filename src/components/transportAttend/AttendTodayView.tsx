@@ -103,7 +103,7 @@ export default function AttendTodayView({ settings }: { settings: AttendSettings
   const hasMapContent = !!mapCenter || mapHomes.length + mapChecks.length + mapTrips.length > 0;
 
   return (
-    <div className={styles.stack}>
+    <div className={`${styles.stack} ${styles.todayRoot}`}>
       <div className={styles.row}>
         <div className={styles.dateBar} role="group" aria-label="날짜 이동">
           <IconButton label="전날" tooltip="전날" variant="ghost" icon={<Icon icon={FiChevronLeft} size="sm" />} onClick={() => setDate((d) => shiftDate(d, -1))} />
@@ -124,42 +124,25 @@ export default function AttendTodayView({ settings }: { settings: AttendSettings
       {loading && !day ? (
         <Loading size="inline" label="그날 기록을 불러오는 중..." />
       ) : day ? (
-        <>
-          <Card padding={4}>
-            <div className={styles.stack}>
-              <div className={styles.row}>
-                <Heading level={3}>지도</Heading>
-                <Text type="supporting" color="secondary">
-                  {center ? `센터 원은 반경 ${formatDistance(center.radiusM)}예요.` : '센터 위치가 아직 없어요. 출퇴근 관리의 장소 설정에서 정해 주세요.'}
-                </Text>
-              </div>
-              {hasMapContent ? (
-                <>
-                  <TransportMapLazy center={mapCenter} homes={mapHomes} trips={mapTrips} checks={mapChecks} fitKey={`${date}:${selectedTrip ?? 'all'}:${Object.keys(details).length}`} ariaLabel="송영 출퇴근 지도" height={380} />
-                  <MapLegend items={['center', 'home', 'trip', 'checkOk', 'checkFail']} />
-                </>
-              ) : (
-                <EmptyState isCompact title="지도에 보여 줄 위치가 없어요" description="센터 위치나 어르신 댁이 정해지면 여기에 나와요." />
-              )}
-            </div>
-          </Card>
-
-          <div className={styles.twoCol}>
-            <Card padding={0}>
-              <div style={{ padding: 'var(--spacing-4) var(--spacing-4) var(--spacing-2)' }}>
-                <Heading level={3}>찍은 기록</Heading>
-              </div>
-              {day.checks.length === 0 ? (
-                <div style={{ padding: 'var(--spacing-4)' }}>
-                  <EmptyState isCompact title="이날 찍은 기록이 없어요" description="기사가 carev.kr/drive에서 출퇴근을 누르면 성공과 실패가 모두 여기 남아요." />
+        <div className={styles.todayGrid}>
+          <div className={styles.todaySide}>
+            <Card padding={4}>
+              <div className={styles.stack}>
+                <div className={styles.row}>
+                  <Heading level={3}>지도</Heading>
+                  <Text type="supporting" color="secondary">
+                    {center ? `센터 원은 반경 ${formatDistance(center.radiusM)}예요.` : '센터 위치가 아직 없어요. 출퇴근 관리의 장소 설정에서 정해 주세요.'}
+                  </Text>
                 </div>
-              ) : (
-                <ul className={styles.list}>
-                  {day.checks.map((c) => (
-                    <CheckLine key={c.id} row={c} onPhoto={() => setPhotoFor(c)} />
-                  ))}
-                </ul>
-              )}
+                {hasMapContent ? (
+                  <>
+                    <TransportMapLazy center={mapCenter} homes={mapHomes} trips={mapTrips} checks={mapChecks} fitKey={`${date}:${selectedTrip ?? 'all'}:${Object.keys(details).length}`} ariaLabel="송영 출퇴근 지도" height={380} />
+                    <MapLegend items={['center', 'home', 'trip', 'checkOk', 'checkFail']} />
+                  </>
+                ) : (
+                  <EmptyState isCompact title="지도에 보여 줄 위치가 없어요" description="센터 위치나 어르신 댁이 정해지면 여기에 나와요." />
+                )}
+              </div>
             </Card>
 
             <Card padding={0}>
@@ -186,7 +169,26 @@ export default function AttendTodayView({ settings }: { settings: AttendSettings
               )}
             </Card>
           </div>
-        </>
+
+          <div className={styles.todayRecords}>
+            <Card padding={0}>
+              <div style={{ padding: 'var(--spacing-4) var(--spacing-4) var(--spacing-2)' }}>
+                <Heading level={3}>찍은 기록</Heading>
+              </div>
+              {day.checks.length === 0 ? (
+                <div style={{ padding: 'var(--spacing-4)' }}>
+                  <EmptyState isCompact title="이날 찍은 기록이 없어요" description="기사가 carev.kr/drive에서 출퇴근을 누르면 성공과 실패가 모두 여기 남아요." />
+                </div>
+              ) : (
+                <ul className={styles.list}>
+                  {day.checks.map((c) => (
+                    <CheckLine key={c.id} row={c} onPhoto={() => setPhotoFor(c)} />
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+        </div>
       ) : null}
 
       {photoFor && <AttendPhotoDialog check={photoFor} onClose={() => setPhotoFor(null)} />}

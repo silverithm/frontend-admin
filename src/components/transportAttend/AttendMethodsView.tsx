@@ -22,7 +22,8 @@ import { sanitizeQrSvg } from '@/lib/qrSvg';
 import QrPrint, { type QrPrintJob } from './QrPrint';
 import styles from './TransportAttend.module.css';
 
-const ORDER: AttendMethod[] = ['HOME', 'PHOTO', 'FREE', 'VEHICLE_QR', 'TRIP'];
+// 기사 화면과 같은 순서 — 송영 출발·끝, 어르신 댁, 차량 QR, 사진, 송영 담당
+const ORDER: AttendMethod[] = ['TRIP', 'HOME', 'VEHICLE_QR', 'PHOTO', 'FREE'];
 const ON_KEY: Record<AttendMethod, keyof AttendSettingsInput> = { HOME: 'homeOn', PHOTO: 'photoOn', FREE: 'freeOn', VEHICLE_QR: 'vehicleQrOn', TRIP: 'tripOn' };
 
 function toInput(s: AttendSettings): AttendSettingsInput {
@@ -73,37 +74,41 @@ export default function AttendMethodsView({ settings, onSaved }: { settings: Att
 
       <div className={styles.methodGrid}>
         {ORDER.map((m) => (
-          <MethodCard key={m} method={m} settings={settings} draft={draft} set={set} />
-        ))}
-      </div>
-
-      <Card padding={4}>
-        <div className={styles.stack}>
-          <div>
-            <Heading level={3}>기사 화면 주소</Heading>
-            <Text type="supporting" color="secondary">송영 기사가 휴대폰으로 이 주소를 열어요. 직원 계정으로 로그인하면 써요.</Text>
+          <div key={m} className={styles.methodItem}>
+            <MethodCard method={m} settings={settings} draft={draft} set={set} />
           </div>
-          <div className={styles.urlBox}>
-            <div className={styles.qrBox} role="img" aria-label="기사 화면 QR">
-              {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} style={{ width: '100%', height: '100%' }} /> : null}
-            </div>
-            <div className={styles.fill}>
-              <Text type="label">{settings.driveUrl}</Text>
-              <div className={styles.row} style={{ marginTop: 'var(--spacing-2)' }}>
-                <Button label="주소 복사" size="sm" variant="secondary" icon={<Icon icon={FiCopy} size="sm" />} onClick={() => void copyUrl()} />
-                <Button
-                  label="QR 인쇄"
-                  size="sm"
-                  variant="secondary"
-                  icon={<Icon icon={FiPrinter} size="sm" />}
-                  isDisabled={!svg}
-                  onClick={() => setPrint({ key: Date.now(), eyebrow: '송영 기사님', title: '송영 출퇴근', qrSvg: settings.driveQrSvg, note: '휴대폰 카메라로 찍고 로그인하세요', small: settings.driveUrl })}
-                />
+        ))}
+        {/* 기사 화면 주소도 같은 단에 넣어 오른쪽 아래가 비지 않게 */}
+        <div className={styles.methodItem}>
+          <Card padding={4}>
+            <div className={styles.stack}>
+              <div>
+                <Heading level={3}>기사 화면 주소</Heading>
+                <Text type="supporting" color="secondary">송영 기사가 휴대폰으로 이 주소를 열어요. 직원 계정으로 로그인하면 써요.</Text>
+              </div>
+              <div className={styles.urlBox}>
+                <div className={styles.qrBox} role="img" aria-label="기사 화면 QR">
+                  {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} style={{ width: '100%', height: '100%' }} /> : null}
+                </div>
+                <div className={styles.fill}>
+                  <Text type="label">{settings.driveUrl}</Text>
+                  <div className={styles.row} style={{ marginTop: 'var(--spacing-2)' }}>
+                    <Button label="주소 복사" size="sm" variant="secondary" icon={<Icon icon={FiCopy} size="sm" />} onClick={() => void copyUrl()} />
+                    <Button
+                      label="QR 인쇄"
+                      size="sm"
+                      variant="secondary"
+                      icon={<Icon icon={FiPrinter} size="sm" />}
+                      isDisabled={!svg}
+                      onClick={() => setPrint({ key: Date.now(), eyebrow: '송영 기사님', title: '송영 출퇴근', qrSvg: settings.driveQrSvg, note: '휴대폰 카메라로 찍고 로그인하세요', small: settings.driveUrl })}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          </Card>
         </div>
-      </Card>
+      </div>
 
       <div className={styles.saveBar}>
         <Button label="저장" variant="primary" onClick={() => void save()} isLoading={saving} isDisabled={!dirty} />

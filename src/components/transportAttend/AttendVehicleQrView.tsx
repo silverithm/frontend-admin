@@ -97,18 +97,22 @@ export default function AttendVehicleQrView({ settings }: { settings: AttendSett
             const svg = sanitizeQrSvg(v.qrSvg);
             return (
               <Card key={v.vehicleId} padding={4}>
-                <div className={styles.stack}>
-                  <div className={styles.row}>
-                    <Heading level={3}>{v.vehicleNo}</Heading>
-                    {!v.active && <Badge variant="neutral" label="운행 안 함" />}
-                  </div>
-                  {v.label && <Text type="supporting" color="secondary">{v.label}</Text>}
-                  <div className={styles.qrBox} style={{ width: 160, height: 160 }} role="img" aria-label={`${v.vehicleNo} 차량 QR`}>
+                <div className={styles.qrCard}>
+                  <div className={styles.qrBox} role="img" aria-label={`${v.vehicleNo} 차량 QR`}>
                     {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} style={{ width: '100%', height: '100%' }} /> : <Text type="supporting" color="secondary">QR을 만들지 못했어요</Text>}
                   </div>
-                  <div className={styles.row}>
-                    <Button label="인쇄" size="sm" variant="secondary" icon={<Icon icon={FiPrinter} size="sm" />} isDisabled={!svg} onClick={() => printOne(v)} />
-                    <Button label="새로 만들기" size="sm" variant="ghost" icon={<Icon icon={FiRefreshCw} size="sm" />} onClick={() => setReissueFor(v)} />
+                  <div className={`${styles.stack} ${styles.fill}`}>
+                    <div>
+                      <div className={styles.row}>
+                        <Heading level={3}>{v.vehicleNo}</Heading>
+                        {!v.active && <Badge variant="neutral" label="운행 안 함" />}
+                      </div>
+                      {v.label && <Text type="supporting" color="secondary">{v.label}</Text>}
+                    </div>
+                    <div className={styles.row}>
+                      <Button label="인쇄" size="sm" variant="secondary" icon={<Icon icon={FiPrinter} size="sm" />} isDisabled={!svg} onClick={() => printOne(v)} />
+                      <Button label="새로 만들기" size="sm" variant="ghost" icon={<Icon icon={FiRefreshCw} size="sm" />} onClick={() => setReissueFor(v)} />
+                    </div>
                   </div>
                 </div>
               </Card>

@@ -50,7 +50,45 @@
   display: grid;
   grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
   gap: var(--spacing-4);
-  align-items: start;
+  /* 목록 칸이 지도 칸 높이에 맞춰 늘어나 아래에 빈 땅이 남지 않게 한다 */
+  align-items: stretch;
+}
+
+/* 오늘 — 넓으면 왼쪽 찍은 기록, 오른쪽 지도·송영 운행. 좁으면 지도부터 위아래로 */
+.todayRoot {
+  container-type: inline-size;
+}
+
+.todayGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-4);
+}
+
+.todaySide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  min-width: 0;
+}
+
+@container (min-width: 860px) {
+  .todayGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'records side';
+    align-items: start;
+  }
+
+  .todayRecords {
+    grid-area: records;
+  }
+
+  /* 기록을 내려 읽어도 지도가 옆에 남아 있게 */
+  .todaySide {
+    grid-area: side;
+    position: sticky;
+    top: var(--spacing-4);
+  }
 }
 
 @media (max-width: 900px) {
@@ -137,12 +175,17 @@
   flex: none;
 }
 
-/* 방식 카드 */
+/* 방식 카드 — 키가 다른 카드들이 줄마다 빈칸을 남기지 않게 단(column)으로 흘려 담는다 */
 .methodGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--spacing-4);
-  align-items: start;
+  columns: 300px 3;
+  column-gap: var(--spacing-4);
+  /* 마지막 카드의 아래 여백이 .stack 간격과 겹치지 않게 */
+  margin-block-end: calc(var(--spacing-4) * -1);
+}
+
+.methodItem {
+  break-inside: avoid;
+  margin-block-end: var(--spacing-4);
 }
 
 .methodHead {
@@ -199,6 +242,7 @@
 
 .urlBox {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-3);
   min-width: 0;
@@ -222,8 +266,16 @@
 
 .qrGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
   gap: var(--spacing-4);
+}
+
+/* 차량 QR 카드 — QR 옆에 차량번호·단추를 두어 세로로 길어지지 않게 */
+.qrCard {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  min-width: 0;
 }
 
 .homeButton {
@@ -252,9 +304,28 @@
   background: var(--color-background-teal);
 }
 
+.homeListCol {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* 넓은 화면: 목록은 지도 칸 높이만큼만 차지하고 그 안에서 스크롤한다(contain: size — 82명이어도 줄이 늘어나지 않게) */
 .homeScroll {
-  max-height: 520px;
+  flex: 1 1 0;
+  min-height: 240px;
   overflow: auto;
+  contain: size;
+}
+
+/* 좁은 화면: 지도가 너무 멀어지지 않게 목록 높이를 줄인다 */
+@media (max-width: 900px) {
+  .homeScroll {
+    flex: none;
+    contain: none;
+    max-height: 360px;
+  }
 }
 
 .photo {

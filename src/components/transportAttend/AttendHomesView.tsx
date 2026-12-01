@@ -108,37 +108,39 @@ export default function AttendHomesView({ settings, onChanged }: { settings: Att
       </Text>
 
       <div className={styles.twoColList}>
-        <Card padding={0}>
-          <div className={styles.stack} style={{ padding: 'var(--spacing-3) var(--spacing-4)' }}>
-            {/* 검색칸은 줄을 꽉 채운다 */}
-            <TextInput label="어르신 찾기" isLabelHidden placeholder="어르신 이름으로 찾기" value={query} onChange={setQuery} />
-            <SegmentedControl label="등록 상태" value={filter} onChange={(v) => v && setFilter(v as Filter)}>
-              <SegmentedControlItem value="ALL" label="전체" />
-              <SegmentedControlItem value="DONE" label={`등록됨 ${done}`} />
-              <SegmentedControlItem value="TODO" label={`아직 ${rows.length - done}`} />
-            </SegmentedControl>
+        <Card padding={0} height="100%">
+          <div className={styles.homeListCol}>
+            <div className={styles.stack} style={{ padding: 'var(--spacing-3) var(--spacing-4)' }}>
+              {/* 검색칸은 줄을 꽉 채운다 */}
+              <TextInput label="어르신 찾기" isLabelHidden placeholder="어르신 이름으로 찾기" value={query} onChange={setQuery} />
+              <SegmentedControl label="등록 상태" value={filter} onChange={(v) => v && setFilter(v as Filter)}>
+                <SegmentedControlItem value="ALL" label="전체" />
+                <SegmentedControlItem value="DONE" label={`등록됨 ${done}`} />
+                <SegmentedControlItem value="TODO" label={`아직 ${rows.length - done}`} />
+              </SegmentedControl>
+            </div>
+            {homes.isLoading && rows.length === 0 ? (
+              <div style={{ padding: 'var(--spacing-4)' }}>
+                <Loading size="inline" label="불러오는 중..." />
+              </div>
+            ) : shown.length === 0 ? (
+              <div style={{ padding: 'var(--spacing-4)' }}>
+                <EmptyState isCompact title="맞는 어르신이 없어요" description="이름이나 등록 상태를 바꿔 보세요." />
+              </div>
+            ) : (
+              <div className={styles.homeScroll}>
+                {shown.map((r) => (
+                  <button key={r.elderlyId} type="button" className={styles.homeButton} aria-pressed={selected === r.elderlyId} onClick={() => setSelected((cur) => (cur === r.elderlyId ? null : r.elderlyId))}>
+                    <span className={styles.itemMain}>
+                      <Text type="label">{r.elderlyName}</Text>
+                      <Text type="supporting" color="secondary">{whenText(r)}</Text>
+                    </span>
+                    <Chip tone={r.registered ? 'ok' : 'neutral'} label={r.registered ? '등록됨' : '아직'} />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {homes.isLoading && rows.length === 0 ? (
-            <div style={{ padding: 'var(--spacing-4)' }}>
-              <Loading size="inline" label="불러오는 중..." />
-            </div>
-          ) : shown.length === 0 ? (
-            <div style={{ padding: 'var(--spacing-4)' }}>
-              <EmptyState isCompact title="맞는 어르신이 없어요" description="이름이나 등록 상태를 바꿔 보세요." />
-            </div>
-          ) : (
-            <div className={styles.homeScroll}>
-              {shown.map((r) => (
-                <button key={r.elderlyId} type="button" className={styles.homeButton} aria-pressed={selected === r.elderlyId} onClick={() => setSelected((cur) => (cur === r.elderlyId ? null : r.elderlyId))}>
-                  <span className={styles.itemMain}>
-                    <Text type="label">{r.elderlyName}</Text>
-                    <Text type="supporting" color="secondary">{whenText(r)}</Text>
-                  </span>
-                  <Chip tone={r.registered ? 'ok' : 'neutral'} label={r.registered ? '등록됨' : '아직'} />
-                </button>
-              ))}
-            </div>
-          )}
         </Card>
 
         <Card padding={4}>
