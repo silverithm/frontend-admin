@@ -47,7 +47,9 @@ export function resultReason(code: string): string {
   switch (code) {
     case 'CHECK_IN': return '출근 기록됨';
     case 'CHECK_OUT': return '퇴근 기록됨';
-    case 'ALREADY_IN': return '이미 출근해서 그대로 둠';
+    case 'TRIP_START': return '송영 출발 기록됨';
+    case 'TRIP_END': return '송영 끝 기록됨';
+    case 'ALREADY_IN': return '이미 출근해 있었어요';
     case 'NO_HOME': return '등록된 어르신 댁이 없음';
     case 'OUT_OF_RANGE': return '어르신 댁에서 멀리 떨어짐';
     case 'LOW_ACCURACY': return '휴대폰 위치가 부정확함';
@@ -64,7 +66,7 @@ export function resultReason(code: string): string {
 }
 
 export function isSuccessCode(code: string): boolean {
-  return code === 'CHECK_IN' || code === 'CHECK_OUT';
+  return code === 'CHECK_IN' || code === 'CHECK_OUT' || code === 'TRIP_START' || code === 'TRIP_END';
 }
 
 interface SentenceContext {
@@ -78,6 +80,8 @@ export function checkResultSentence(r: CheckResult, ctx: SentenceContext): { ok:
   switch (r.result) {
     case 'CHECK_IN': return { ok: true, text: `${r.time} 출근했어요${detail}` };
     case 'CHECK_OUT': return { ok: true, text: `${r.time} 퇴근했어요${detail}` };
+    case 'TRIP_START': return { ok: true, text: `${r.time} 송영을 시작했어요${detail}` };
+    case 'TRIP_END': return { ok: true, text: `${r.time} 송영을 끝냈어요${detail}` };
     case 'ALREADY_IN': return { ok: true, text: `이미 ${r.checkInTime ?? r.time}에 출근했어요. 출근 시각은 그대로 둬요` };
     case 'OUT_OF_RANGE':
       return {

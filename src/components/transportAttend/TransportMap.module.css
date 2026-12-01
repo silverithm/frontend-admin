@@ -14,3 +14,10 @@
 .map[data-clickable='true'] {
   cursor: crosshair;
 }
+
+/* 휴대폰에서는 지도를 낮게 두어 아래 목록이 바로 보이게 한다 */
+@media (max-width: 600px) {
+  .map {
+    height: 300px !important;
+  }
+}

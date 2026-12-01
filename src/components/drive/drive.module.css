@@ -112,3 +112,20 @@
   object-fit: cover;
   border-radius: var(--radius-inner);
 }
+
+/* 한 손가락으로 누르기 쉽게 — 단추·입력 높이를 44px 이상으로 */
+.page button,
+.page [role='radio'],
+.page [role='combobox'],
+.page label {
+  min-height: 44px;
+}
+
+.page label {
+  display: flex;
+  align-items: center;
+}
+
+.noteClose {
+  margin-inline-start: auto;
+}

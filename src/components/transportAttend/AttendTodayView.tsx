@@ -15,7 +15,7 @@ import { Loading } from '@/components/Loading';
 import { RefreshButton } from '@/components/ui/RefreshButton';
 import { seoulToday, shiftDate, weekdayOf, formatDistance } from '@/lib/attendanceDisplay';
 import { getAttendDay, getAttendTrip } from '@/lib/lab/labApi';
-import { ATTEND_METHOD_LABEL, directionLabel, isSuccessCode, resultReason } from '@/lib/lab/transportAttendText';
+import { ATTEND_METHOD_LABEL, directionLabel, resultReason } from '@/lib/lab/transportAttendText';
 import type { AttendDay, AttendSettings, CheckRow, TripDetail, TripSummary } from '@/lib/lab/transportAttendTypes';
 import { errorText } from '@/components/lab/labFormat';
 import TransportMapLazy from './TransportMapLazy';
@@ -192,30 +192,37 @@ export default function AttendTodayView({ settings }: { settings: AttendSettings
 }
 
 function CheckLine({ row, onPhoto }: { row: CheckRow; onPhoto: () => void }) {
-  const failed = !row.ok;
+  // 이미 출근해 있었던 줄은 실패가 아니라 흐리게만 보인다
+  const already = row.result === 'ALREADY_IN';
+  const failed = !row.ok && !already;
+  const muted = failed || already;
+  const tripMark = row.result === 'TRIP_START' ? '송영 출발' : row.result === 'TRIP_END' ? '송영 끝' : null;
+  const chip = tripMark ?? (row.mode === 'IN' ? '출근' : '퇴근');
+  const reason = failed ? `안 됨 · ${resultReason(row.result)}` : already ? resultReason(row.result) : '';
+  const dist = row.distanceM != null && !(row.detail ?? '').includes(formatDistance(row.distanceM)) ? formatDistance(row.distanceM) : '';
+  const meta = [reason, row.detail, dist, row.locationSource === 'PHOTO' ? '사진 위치' : ''].filter(Boolean).join(' · ');
   return (
-    <li className={`${styles.item} ${failed ? styles.itemFailed : ''}`}>
+    <li className={`${styles.item} ${muted ? styles.itemFailed : ''}`}>
       <span className={styles.time}>
-        <Text type="label" hasTabularNumbers color={failed ? 'secondary' : undefined}>
+        <Text type="label" hasTabularNumbers color={muted ? 'secondary' : undefined}>
           {row.at}
         </Text>
       </span>
       <div className={styles.itemMain}>
         <div className={styles.row}>
-          <Text type="label" color={failed ? 'secondary' : undefined}>
+          <Text type="label" color={muted ? 'secondary' : undefined}>
             {row.memberName}
           </Text>
-          <Chip tone={failed ? 'neutral' : row.mode === 'IN' ? 'ok' : 'info'} label={row.mode === 'IN' ? '출근' : '퇴근'} />
+          <Chip tone={muted ? 'neutral' : tripMark ? 'info' : row.mode === 'IN' ? 'ok' : 'info'} label={chip} />
           <Text type="supporting" color="secondary">
             {ATTEND_METHOD_LABEL[row.method]}
           </Text>
         </div>
-        <Text type="supporting" color="secondary">
-          {failed ? `안 됨 · ${resultReason(row.result)}` : isSuccessCode(row.result) ? '' : resultReason(row.result)}
-          {row.detail ? `${failed || !isSuccessCode(row.result) ? ' · ' : ''}${row.detail}` : ''}
-          {row.distanceM != null && !(row.detail ?? '').includes(formatDistance(row.distanceM)) ? ` · ${formatDistance(row.distanceM)}` : ''}
-          {row.locationSource === 'PHOTO' ? ' · 사진 위치' : ''}
-        </Text>
+        {meta && (
+          <Text type="supporting" color="secondary">
+            {meta}
+          </Text>
+        )}
       </div>
       {row.hasPhoto && <Button label="사진 보기" size="sm" variant="ghost" onClick={onPhoto} />}
     </li>

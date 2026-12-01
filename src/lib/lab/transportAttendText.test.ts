@@ -56,3 +56,11 @@ test('방식 다섯 개 모두 이름과 설명이 있다', () => {
     assert.ok(ATTEND_METHOD_INFO[m].summary && ATTEND_METHOD_INFO[m].pro && ATTEND_METHOD_INFO[m].con);
   }
 });
+
+test('송영 출발·끝 결과는 성공으로 본다', () => {
+  assert.equal(isSuccessCode('TRIP_START'), true);
+  assert.equal(isSuccessCode('TRIP_END'), true);
+  assert.equal(checkResultSentence({ ...base, result: 'TRIP_START' }, ctx).text, '08:05 송영을 시작했어요');
+  assert.equal(checkResultSentence({ ...base, result: 'TRIP_END', time: '09:10' }, ctx).ok, true);
+  assert.equal(resultReason('ALREADY_IN'), '이미 출근해 있었어요');
+});
