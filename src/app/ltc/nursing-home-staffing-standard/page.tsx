@@ -459,7 +459,8 @@ export default function NursingHomeStaffingStandardPage() {
               <li>
                 <strong>월 기준 근무시간</strong>은 그달의 공휴일·근로자의 날·토요일을 뺀 근무가능일수 × 8시간입니다(제49조제1항).
                 2026년 11월은 21일 × 8 = {NOV_2026_HOURS}시간, 12월은 성탄절(25일)을 빼고 22일 × 8 = {DEC_2026_HOURS}시간입니다.
-                1~12월 값은 <Link href="/ltc/monthly-standard-hours-2026">2026년 월 기준 근무시간</Link>에 정리했습니다.
+                1~12월 값은 <Link href="/ltc/monthly-standard-hours-2026">2026년 월 기준 근무시간</Link>에, 2027년 값은{' '}
+                <Link href="/ltc/monthly-standard-hours-2027">2027년 월 기준 근무시간</Link>에 정리했습니다.
               </li>
               <li>
                 근무시간이 매월 말일에서 다음 날 1일까지 이어지면 근무가 시작된 달의 근무시간으로 셉니다(제49조제3항). 말일 밤에

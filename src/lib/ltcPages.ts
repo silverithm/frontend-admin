@@ -13,7 +13,7 @@ import { OVER_CAPACITY_VERIFIED_AT } from './ltcOverCapacity';
 import { SHORT_TERM_VERIFIED_AT } from './ltcShortTermCare';
 import { STAFFING_VERIFIED_AT } from './ltcStaffing';
 import { BONUS_VERIFIED_AT } from './ltcStaffingBonus';
-import { STANDARD_HOURS_VERIFIED_AT } from './ltcStandardHours';
+import { STANDARD_HOURS_2027_VERIFIED_AT, STANDARD_HOURS_VERIFIED_AT } from './ltcStandardHours';
 
 export interface LtcPageMeta {
   path: string;
@@ -82,6 +82,12 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
     title: '2026년 월 기준 근무시간',
     summary: '근무인원 1명을 세는 달별 기준 시간(1~12월)과 근무가능일수. 2026년부터 공휴일이 된 노동절·제헌절, 대체공휴일 반영.',
     lastModified: STANDARD_HOURS_VERIFIED_AT,
+  },
+  {
+    path: '/ltc/monthly-standard-hours-2027',
+    title: '2027년 월 기준 근무시간',
+    summary: '2027년 1~12월 근무인원 1명의 기준 시간과 근무가능일수. 노동절·제헌절을 포함한 대체공휴일 7일과 설 연휴 대체공휴일(2월 9일) 반영.',
+    lastModified: STANDARD_HOURS_2027_VERIFIED_AT,
   },
   {
     path: '/ltc/daycare-staffing-bonus',
