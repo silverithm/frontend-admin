@@ -446,7 +446,9 @@ export default function HomeCareFee2026Page() {
               </li>
               <li>
                 월 한도액은 방문요양만이 아니라 주·야간보호·방문목욕·방문간호 등 재가급여(복지용구 제외)를 합한 금액에 적용됩니다. 등급별
-                한도액과 추가 산정 조건은 <Link href="/ltc/monthly-limit-2026">2026년 장기요양 등급별 월 한도액</Link>에 있습니다.
+                한도액과 추가 산정 조건은 <Link href="/ltc/monthly-limit-2026">2026년 장기요양 등급별 월 한도액</Link>에, 함께 쓰는
+                방문목욕·방문간호의 1회 금액은 <Link href="/ltc/home-bath-nursing-fee-2026">2026년 방문목욕·방문간호 수가표</Link>에
+                있습니다.
               </li>
             </ul>
           </div>

@@ -6,6 +6,7 @@ import { LTC_VERIFIED_AT } from './ltc2026';
 import { FACILITY_FEE_VERIFIED_AT } from './ltcFacilityFee';
 import { GRADE_CRITERIA_VERIFIED_AT } from './ltcGradeCriteria';
 import { GROUP_HOME_BONUS_VERIFIED_AT } from './ltcGroupHomeBonus';
+import { HOME_BATH_NURSING_VERIFIED_AT } from './ltcHomeBathNursing';
 import { HOME_CARE_VERIFIED_AT } from './ltcHomeCare';
 import { NURSING_HOME_BONUS_VERIFIED_AT } from './ltcNursingHomeBonus';
 import { NURSING_HOME_VERIFIED_AT } from './ltcNursingHomeStaffing';
@@ -26,7 +27,7 @@ export const LTC_HUB_PATH = '/ltc';
 /** 허브 제목·설명 — 페이지 메타데이터와 RSS가 같은 글자를 쓴다 */
 export const LTC_HUB_TITLE = '장기요양 기준표 2026 — 수가·월 한도액·본인부담금';
 export const LTC_HUB_DESCRIPTION =
-  '2026년 장기요양 주·야간보호·방문요양·단기보호·요양원 수가, 등급별 월 한도액, 본인부담금 계산법, 주간보호센터·요양원 인력배치기준과 인력추가배치 가산, 월 기준 근무시간, 장기요양등급 판정기준을 보건복지부 고시·법령 원문과 대조해 한곳에 정리했습니다.';
+  '2026년 장기요양 주·야간보호·방문요양·방문목욕·방문간호·단기보호·요양원 수가, 등급별 월 한도액, 본인부담금 계산법, 주간보호센터·요양원 인력배치기준과 인력추가배치 가산, 월 기준 근무시간, 장기요양등급 판정기준을 보건복지부 고시·법령 원문과 대조해 한곳에 정리했습니다.';
 
 export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
@@ -52,6 +53,12 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
     title: '2026년 단기보호 수가표',
     summary: '등급별 1일 급여비용(마-1~마-5), 본인부담 15%와 9일 본인부담금·남는 월 한도액, 월 9일·연장(2017년 이전 지정 기관 월 15일), 가족휴가제, 입·퇴소일 12시간 산정, 한시적 지원금.',
     lastModified: SHORT_TERM_VERIFIED_AT,
+  },
+  {
+    path: '/ltc/home-bath-nursing-fee-2026',
+    title: '2026년 방문목욕·방문간호 수가표',
+    summary: '방문목욕 1회 급여비용(나-1~나-3, 40분 이상 60분 미만 80%·주 1회·1·2등급 중증 가산), 방문간호 시간별 급여비용(다-1~다-3)과 간호사 가산, 월 한도액 밖 방문간호, 방문간호지시서 발급비용, 본인부담 15%.',
+    lastModified: HOME_BATH_NURSING_VERIFIED_AT,
   },
   {
     path: '/ltc/monthly-limit-2026',
