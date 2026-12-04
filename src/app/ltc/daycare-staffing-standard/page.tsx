@@ -150,6 +150,10 @@ export default function DaycareStaffingStandardPage() {
                 하며, 시설장·요양보호사·프로그램관리자는 치매전문교육을 이수해야 합니다(비고 5·6).
               </li>
               <li>모든 종사자는 시설 설치·운영자와 근로계약을 맺은 사람이어야 합니다(제4호 바목).</li>
+              <li>
+                요양보호사가 하는 일(비고 4)과 겸직·일부 수행, 급여외행위는{' '}
+                <Link href="/ltc/daycare-caregiver-duties">주간보호센터 요양보호사 업무 범위</Link>에 정리했습니다.
+              </li>
             </ul>
           </div>
         </LtcBlock>

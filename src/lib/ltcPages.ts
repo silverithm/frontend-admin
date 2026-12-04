@@ -3,6 +3,7 @@
 // 기준표 숫자는 원문과 대조한 날을 lastModified로 쓴다.
 
 import { LTC_VERIFIED_AT } from './ltc2026';
+import { DAYCARE_DUTIES_VERIFIED_AT } from './ltcDaycareCaregiverDuties';
 import { FACILITY_FEE_VERIFIED_AT } from './ltcFacilityFee';
 import { GRADE_CRITERIA_VERIFIED_AT } from './ltcGradeCriteria';
 import { GROUP_HOME_BONUS_VERIFIED_AT } from './ltcGroupHomeBonus';
@@ -27,7 +28,7 @@ export const LTC_HUB_PATH = '/ltc';
 /** 허브 제목·설명 — 페이지 메타데이터와 RSS가 같은 글자를 쓴다 */
 export const LTC_HUB_TITLE = '장기요양 기준표 2026 — 수가·월 한도액·본인부담금';
 export const LTC_HUB_DESCRIPTION =
-  '2026년 장기요양 주·야간보호·방문요양·방문목욕·방문간호·단기보호·요양원 수가, 등급별 월 한도액, 본인부담금 계산법, 주간보호센터·요양원 인력배치기준과 인력추가배치 가산, 월 기준 근무시간, 장기요양등급 판정기준을 보건복지부 고시·법령 원문과 대조해 한곳에 정리했습니다.';
+  '2026년 장기요양 주·야간보호·방문요양·방문목욕·방문간호·단기보호·요양원 수가, 등급별 월 한도액, 본인부담금 계산법, 주간보호센터·요양원 인력배치기준과 인력추가배치 가산, 요양보호사 업무 범위, 월 기준 근무시간, 장기요양등급 판정기준을 보건복지부 고시·법령 원문과 대조해 한곳에 정리했습니다.';
 
 export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
@@ -83,6 +84,12 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
     title: '주간보호센터 인력배치기준',
     summary: '직종별 배치 기준과 이용자 수별 요양보호사 최소 인원(7명당 1명, 치매전담실 4명당 1명), 근무인원 세는 법.',
     lastModified: STAFFING_VERIFIED_AT,
+  },
+  {
+    path: '/ltc/daycare-caregiver-duties',
+    title: '주간보호센터 요양보호사 업무 범위',
+    summary: '법령이 정한 요양보호사의 일(신체활동·가사활동 지원), 고시 제30조의 주·야간보호 급여, 목욕 몸 씻기·인지활동형 프로그램처럼 하는 사람이 정해진 일, 겸직 금지와 일부 수행, 급여외행위, 선임 요양보호사 수당.',
+    lastModified: DAYCARE_DUTIES_VERIFIED_AT,
   },
   {
     path: '/ltc/monthly-standard-hours-2026',
