@@ -60,6 +60,16 @@ test('오늘 현황 칸 — QR은 지금처럼, 어르신 댁은 이름·거리'
   assert.equal(methodLabel('HOME'), '어르신 댁');
 });
 
+test('elderName이 있으면 그것을 쓰고, 없을 때만 장소 문장에서 자른다', () => {
+  assert.equal(attendanceWhereText('HOME', 40, '김순자 어르신 댁', 150, distanceVerdict, '김순자'), '어르신 댁 · 김순자 40m');
+  assert.equal(attendanceWhereText('HOME', 40, '이름 이상한 댁', 150, distanceVerdict, '박말순'), '어르신 댁 · 박말순 40m');
+  assert.equal(rejectedWhereText('HOME', null, 320, '김순자'), '어르신 댁 · 김순자 댁에서 320m');
+});
+
+test('한꺼번에 찾기 — 남은 인원 안내', () => {
+  assert.equal(geocodeResultText({ found: 100, failed: 0, skipped: 0, remaining: 12 }), '100명의 위치를 찾았어요 · 남은 12명은 한 번 더 눌러 주세요');
+});
+
 test('거절 줄', () => {
   assert.equal(rejectedWhereText('HOME', '김순자 어르신 댁', 320), '어르신 댁 · 김순자 댁에서 320m');
   assert.equal(rejectedWhereText('HOME', null, 320), '어르신 댁 · 가장 가까운 댁에서 320m');

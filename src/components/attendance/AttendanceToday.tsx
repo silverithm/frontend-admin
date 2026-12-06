@@ -30,9 +30,9 @@ interface Props {
 /** rowKey — 표가 줄을 가르는 키(관리자 줄은 memberId가 없어 personId) */
 interface Row extends AttendanceDailyRow, Record<string, unknown> { rowKey: string }
 
-function TimeCell({ time, method, distanceM, place, radiusM }: { time?: string | null; method?: string | null; distanceM?: number | null; place?: string | null; radiusM: number }) {
+function TimeCell({ time, method, distanceM, place, elderName, radiusM }: { time?: string | null; method?: string | null; distanceM?: number | null; place?: string | null; elderName?: string | null; radiusM: number }) {
   if (!time) return <Text type="supporting" color="disabled">-</Text>;
-  const where = attendanceWhereText(method, distanceM, place, radiusM, distanceVerdict);
+  const where = attendanceWhereText(method, distanceM, place, radiusM, distanceVerdict, elderName);
   return (
     <VStack gap={0}>
       <HStack gap={1} vAlign="center">
@@ -141,12 +141,12 @@ export function AttendanceToday({ onNotification }: Props) {
                   {
                     key: 'in',
                     header: '출근',
-                    renderCell: (r: Row) => <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} place={r.checkInPlace} radiusM={data.radiusM} />,
+                    renderCell: (r: Row) => <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} place={r.checkInPlace} elderName={r.checkInElderName} radiusM={data.radiusM} />,
                   },
                   {
                     key: 'out',
                     header: '퇴근',
-                    renderCell: (r: Row) => <TimeCell time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} radiusM={data.radiusM} />,
+                    renderCell: (r: Row) => <TimeCell time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} elderName={r.checkOutElderName} radiusM={data.radiusM} />,
                   },
                   {
                     key: 'state',
@@ -194,8 +194,8 @@ export function AttendanceToday({ onNotification }: Props) {
                       <Text type="supporting" color="secondary" style={{ minWidth: 44 }}>{toHm(r.time)}</Text>
                       <Text weight="semibold">{r.memberName}</Text>
                       <Badge variant="red" label={scanResultLabel(r.result)} />
-                      {rejectedWhereText(r.method, r.place, r.distanceM) && (
-                        <Text type="supporting" color="secondary">{rejectedWhereText(r.method, r.place, r.distanceM)}</Text>
+                      {rejectedWhereText(r.method, r.place, r.distanceM, r.elderName) && (
+                        <Text type="supporting" color="secondary">{rejectedWhereText(r.method, r.place, r.distanceM, r.elderName)}</Text>
                       )}
                     </HStack>
                   ))}

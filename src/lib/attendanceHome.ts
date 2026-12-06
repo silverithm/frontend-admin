@@ -60,14 +60,20 @@ export function filterHomes<T extends HomeRowLike>(rows: readonly T[], query: st
 }
 
 /** "주소로 한꺼번에 찾기" 결과 한 줄 */
-export function geocodeResultText(r: { found: number; failed: number; skipped: number }): string {
-  if (r.found === 0 && r.failed === 0) return '새로 찾을 주소가 없어요';
+export function geocodeResultText(r: { found: number; failed: number; skipped: number; remaining?: number }): string {
+  if (r.found === 0 && r.failed === 0 && !r.remaining) return '새로 찾을 주소가 없어요';
   const parts = [`${r.found}명의 위치를 찾았어요`];
   if (r.failed > 0) parts.push(`${r.failed}명은 못 찾았어요`);
+  if (r.remaining && r.remaining > 0) parts.push(`남은 ${r.remaining}명은 한 번 더 눌러 주세요`);
   return parts.join(' · ');
 }
 
 /** 서버가 준 장소("김순자 어르신 댁")에서 어르신 이름만 */
+/** 서버가 elderName을 주면 그대로, 옛 서버면 장소 문장에서 이름만 */
+export function elderNameOf(elderName: string | null | undefined, place: string | null | undefined): string {
+  return (elderName ?? '').trim() || elderNameFromPlace(place);
+}
+
 export function elderNameFromPlace(place: string | null | undefined): string {
   return (place ?? '').trim().replace(/\s*(어르신\s*)?댁(\s*앞)?$/, '').trim();
 }
@@ -79,10 +85,11 @@ export function attendanceWhereText(
   place: string | null | undefined,
   radiusM: number,
   verdict: (d: number, r: number) => string,
+  elderName?: string | null,
 ): string | null {
   if (method === 'QR') return distanceM != null ? `${methodLabel('QR')} · ${verdict(distanceM, radiusM)}` : null;
   if (method === 'HOME') {
-    const name = elderNameFromPlace(place);
+    const name = elderNameOf(elderName, place);
     const tail = [name, distanceM != null ? formatDistance(distanceM) : ''].filter(Boolean).join(' ');
     return tail ? `어르신 댁 · ${tail}` : '어르신 댁';
   }
@@ -94,10 +101,11 @@ export function rejectedWhereText(
   method: string | null | undefined,
   place: string | null | undefined,
   distanceM: number | null | undefined,
+  elderName?: string | null,
 ): string | null {
   if (distanceM == null) return null;
   if (method === 'HOME') {
-    const name = elderNameFromPlace(place);
+    const name = elderNameOf(elderName, place);
     return `어르신 댁 · ${name ? `${name} 댁` : '가장 가까운 댁'}에서 ${formatDistance(distanceM)}`;
   }
   return `${formatDistance(distanceM)} 떨어짐`;

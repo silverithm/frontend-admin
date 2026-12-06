@@ -3467,6 +3467,9 @@ export interface AttendanceDailyRow {
     transportStaff?: boolean;
     checkInPlace?: string | null;
     checkOutPlace?: string | null;
+    /** 어르신 이름만("김순자") — 표 칸은 이걸로 만든다 */
+    checkInElderName?: string | null;
+    checkOutElderName?: string | null;
     name: string;
     position?: string | null;
     team?: string | null;
@@ -3487,7 +3490,7 @@ export interface AttendanceDaily {
     counts: { total: number; checkedIn: number; checkedOut: number; notYet: number; onVacation: number };
     rows: AttendanceDailyRow[];
     /** 오늘 거절된 시도 */
-    rejected: { memberName: string; time: string; result: string; distanceM?: number | null; method?: AttendanceMethod | null; place?: string | null }[];
+    rejected: { memberName: string; time: string; result: string; distanceM?: number | null; method?: AttendanceMethod | null; place?: string | null; elderName?: string | null }[];
 }
 
 export async function getAttendanceDaily(date: string): Promise<AttendanceDaily> {
@@ -3501,6 +3504,8 @@ export interface AttendanceMonthlyDay {
     outMethod?: AttendanceMethod | null;
     inPlace?: string | null;
     outPlace?: string | null;
+    inElderName?: string | null;
+    outElderName?: string | null;
 }
 
 export interface AttendanceMonthly {
@@ -3605,7 +3610,7 @@ export async function deleteHomeLocation(elderlyId: number): Promise<void> {
 }
 
 /** 주소는 있는데 위치가 없는 어르신을 주소로 한꺼번에 찾는다 */
-export async function geocodeHomeLocations(): Promise<{ found: number; failed: number; skipped: number }> {
+export async function geocodeHomeLocations(): Promise<{ found: number; failed: number; skipped: number; remaining?: number }> {
     return fetchWithAuth('/api/v1/attendance/homes/geocode', { method: 'POST' });
 }
 
