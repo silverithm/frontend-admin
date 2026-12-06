@@ -129,8 +129,18 @@ export function AttendanceHomeSettings({ onNotification }: Props) {
                 ) : shown.map((p) => {
                   const on = draft.staff.includes(p.personId);
                   return (
-                    /* 줄 전체가 눌리는 자리 — 체크박스 클릭도 줄로 올라와 한 번만 바뀐다 */
-                    <div key={p.personId} className={styles.personRow} data-on={on} onClick={() => patch({ staff: toggleStaff(draft.staff, p.personId) })}>
+                    /* 줄 전체가 눌리는 자리 — 체크박스 클릭도 줄로 올라와 한 번만 바뀐다.
+                       이름(label)을 누르면 브라우저가 체크박스 클릭을 한 번 더 보내므로 label 클릭은 건너뛴다 */
+                    <div
+                      key={p.personId}
+                      className={styles.personRow}
+                      data-on={on}
+                      onClick={(e) => {
+                        const t = e.target as HTMLElement;
+                        if (t.tagName !== 'INPUT' && t.closest('label')) return;
+                        patch({ staff: toggleStaff(draft.staff, p.personId) });
+                      }}
+                    >
                       <CheckboxInput label={p.name} value={on} onChange={() => undefined} />
                       <span className={styles.personMain}>
                         {p.position && <Text type="supporting" color="secondary">{p.position}</Text>}
