@@ -7,7 +7,7 @@
  * SDK를 못 불러오면 onFail을 불러 TransportMap이 예비 지도로 바꾼다.
  */
 import { useEffect, useRef } from 'react';
-import { toHexColor } from '@/lib/lab/kakaoLocal';
+import { toHexColor } from '@/lib/mapColor';
 import { loadKakaoSdk, kakaoKey, type Kakao } from './kakaoSdk';
 import styles from './TransportMap.module.css';
 import type { LatLng, TransportMapProps } from './mapTypes';

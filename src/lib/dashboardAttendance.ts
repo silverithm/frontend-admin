@@ -9,7 +9,11 @@
  */
 
 export interface AttendanceRowLike {
-  memberId: number;
+  /** 관리자 줄은 직원 번호가 없다 */
+  memberId?: number | null;
+  /** 직원 "12" · 관리자 "admin_3" — 줄 키 */
+  personId?: string | null;
+  admin?: boolean;
   name: string;
   position?: string | null;
   checkInTime?: string | null;
@@ -48,4 +52,9 @@ export function attendanceHeadline(s: DashboardAttendance): string {
   if (s.notYet.length > 0) parts.push(`아직 ${s.notYet.length}명`);
   if (s.checkedOutCount > 0) parts.push(`퇴근 ${s.checkedOutCount}명`);
   return parts.join(' · ');
+}
+
+/** 칸 안에서 줄을 가르는 키 — personId, 없으면 memberId, 그것도 없으면 이름 */
+export function attendanceRowId(r: AttendanceRowLike): string {
+  return r.personId ?? (r.memberId != null ? String(r.memberId) : r.name);
 }

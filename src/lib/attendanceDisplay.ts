@@ -71,6 +71,7 @@ export function toHm(value: string | null | undefined): string {
 export function methodLabel(method: string | null | undefined): string {
   if (method === 'QR') return 'QR';
   if (method === 'MANUAL') return '직접 입력';
+  if (method === 'HOME') return '어르신 댁';
   return TRANSPORT_METHOD_LABEL[method ?? ''] ?? '';
 }
 

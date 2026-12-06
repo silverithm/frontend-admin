@@ -59,7 +59,7 @@ import {
   updateScheduleTask,
   deleteScheduleTask, getScheduleCategorySettings,
   getAttendanceDaily, getAttendanceSite, getMyAttendanceToday, type AttendanceDailyRow } from '@/lib/apiService';
-import { summarizeDailyAttendance, attendanceHeadline } from '@/lib/dashboardAttendance';
+import { summarizeDailyAttendance, attendanceHeadline, attendanceRowId } from '@/lib/dashboardAttendance';
 import { seoulToday, toHm } from '@/lib/attendanceDisplay';
 import WorkTaskSection from '@/components/WorkTask/WorkTaskSection';
 import { FitChips } from '@/components/dashboard/FitChips';
@@ -919,19 +919,19 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                   ) : (
                     /* 아직 안 찍은 사람을 앞에(아침에 먼저 챙길 사람), 그다음 출근한 사람을 출근 시각 순으로 */
                     <FitChips
-                      signature={`${attendanceSummary.notYet.map((r) => r.memberId).join(',')}|${attendanceSummary.checkedIn.map((r) => `${r.memberId}@${r.checkInTime}`).join(',')}`}
+                      signature={`${attendanceSummary.notYet.map(attendanceRowId).join(',')}|${attendanceSummary.checkedIn.map((r) => `${attendanceRowId(r)}@${r.checkInTime}`).join(',')}`}
                       renderMore={moreChip('attendance')}
                       chips={[
                       ...attendanceSummary.notYet.map((row) => (
-                        <span key={`n-${row.memberId}`} className="carev-dash-person-pill carev-dash-pill-pending" title={`${row.name} · 아직 출근 전`}>
-                          <MemberAvatar name={row.name} id={row.memberId} size={20} />
+                        <span key={`n-${attendanceRowId(row)}`} className="carev-dash-person-pill carev-dash-pill-pending" title={`${row.name} · 아직 출근 전`}>
+                          <MemberAvatar name={row.name} id={row.memberId ?? undefined} size={20} />
                           <Text type="supporting" color="primary">{row.name}</Text>
                           <Text type="supporting" color="secondary">아직</Text>
                         </span>
                       )),
                       ...attendanceSummary.checkedIn.map((row) => (
-                        <span key={row.memberId} className="carev-dash-person-pill" title={`${row.name} · 출근 ${toHm(row.checkInTime)}${row.checkOutTime ? ` · 퇴근 ${toHm(row.checkOutTime)}` : ''}`}>
-                          <MemberAvatar name={row.name} id={row.memberId} size={20} />
+                        <span key={attendanceRowId(row)} className="carev-dash-person-pill" title={`${row.name} · 출근 ${toHm(row.checkInTime)}${row.checkOutTime ? ` · 퇴근 ${toHm(row.checkOutTime)}` : ''}`}>
+                          <MemberAvatar name={row.name} id={row.memberId ?? undefined} size={20} />
                           <Text type="supporting" color="primary">{row.name}</Text>
                           <Text type="supporting" color="secondary" hasTabularNumbers>{toHm(row.checkInTime)}</Text>
                         </span>

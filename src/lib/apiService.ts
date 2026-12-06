@@ -3453,16 +3453,28 @@ export async function reissueAttendanceQr(): Promise<AttendanceSite> {
     return fetchWithAuth('/api/v1/attendance/site/qr/reissue', { method: 'POST' });
 }
 
+/** 기록 방식 — QR · 어르신 댁(HOME) · 직접 입력. 실험실 T_* 코드가 올 수도 있어 문자열도 받는다 */
+export type AttendanceMethod = 'QR' | 'HOME' | 'MANUAL' | (string & {});
+
 export interface AttendanceDailyRow {
-    memberId: number;
+    /** 관리자 줄은 직원 번호가 없다(null) — 줄을 가르는 키는 personId */
+    memberId?: number | null;
+    /** 직원은 "12", 관리자는 "admin_3". 서버가 아직 안 주면 없다 */
+    personId?: string | null;
+    /** 관리자 계정 줄 */
+    admin?: boolean;
+    /** 송영 담당(어르신 댁 출퇴근을 쓸 수 있는 사람) */
+    transportStaff?: boolean;
+    checkInPlace?: string | null;
+    checkOutPlace?: string | null;
     name: string;
     position?: string | null;
     team?: string | null;
     checkInTime?: string | null;
-    checkInMethod?: 'QR' | 'MANUAL' | null;
+    checkInMethod?: AttendanceMethod | null;
     checkInDistanceM?: number | null;
     checkOutTime?: string | null;
-    checkOutMethod?: 'QR' | 'MANUAL' | null;
+    checkOutMethod?: AttendanceMethod | null;
     checkOutDistanceM?: number | null;
     /** 승인된 휴가가 그날을 덮으면 "연차" 같은 이름 */
     vacation?: string | null;
@@ -3475,7 +3487,7 @@ export interface AttendanceDaily {
     counts: { total: number; checkedIn: number; checkedOut: number; notYet: number; onVacation: number };
     rows: AttendanceDailyRow[];
     /** 오늘 거절된 시도 */
-    rejected: { memberName: string; time: string; result: string; distanceM?: number | null }[];
+    rejected: { memberName: string; time: string; result: string; distanceM?: number | null; method?: AttendanceMethod | null; place?: string | null }[];
 }
 
 export async function getAttendanceDaily(date: string): Promise<AttendanceDaily> {
@@ -3485,14 +3497,18 @@ export async function getAttendanceDaily(date: string): Promise<AttendanceDaily>
 export interface AttendanceMonthlyDay {
     in?: string | null;
     out?: string | null;
-    inMethod?: 'QR' | 'MANUAL' | null;
-    outMethod?: 'QR' | 'MANUAL' | null;
+    inMethod?: AttendanceMethod | null;
+    outMethod?: AttendanceMethod | null;
+    inPlace?: string | null;
+    outPlace?: string | null;
 }
 
 export interface AttendanceMonthly {
     month: string;
     members: {
-        memberId: number;
+        memberId?: number | null;
+        personId?: string | null;
+        admin?: boolean;
         name: string;
         position?: string | null;
         workedDays: number;
@@ -3515,13 +3531,94 @@ export async function getMyAttendanceToday(): Promise<MyAttendanceToday> {
 
 /** 출퇴근 시간을 관리자가 직접 고친다 (HH:mm, 비우면 null). 기록 방법은 '직접 입력'이 된다 */
 export async function saveAttendanceRecord(data: {
-    memberId: number;
+    /** 직원은 memberId, 관리자는 personId("admin_3") — 둘 중 하나 */
+    memberId?: number;
+    personId?: string;
     date: string;
     checkInTime: string | null;
     checkOutTime: string | null;
     note?: string;
 }): Promise<unknown> {
     return fetchWithAuth('/api/v1/attendance/records', { method: 'PUT', body: JSON.stringify(data) });
+}
+
+// ---- 어르신 댁 출퇴근 · 송영 담당 (2026-12-06) ----
+
+/** 송영 담당 후보 — 직원과 관리자가 한 목록에 온다 */
+export interface HomeSettingsPerson {
+    personId: string;
+    name: string;
+    position?: string | null;
+    admin?: boolean;
+}
+
+export interface HomeSettings {
+    homeCheckOn: boolean;
+    /** 100·150·200·300 */
+    homeRadiusM: number;
+    /** 송영 담당이 댁 앞에서 위치를 등록해도 되는지 */
+    homeRegisterOn: boolean;
+    /** 송영 담당 personId 목록 */
+    staff: string[];
+    people: HomeSettingsPerson[];
+}
+
+export async function getHomeSettings(): Promise<HomeSettings> {
+    return fetchWithAuth('/api/v1/attendance/home-settings');
+}
+
+export async function saveHomeSettings(data: Omit<HomeSettings, 'people'>): Promise<HomeSettings> {
+    return fetchWithAuth('/api/v1/attendance/home-settings', { method: 'PUT', body: JSON.stringify(data) });
+}
+
+/** 위치를 정한 방법 — 주소로 찾음 · 관리자가 지도에서 · 송영 담당이 댁 앞에서 */
+export type HomeLocationSource = 'ADDRESS' | 'MAP' | 'DRIVER';
+
+export interface HomeLocationRow {
+    elderlyId: number;
+    name: string;
+    address?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    source?: HomeLocationSource | null;
+    setBy?: string | null;
+    setAt?: string | null;
+}
+
+export interface HomeLocations {
+    radiusM: number;
+    total: number;
+    located: number;
+    rows: HomeLocationRow[];
+}
+
+export async function getHomeLocations(): Promise<HomeLocations> {
+    return fetchWithAuth('/api/v1/attendance/homes');
+}
+
+export async function setHomeLocation(elderlyId: number, latitude: number, longitude: number): Promise<HomeLocationRow> {
+    return fetchWithAuth(`/api/v1/attendance/homes/${elderlyId}`, { method: 'PUT', body: JSON.stringify({ latitude, longitude }) });
+}
+
+export async function deleteHomeLocation(elderlyId: number): Promise<void> {
+    await fetchWithAuth(`/api/v1/attendance/homes/${elderlyId}`, { method: 'DELETE' });
+}
+
+/** 주소는 있는데 위치가 없는 어르신을 주소로 한꺼번에 찾는다 */
+export async function geocodeHomeLocations(): Promise<{ found: number; failed: number; skipped: number }> {
+    return fetchWithAuth('/api/v1/attendance/homes/geocode', { method: 'POST' });
+}
+
+export interface AddressCandidate {
+    label: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+}
+
+/** 주소·장소 이름 찾기 — 최대 5개. 서버에 카카오 키가 없으면 503 */
+export async function searchHomeAddress(query: string): Promise<AddressCandidate[]> {
+    return fetchWithAuth(`/api/v1/attendance/address-search?q=${encodeURIComponent(query)}`);
 }
 
 // ================== 팀 ==================

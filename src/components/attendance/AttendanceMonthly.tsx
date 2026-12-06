@@ -13,6 +13,7 @@ import { Loading } from '@/components/Loading';
 import { RefreshButton } from '@/components/ui/RefreshButton';
 import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/AttendanceEditDialog';
 import { getAttendanceMonthly, type AttendanceMonthly as MonthlyData } from '@/lib/apiService';
+import { attendanceRowKey, recordWho } from '@/lib/attendanceHome';
 import { monthDayKeys, shiftMonth, seoulMonth, weekdayOf, dayNumber, toHm } from '@/lib/attendanceDisplay';
 
 interface Props {
@@ -85,10 +86,14 @@ export function AttendanceMonthly({ onNotification }: Props) {
             </thead>
             <tbody>
               {members.map((m) => (
-                <tr key={m.memberId}>
+                <tr key={attendanceRowKey(m)}>
                   <th className="carev-attend-namecell" scope="row">
                     <div style={{ fontWeight: 'var(--font-weight-semibold)' }}>{m.name}</div>
-                    {m.position && <div style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-xs, 11px)' }}>{m.position}</div>}
+                    {(m.admin || m.position) && (
+                      <div style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-xs, 11px)' }}>
+                        {m.admin ? '관리자' : m.position}
+                      </div>
+                    )}
                   </th>
                   <td style={{ padding: 'var(--spacing-1) var(--spacing-2)', fontWeight: 'var(--font-weight-semibold)' }}>{m.workedDays}</td>
                   {days.map((d) => {
@@ -102,7 +107,7 @@ export function AttendanceMonthly({ onNotification }: Props) {
                           className="carev-attend-cell"
                           aria-label={label}
                           title={label}
-                          onClick={() => setEditing({ memberId: m.memberId, name: m.name, date: d, checkIn: rec?.in ?? null, checkOut: rec?.out ?? null })}
+                          onClick={() => setEditing({ ...recordWho(m), name: m.name, date: d, checkIn: rec?.in ?? null, checkOut: rec?.out ?? null })}
                         >
                           {has ? (
                             <>

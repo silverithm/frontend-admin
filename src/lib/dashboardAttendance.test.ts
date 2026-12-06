@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeDailyAttendance, attendanceHeadline } from './dashboardAttendance.ts';
+import { summarizeDailyAttendance, attendanceHeadline, attendanceRowId } from './dashboardAttendance.ts';
 
 const rows = [
   { memberId: 1, name: '한소연', checkInTime: '08:52', checkOutTime: null },
@@ -32,4 +32,17 @@ test('위치를 안 정했고 오늘 찍은 사람도 없으면 숫자 요약으
 test('0인 항목은 머리줄에서 뺀다', () => {
   const s = summarizeDailyAttendance([{ memberId: 1, name: '가', checkInTime: '09:00' }], { siteConfigured: true });
   assert.equal(attendanceHeadline(s), '출근 1명');
+});
+
+test('관리자 줄(memberId 없음)도 출근·아직에 들어가고 줄 키는 personId', () => {
+  const withAdmin = [
+    { memberId: null, personId: 'admin_3', admin: true, name: '김원장', checkInTime: '07:58' },
+    { memberId: 1, personId: '1', name: '한소연', checkInTime: null },
+  ];
+  const s = summarizeDailyAttendance(withAdmin, { siteConfigured: true });
+  assert.deepEqual(s.checkedIn.map(attendanceRowId), ['admin_3']);
+  assert.deepEqual(s.notYet.map(attendanceRowId), ['1']);
+  // 서버가 아직 personId를 안 주는 때(옛 서버)
+  assert.equal(attendanceRowId({ memberId: 7, name: '누구' }), '7');
+  assert.equal(attendanceRowId({ memberId: null, name: '김원장' }), '김원장');
 });

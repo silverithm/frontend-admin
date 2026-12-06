@@ -19,26 +19,27 @@ import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/A
 import { getAttendanceDaily, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import {
-  seoulToday, shiftDate, weekdayOf, toHm, distanceVerdict, methodLabel, isTransportMethod, scanResultLabel, formatDistance,
+  seoulToday, shiftDate, weekdayOf, toHm, distanceVerdict, methodLabel, isTransportMethod, scanResultLabel,
 } from '@/lib/attendanceDisplay';
+import { attendanceRowKey, attendanceWhereText, recordWho, rejectedWhereText } from '@/lib/attendanceHome';
 
 interface Props {
   onNotification: (message: string, type: 'success' | 'error' | 'info') => void;
 }
 
-interface Row extends AttendanceDailyRow, Record<string, unknown> {}
+/** rowKey — 표가 줄을 가르는 키(관리자 줄은 memberId가 없어 personId) */
+interface Row extends AttendanceDailyRow, Record<string, unknown> { rowKey: string }
 
-function TimeCell({ time, method, distanceM, radiusM }: { time?: string | null; method?: string | null; distanceM?: number | null; radiusM: number }) {
+function TimeCell({ time, method, distanceM, place, radiusM }: { time?: string | null; method?: string | null; distanceM?: number | null; place?: string | null; radiusM: number }) {
   if (!time) return <Text type="supporting" color="disabled">-</Text>;
+  const where = attendanceWhereText(method, distanceM, place, radiusM, distanceVerdict);
   return (
     <VStack gap={0}>
       <HStack gap={1} vAlign="center">
         <Text weight="semibold">{toHm(time)}</Text>
         {method === 'MANUAL' && <Badge variant="yellow" label="직접 입력" />}
       </HStack>
-      {method === 'QR' && distanceM != null && (
-        <Text type="supporting" color="secondary">{methodLabel(method)} · {distanceVerdict(distanceM, radiusM)}</Text>
-      )}
+      {where && <Text type="supporting" color="secondary">{where}</Text>}
       {isTransportMethod(method) && (
         <Text type="supporting" color="secondary">송영 · {methodLabel(method)}</Text>
       )}
@@ -76,7 +77,7 @@ export function AttendanceToday({ onNotification }: Props) {
     if (date === today) void load();
   }, 60000);
 
-  const rows = (data?.rows ?? []) as Row[];
+  const rows = (data?.rows ?? []).map((r) => ({ ...r, rowKey: attendanceRowKey(r) })) as Row[];
 
   return (
     <VStack gap={3}>
@@ -108,9 +109,12 @@ export function AttendanceToday({ onNotification }: Props) {
             <EmptyState isCompact icon={<Icon icon={FiClock} size="lg" />} title="표시할 직원이 없어요" />
           ) : (
             <Card padding={0}>
+              {/* 좁은 화면에서는 칸이 찌그러지지 않게 표를 옆으로 민다 */}
+              <div style={{ overflowX: 'auto' }}>
+              <div style={{ minWidth: 640 }}>
               <Table
                 data={rows}
-                idKey="memberId"
+                idKey="rowKey"
                 hasHover
                 columns={[
                   {
@@ -121,11 +125,15 @@ export function AttendanceToday({ onNotification }: Props) {
                         <VStack gap={0}>
                           <HStack gap={2} vAlign="center" wrap="wrap">
                             <Text weight="semibold">{r.name}</Text>
+                            {r.admin && <Badge variant="neutral" label="관리자" />}
                             {r.vacation && <Badge variant="blue" label={r.vacation} />}
                           </HStack>
-                          <Text type="supporting" color="secondary">
-                            {[r.position, r.team].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
-                          </Text>
+                          <HStack gap={1} vAlign="center" wrap="wrap">
+                            <Text type="supporting" color="secondary">
+                              {[r.position, r.team].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
+                            </Text>
+                            {r.transportStaff && <Badge variant="teal" label="송영 담당" />}
+                          </HStack>
                         </VStack>
                       );
                     },
@@ -133,12 +141,12 @@ export function AttendanceToday({ onNotification }: Props) {
                   {
                     key: 'in',
                     header: '출근',
-                    renderCell: (r: Row) => <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} radiusM={data.radiusM} />,
+                    renderCell: (r: Row) => <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} place={r.checkInPlace} radiusM={data.radiusM} />,
                   },
                   {
                     key: 'out',
                     header: '퇴근',
-                    renderCell: (r: Row) => <TimeCell time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} radiusM={data.radiusM} />,
+                    renderCell: (r: Row) => <TimeCell time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} radiusM={data.radiusM} />,
                   },
                   {
                     key: 'state',
@@ -164,12 +172,14 @@ export function AttendanceToday({ onNotification }: Props) {
                         variant="ghost"
                         size="sm"
                         icon={<Icon icon={FiEdit2} size="sm" />}
-                        onClick={() => setEditing({ memberId: r.memberId, name: r.name, date, checkIn: r.checkInTime ?? null, checkOut: r.checkOutTime ?? null, note: r.note })}
+                        onClick={() => setEditing({ ...recordWho(r), name: r.name, date, checkIn: r.checkInTime ?? null, checkOut: r.checkOutTime ?? null, note: r.note })}
                       />
                     ),
                   },
                 ]}
               />
+              </div>
+              </div>
             </Card>
           )}
 
@@ -184,7 +194,9 @@ export function AttendanceToday({ onNotification }: Props) {
                       <Text type="supporting" color="secondary" style={{ minWidth: 44 }}>{toHm(r.time)}</Text>
                       <Text weight="semibold">{r.memberName}</Text>
                       <Badge variant="red" label={scanResultLabel(r.result)} />
-                      {r.distanceM != null && <Text type="supporting" color="secondary">{formatDistance(r.distanceM)} 떨어짐</Text>}
+                      {rejectedWhereText(r.method, r.place, r.distanceM) && (
+                        <Text type="supporting" color="secondary">{rejectedWhereText(r.method, r.place, r.distanceM)}</Text>
+                      )}
                     </HStack>
                   ))}
                 </VStack>

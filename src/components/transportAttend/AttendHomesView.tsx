@@ -16,10 +16,10 @@ import { errorText } from '@/components/lab/labFormat';
 import { useRecordsLoader } from '@/components/labRecords/useRecordsLoader';
 import { deleteAttendHome, geocodeReady, listAttendHomes, setAttendHome } from '@/lib/lab/labApi';
 import type { AttendSettings, HomeRow } from '@/lib/lab/transportAttendTypes';
-import MapLegend from './MapLegend';
-import TransportMapLazy from './TransportMapLazy';
+import MapLegend from '@/components/map/MapLegend';
+import TransportMapLazy from '@/components/map/TransportMapLazy';
 import AddressSearch from './AddressSearch';
-import type { MapHome } from './mapTypes';
+import type { MapHome } from '@/components/map/mapTypes';
 import styles from './TransportAttend.module.css';
 
 type Filter = 'ALL' | 'DONE' | 'TODO';

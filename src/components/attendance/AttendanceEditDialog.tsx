@@ -14,7 +14,9 @@ import { saveAttendanceRecord } from '@/lib/apiService';
 import { parseHm, toHm, weekdayOf } from '@/lib/attendanceDisplay';
 
 export interface EditTarget {
-  memberId: number;
+  /** 직원은 memberId, 관리자는 personId("admin_3") */
+  memberId?: number;
+  personId?: string;
   name: string;
   date: string;
   checkIn: string | null;
@@ -56,7 +58,7 @@ export function AttendanceEditDialog({ target, onClose, onSaved, onNotification 
     setSaving(true);
     try {
       await saveAttendanceRecord({
-        memberId: target.memberId,
+        ...(target.personId ? { personId: target.personId } : { memberId: target.memberId }),
         date: target.date,
         checkInTime: inParsed.value,
         checkOutTime: outParsed.value,
