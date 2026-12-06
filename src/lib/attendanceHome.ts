@@ -16,7 +16,7 @@ export function homeSourceLabel(source: string | null | undefined, hasLocation =
   switch (source) {
     case 'ADDRESS': return '주소로 찾음';
     case 'MAP': return '지도에서 정함';
-    case 'DRIVER': return '송영 담당이 등록';
+    case 'DRIVER': return '댁 앞에서 등록';
     default: return '위치 있음';
   }
 }

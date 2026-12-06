@@ -112,7 +112,7 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
     if (selected === null || busy || !current) return;
     const ok = await confirm({
       title: `${current.name} 어르신 댁 위치를 지울까요?`,
-      message: '지워도 다시 정하거나 송영 담당이 새로 등록할 수 있어요.',
+      message: '지워도 다시 정하거나 직원이 댁 앞에서 새로 등록할 수 있어요.',
       confirmText: '지우기',
       type: 'warning',
     });

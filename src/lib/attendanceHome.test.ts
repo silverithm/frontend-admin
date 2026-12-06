@@ -10,7 +10,7 @@ import { distanceVerdict, methodLabel, scanResultLabel } from './attendanceDispl
 test('위치를 정한 방법 배지 문구', () => {
   assert.equal(homeSourceLabel('ADDRESS'), '주소로 찾음');
   assert.equal(homeSourceLabel('MAP'), '지도에서 정함');
-  assert.equal(homeSourceLabel('DRIVER'), '송영 담당이 등록');
+  assert.equal(homeSourceLabel('DRIVER'), '댁 앞에서 등록');
   assert.equal(homeSourceLabel(null, false), '위치 없음');
   assert.equal(homeSourceLabel('ADDRESS', false), '위치 없음');
   assert.equal(homeSourceVariant(null, false), 'neutral');

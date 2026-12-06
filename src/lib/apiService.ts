@@ -3570,7 +3570,7 @@ export async function saveHomeSettings(data: HomeSettings): Promise<HomeSettings
     return fetchWithAuth('/api/v1/attendance/home-settings', { method: 'PUT', body: JSON.stringify(data) });
 }
 
-/** 위치를 정한 방법 — 주소로 찾음 · 관리자가 지도에서 · 송영 담당이 댁 앞에서 */
+/** 위치를 정한 방법 — 주소로 찾음 · 관리자가 지도에서 · 직원이 댁 앞에서 */
 export type HomeLocationSource = 'ADDRESS' | 'MAP' | 'DRIVER';
 
 export interface HomeLocationRow {
