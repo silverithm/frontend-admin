@@ -127,33 +127,11 @@ export function recordWho(r: { personId?: string | null; memberId?: number | nul
   return null;
 }
 
-export interface StaffCandidate { personId: string; name: string; position?: string | null; admin?: boolean }
-
-/** 송영 담당 고르기 목록 — 이름·직책으로 찾는다 */
-export function filterStaffCandidates<T extends StaffCandidate>(people: readonly T[], query: string): T[] {
-  const q = query.trim();
-  if (!q) return [...people];
-  return people.filter((p) => p.name.includes(q) || (p.position ?? '').includes(q));
-}
-
-/** 송영 담당 목록에서 한 명을 넣거나 뺀다 */
-export function toggleStaff(staff: readonly string[], personId: string): string[] {
-  return staff.includes(personId) ? staff.filter((s) => s !== personId) : [...staff, personId];
-}
-
-/** 켰는데 송영 담당이 아무도 없으면 쓸 수 있는 사람이 없다 */
-export function homeSettingsWarning(s: { homeCheckOn: boolean; staff: readonly string[] }): string | null {
-  return s.homeCheckOn && s.staff.length === 0 ? '송영 담당을 한 명 이상 골라야 앱에서 쓸 수 있어요' : null;
-}
-
 export function sameSettings(
-  a: { homeCheckOn: boolean; homeRadiusM: number; homeRegisterOn: boolean; staff: readonly string[] },
-  b: { homeCheckOn: boolean; homeRadiusM: number; homeRegisterOn: boolean; staff: readonly string[] },
+  a: { homeCheckOn: boolean; homeRadiusM: number; homeRegisterOn: boolean },
+  b: { homeCheckOn: boolean; homeRadiusM: number; homeRegisterOn: boolean },
 ): boolean {
-  if (a.homeCheckOn !== b.homeCheckOn || a.homeRadiusM !== b.homeRadiusM || a.homeRegisterOn !== b.homeRegisterOn) return false;
-  const x = [...a.staff].sort();
-  const y = [...b.staff].sort();
-  return x.length === y.length && x.every((v, i) => v === y[i]);
+  return a.homeCheckOn === b.homeCheckOn && a.homeRadiusM === b.homeRadiusM && a.homeRegisterOn === b.homeRegisterOn;
 }
 
 /** 거절 줄 배지 — 어르신 댁에서 장소 밖이면 '어르신 댁에서 멂', 그 밖에는 기존 문구 */

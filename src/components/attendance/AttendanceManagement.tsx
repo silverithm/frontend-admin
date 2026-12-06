@@ -12,14 +12,7 @@ import { AttendanceSiteSettings } from '@/components/attendance/AttendanceSiteSe
 import { AttendanceHomeSettings } from '@/components/attendance/AttendanceHomeSettings';
 import { AttendanceHomeLocations } from '@/components/attendance/AttendanceHomeLocations';
 
-type View = 'today' | 'monthly' | 'site' | 'transport' | 'homes';
-
-/**
- * 송영 담당·어르신 댁 설정을 둘 자리 — 시안 비교용 한 줄 스위치(고른 뒤 나머지는 지운다).
- *  C1: 새 탭 '송영 담당' — 위에 설정 카드, 아래에 어르신 댁 위치
- *  C2: 'QR·위치 설정' 탭 아래에 설정 카드를 붙이고, 어르신 댁 위치는 새 탭 '어르신 댁 위치'
- */
-export const ATTEND_HOME_VARIANT: 'C1' | 'C2' = 'C1';
+type View = 'today' | 'monthly' | 'site' | 'homes';
 
 interface Props {
   orgName?: string | null;
@@ -40,25 +33,17 @@ export function AttendanceManagement({ orgName, onNotification }: Props) {
         <SegmentedControlItem value="today" label="오늘 현황" />
         <SegmentedControlItem value="monthly" label="월별 기록" />
         <SegmentedControlItem value="site" label="QR·위치 설정" />
-        {ATTEND_HOME_VARIANT === 'C1'
-          ? <SegmentedControlItem value="transport" label="송영 담당" />
-          : <SegmentedControlItem value="homes" label="어르신 댁 위치" />}
+        <SegmentedControlItem value="homes" label="어르신 댁" />
       </SegmentedControl>
       {view === 'today' && <AttendanceToday onNotification={onNotification} />}
       {view === 'monthly' && <AttendanceMonthly onNotification={onNotification} />}
-      {view === 'site' && (
-        <VStack gap={4}>
-          <AttendanceSiteSettings orgName={orgName} onNotification={onNotification} />
-          {ATTEND_HOME_VARIANT === 'C2' && <AttendanceHomeSettings onNotification={onNotification} />}
-        </VStack>
-      )}
-      {view === 'transport' && ATTEND_HOME_VARIANT === 'C1' && (
+      {view === 'site' && <AttendanceSiteSettings orgName={orgName} onNotification={onNotification} />}
+      {view === 'homes' && (
         <VStack gap={4}>
           <AttendanceHomeSettings onNotification={onNotification} />
           <AttendanceHomeLocations onNotification={onNotification} />
         </VStack>
       )}
-      {view === 'homes' && ATTEND_HOME_VARIANT === 'C2' && <AttendanceHomeLocations onNotification={onNotification} />}
     </VStack>
   );
 }

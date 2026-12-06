@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   homeSourceLabel, homeSourceVariant, hasHomeLocation, homeCountText, filterHomes, geocodeResultText,
   elderNameFromPlace, attendanceWhereText, rejectedWhereText, attendanceRowKey, recordWho,
-  filterStaffCandidates, toggleStaff, rejectedBadgeLabel, homeSettingsWarning, sameSettings, HOME_RADIUS_OPTIONS,
+  rejectedBadgeLabel, sameSettings, HOME_RADIUS_OPTIONS,
 } from './attendanceHome.ts';
 import { distanceVerdict, methodLabel, scanResultLabel } from './attendanceDisplay.ts';
 
@@ -88,26 +88,12 @@ test('줄 키·시간 고치기 대상 — 관리자는 personId, 옛 서버(per
   assert.equal(recordWho({}), null);
 });
 
-test('송영 담당 고르기', () => {
-  const people = [
-    { personId: 'admin_3', name: '김원장', position: '시설장', admin: true },
-    { personId: '12', name: '이영희', position: '요양보호사' },
-  ];
-  assert.equal(filterStaffCandidates(people, '').length, 2);
-  assert.deepEqual(filterStaffCandidates(people, '요양').map((p) => p.personId), ['12']);
-  assert.deepEqual(filterStaffCandidates(people, '김').map((p) => p.personId), ['admin_3']);
-  assert.deepEqual(toggleStaff(['12'], 'admin_3'), ['12', 'admin_3']);
-  assert.deepEqual(toggleStaff(['12', 'admin_3'], '12'), ['admin_3']);
-});
-
-test('설정 경고·변경 비교·반경 선택지', () => {
-  assert.equal(homeSettingsWarning({ homeCheckOn: true, staff: [] }), '송영 담당을 한 명 이상 골라야 앱에서 쓸 수 있어요');
-  assert.equal(homeSettingsWarning({ homeCheckOn: true, staff: ['12'] }), null);
-  assert.equal(homeSettingsWarning({ homeCheckOn: false, staff: [] }), null);
-  const a = { homeCheckOn: true, homeRadiusM: 150, homeRegisterOn: true, staff: ['12', 'admin_3'] };
-  assert.equal(sameSettings(a, { ...a, staff: ['admin_3', '12'] }), true);
+test('설정 변경 비교·반경 선택지', () => {
+  const a = { homeCheckOn: true, homeRadiusM: 150, homeRegisterOn: true };
+  assert.equal(sameSettings(a, { ...a }), true);
   assert.equal(sameSettings(a, { ...a, homeRadiusM: 200 }), false);
-  assert.equal(sameSettings(a, { ...a, staff: ['12'] }), false);
+  assert.equal(sameSettings(a, { ...a, homeCheckOn: false }), false);
+  assert.equal(sameSettings(a, { ...a, homeRegisterOn: false }), false);
   assert.deepEqual([...HOME_RADIUS_OPTIONS], [100, 150, 200, 300]);
 });
 

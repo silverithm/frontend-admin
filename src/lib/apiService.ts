@@ -3463,8 +3463,6 @@ export interface AttendanceDailyRow {
     personId?: string | null;
     /** 관리자 계정 줄 */
     admin?: boolean;
-    /** 송영 담당(어르신 댁 출퇴근을 쓸 수 있는 사람) */
-    transportStaff?: boolean;
     checkInPlace?: string | null;
     checkOutPlace?: string | null;
     /** 어르신 이름만("김순자") — 표 칸은 이걸로 만든다 */
@@ -3547,9 +3545,8 @@ export async function saveAttendanceRecord(data: {
     return fetchWithAuth('/api/v1/attendance/records', { method: 'PUT', body: JSON.stringify(data) });
 }
 
-// ---- 어르신 댁 출퇴근 · 송영 담당 (2026-12-06) ----
+// ---- 어르신 댁 출퇴근 (2026-12-06) ----
 
-/** 송영 담당 후보 — 직원과 관리자가 한 목록에 온다 */
 export interface HomeSettingsPerson {
     personId: string;
     name: string;
@@ -3561,18 +3558,15 @@ export interface HomeSettings {
     homeCheckOn: boolean;
     /** 100·150·200·300 */
     homeRadiusM: number;
-    /** 송영 담당이 댁 앞에서 위치를 등록해도 되는지 */
+    /** 직원이 댁 앞에서 위치를 등록해도 되는지 */
     homeRegisterOn: boolean;
-    /** 송영 담당 personId 목록 */
-    staff: string[];
-    people: HomeSettingsPerson[];
 }
 
 export async function getHomeSettings(): Promise<HomeSettings> {
     return fetchWithAuth('/api/v1/attendance/home-settings');
 }
 
-export async function saveHomeSettings(data: Omit<HomeSettings, 'people'>): Promise<HomeSettings> {
+export async function saveHomeSettings(data: HomeSettings): Promise<HomeSettings> {
     return fetchWithAuth('/api/v1/attendance/home-settings', { method: 'PUT', body: JSON.stringify(data) });
 }
 

@@ -88,12 +88,9 @@ export function AttendanceToday({ onNotification }: Props) {
                             {r.admin && <Badge variant="neutral" label="관리자" />}
                             {r.vacation && <Badge variant="blue" label={r.vacation} />}
                           </HStack>
-                          <HStack gap={1} vAlign="center" wrap="wrap">
-                            <Text type="supporting" color="secondary">
-                              {[r.position, r.team].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
-                            </Text>
-                            {r.transportStaff && <Badge variant="teal" label="송영 담당" />}
-                          </HStack>
+                          <Text type="supporting" color="secondary">
+                            {[r.position, r.team].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
+                          </Text>
                         </VStack>
   );
   const stateBadge = (r: Row) =>
