@@ -9,6 +9,7 @@ import { GRADE_CRITERIA_VERIFIED_AT } from './ltcGradeCriteria';
 import { GROUP_HOME_BONUS_VERIFIED_AT } from './ltcGroupHomeBonus';
 import { HOME_BATH_NURSING_VERIFIED_AT } from './ltcHomeBathNursing';
 import { HOME_CARE_VERIFIED_AT } from './ltcHomeCare';
+import { HOME_CARE_SW_BONUS_VERIFIED_AT } from './ltcHomeCareSocialWorkerBonus';
 import { NURSING_HOME_BONUS_VERIFIED_AT } from './ltcNursingHomeBonus';
 import { NURSING_HOME_VERIFIED_AT } from './ltcNursingHomeStaffing';
 import { OVER_CAPACITY_VERIFIED_AT } from './ltcOverCapacity';
@@ -28,7 +29,7 @@ export const LTC_HUB_PATH = '/ltc';
 /** 허브 제목·설명 — 페이지 메타데이터와 RSS가 같은 글자를 쓴다 */
 export const LTC_HUB_TITLE = '장기요양 기준표 2026 — 수가·월 한도액·본인부담금';
 export const LTC_HUB_DESCRIPTION =
-  '2026년 장기요양 주·야간보호·방문요양·방문목욕·방문간호·단기보호·요양원 수가, 등급별 월 한도액, 본인부담금 계산법, 주간보호센터·요양원 인력배치기준과 인력추가배치 가산, 요양보호사 업무 범위, 월 기준 근무시간, 장기요양등급 판정기준을 보건복지부 고시·법령 원문과 대조해 한곳에 정리했습니다.';
+  '2026년 장기요양 주·야간보호·방문요양·방문목욕·방문간호·단기보호·요양원 수가, 등급별 월 한도액, 본인부담금 계산법, 주간보호센터·요양원 인력배치기준과 인력추가배치 가산, 방문요양 사회복지사 등 배치 가산, 요양보호사 업무 범위, 월 기준 근무시간, 장기요양등급 판정기준을 보건복지부 고시·법령 원문과 대조해 한곳에 정리했습니다.';
 
 export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
@@ -132,6 +133,12 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
     title: '노인요양공동생활가정 인력추가배치 가산',
     summary: '요양보호사 1인당 2.4명 미만이면 추가 1명당 1.2점, 가산점수의 합에 더하는 0.4점·0.25점, 조리원 1.2점, 입소자 수별 인정범위와 요양보호사 가산 요건 인원, 야간직원배치 기관당 0.9점.',
     lastModified: GROUP_HOME_BONUS_VERIFIED_AT,
+  },
+  {
+    path: '/ltc/home-care-social-worker-bonus',
+    title: '방문요양 사회복지사 등 배치 가산',
+    summary: '수급자 15명 이상 기관의 사회복지사·간호(조무)사·팀장급 요양보호사 급여관리(매월 모든 가정 방문), 가산점수(의무 배치 사회복지사 1.8점), 서비스유형점수 1.8점, 방문 비율별 100%·80%·50%, 계산식과 예시, 가족 수급자 급여관리 의무.',
+    lastModified: HOME_CARE_SW_BONUS_VERIFIED_AT,
   },
 ];
 
