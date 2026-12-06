@@ -61,6 +61,11 @@
   padding: var(--spacing-2) var(--spacing-3);
   border-top: 1px solid var(--color-border);
   min-height: 44px;
+  cursor: pointer;
+}
+
+.personRow:hover {
+  background: var(--color-background-muted);
 }
 
 .personRow:first-child {
@@ -169,4 +174,47 @@
 
 .results li:first-child button {
   border-top: 0;
+}
+
+/* 오늘 현황 — 넓으면 표, 좁으면 줄마다 쌓는 카드 */
+.todayCards {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .todayTable {
+    display: none;
+  }
+
+  .todayCards {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.todayCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) var(--spacing-4);
+  border-top: 1px solid var(--color-border);
+  min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.todayCard:first-child {
+  border-top: 0;
+}
+
+.todayCardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+}
+
+.todayCardTimes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--spacing-3);
 }

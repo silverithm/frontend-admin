@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {
   homeSourceLabel, homeSourceVariant, hasHomeLocation, homeCountText, filterHomes, geocodeResultText,
   elderNameFromPlace, attendanceWhereText, rejectedWhereText, attendanceRowKey, recordWho,
-  filterStaffCandidates, toggleStaff, homeSettingsWarning, sameSettings, HOME_RADIUS_OPTIONS,
+  filterStaffCandidates, toggleStaff, rejectedBadgeLabel, homeSettingsWarning, sameSettings, HOME_RADIUS_OPTIONS,
 } from './attendanceHome.ts';
-import { distanceVerdict, methodLabel } from './attendanceDisplay.ts';
+import { distanceVerdict, methodLabel, scanResultLabel } from './attendanceDisplay.ts';
 
 test('위치를 정한 방법 배지 문구', () => {
   assert.equal(homeSourceLabel('ADDRESS'), '주소로 찾음');
@@ -109,4 +109,11 @@ test('설정 경고·변경 비교·반경 선택지', () => {
   assert.equal(sameSettings(a, { ...a, homeRadiusM: 200 }), false);
   assert.equal(sameSettings(a, { ...a, staff: ['12'] }), false);
   assert.deepEqual([...HOME_RADIUS_OPTIONS], [100, 150, 200, 300]);
+});
+
+test('거절 배지 — 어르신 댁만 새 문구, 나머지는 기존 문구', () => {
+  assert.equal(rejectedBadgeLabel('HOME', 'OUT_OF_RANGE', scanResultLabel), '어르신 댁에서 멂');
+  assert.equal(rejectedBadgeLabel('QR', 'OUT_OF_RANGE', scanResultLabel), '장소 밖에서 시도');
+  assert.equal(rejectedBadgeLabel('HOME', 'LOW_ACCURACY', scanResultLabel), '위치가 부정확');
+  assert.equal(rejectedBadgeLabel(undefined, 'BAD_QR', scanResultLabel), '옛 QR 또는 잘못된 QR');
 });

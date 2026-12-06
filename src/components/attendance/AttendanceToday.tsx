@@ -12,6 +12,7 @@ import { Table } from '@astryxdesign/core/Table';
 import { Icon } from '@astryxdesign/core/Icon';
 import { FiChevronLeft, FiChevronRight, FiEdit2, FiClock } from 'react-icons/fi';
 
+import styles from './AttendanceHome.module.css';
 import { Loading } from '@/components/Loading';
 import { RefreshButton } from '@/components/ui/RefreshButton';
 import { StatRow, StatTile } from '@/components/StatTile';
@@ -21,7 +22,7 @@ import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import {
   seoulToday, shiftDate, weekdayOf, toHm, distanceVerdict, methodLabel, isTransportMethod, scanResultLabel,
 } from '@/lib/attendanceDisplay';
-import { attendanceRowKey, attendanceWhereText, recordWho, rejectedWhereText } from '@/lib/attendanceHome';
+import { attendanceRowKey, attendanceWhereText, recordWho, rejectedWhereText, rejectedBadgeLabel } from '@/lib/attendanceHome';
 
 interface Props {
   onNotification: (message: string, type: 'success' | 'error' | 'info') => void;
@@ -79,6 +80,38 @@ export function AttendanceToday({ onNotification }: Props) {
 
   const rows = (data?.rows ?? []).map((r) => ({ ...r, rowKey: attendanceRowKey(r) })) as Row[];
 
+
+  const nameCell = (r: Row) => (
+                        <VStack gap={0}>
+                          <HStack gap={2} vAlign="center" wrap="wrap">
+                            <Text weight="semibold">{r.name}</Text>
+                            {r.admin && <Badge variant="neutral" label="관리자" />}
+                            {r.vacation && <Badge variant="blue" label={r.vacation} />}
+                          </HStack>
+                          <HStack gap={1} vAlign="center" wrap="wrap">
+                            <Text type="supporting" color="secondary">
+                              {[r.position, r.team].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
+                            </Text>
+                            {r.transportStaff && <Badge variant="teal" label="송영 담당" />}
+                          </HStack>
+                        </VStack>
+  );
+  const stateBadge = (r: Row) =>
+    r.checkOutTime ? <Badge variant="neutral" label="퇴근" />
+      : r.checkInTime ? <Badge variant="green" label="근무 중" />
+        : r.vacation ? <Badge variant="blue" label="휴가" />
+          : <Badge variant="yellow" label="아직" />;
+  const editButton = (r: Row) => (
+                      <Button
+                        label={`${r.name} 출퇴근 시간 고치기`}
+                        isIconOnly
+                        variant="ghost"
+                        size="sm"
+                        icon={<Icon icon={FiEdit2} size="sm" />}
+                        onClick={() => setEditing({ ...recordWho(r), name: r.name, date, checkIn: r.checkInTime ?? null, checkOut: r.checkOutTime ?? null, note: r.note })}
+                      />
+  );
+
   return (
     <VStack gap={3}>
       <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
@@ -109,9 +142,7 @@ export function AttendanceToday({ onNotification }: Props) {
             <EmptyState isCompact icon={<Icon icon={FiClock} size="lg" />} title="표시할 직원이 없어요" />
           ) : (
             <Card padding={0}>
-              {/* 좁은 화면에서는 칸이 찌그러지지 않게 표를 옆으로 민다 */}
-              <div style={{ overflowX: 'auto' }}>
-              <div style={{ minWidth: 640 }}>
+              <div className={styles.todayTable}>
               <Table
                 data={rows}
                 idKey="rowKey"
@@ -120,23 +151,7 @@ export function AttendanceToday({ onNotification }: Props) {
                   {
                     key: 'name',
                     header: '직원',
-                    renderCell: (r: Row) => {
-                      return (
-                        <VStack gap={0}>
-                          <HStack gap={2} vAlign="center" wrap="wrap">
-                            <Text weight="semibold">{r.name}</Text>
-                            {r.admin && <Badge variant="neutral" label="관리자" />}
-                            {r.vacation && <Badge variant="blue" label={r.vacation} />}
-                          </HStack>
-                          <HStack gap={1} vAlign="center" wrap="wrap">
-                            <Text type="supporting" color="secondary">
-                              {[r.position, r.team].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
-                            </Text>
-                            {r.transportStaff && <Badge variant="teal" label="송영 담당" />}
-                          </HStack>
-                        </VStack>
-                      );
-                    },
+                    renderCell: nameCell,
                   },
                   {
                     key: 'in',
@@ -151,11 +166,7 @@ export function AttendanceToday({ onNotification }: Props) {
                   {
                     key: 'state',
                     header: '상태',
-                    renderCell: (r: Row) =>
-                      r.checkOutTime ? <Badge variant="neutral" label="퇴근" />
-                        : r.checkInTime ? <Badge variant="green" label="근무 중" />
-                          : r.vacation ? <Badge variant="blue" label="휴가" />
-                            : <Badge variant="yellow" label="아직" />,
+                    renderCell: stateBadge,
                   },
                   {
                     key: 'note',
@@ -165,20 +176,33 @@ export function AttendanceToday({ onNotification }: Props) {
                   {
                     key: 'edit',
                     header: '',
-                    renderCell: (r: Row) => (
-                      <Button
-                        label={`${r.name} 출퇴근 시간 고치기`}
-                        isIconOnly
-                        variant="ghost"
-                        size="sm"
-                        icon={<Icon icon={FiEdit2} size="sm" />}
-                        onClick={() => setEditing({ ...recordWho(r), name: r.name, date, checkIn: r.checkInTime ?? null, checkOut: r.checkOutTime ?? null, note: r.note })}
-                      />
-                    ),
+                    renderCell: editButton,
                   },
                 ]}
               />
               </div>
+              {/* 좁은 화면 — 줄마다 쌓는 카드(옆으로 밀지 않아도 다 보인다) */}
+              <div className={styles.todayCards}>
+                {rows.map((r) => (
+                  <div key={r.rowKey} className={styles.todayCard}>
+                    <div className={styles.todayCardHead}>
+                      <div style={{ flex: 1, minWidth: 0 }}>{nameCell(r)}</div>
+                      {stateBadge(r)}
+                      {editButton(r)}
+                    </div>
+                    <div className={styles.todayCardTimes}>
+                      <VStack gap={0}>
+                        <Text type="supporting" color="secondary">출근</Text>
+                        <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} place={r.checkInPlace} elderName={r.checkInElderName} radiusM={data.radiusM} />
+                      </VStack>
+                      <VStack gap={0}>
+                        <Text type="supporting" color="secondary">퇴근</Text>
+                        <TimeCell time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} elderName={r.checkOutElderName} radiusM={data.radiusM} />
+                      </VStack>
+                    </div>
+                    {r.note && <Text type="supporting" color="secondary" maxLines={2}>{r.note}</Text>}
+                  </div>
+                ))}
               </div>
             </Card>
           )}
@@ -193,7 +217,7 @@ export function AttendanceToday({ onNotification }: Props) {
                     <HStack key={`${r.memberName}-${r.time}-${i}`} gap={2} vAlign="center" wrap="wrap">
                       <Text type="supporting" color="secondary" style={{ minWidth: 44 }}>{toHm(r.time)}</Text>
                       <Text weight="semibold">{r.memberName}</Text>
-                      <Badge variant="red" label={scanResultLabel(r.result)} />
+                      <Badge variant="red" label={rejectedBadgeLabel(r.method, r.result, scanResultLabel)} />
                       {rejectedWhereText(r.method, r.place, r.distanceM, r.elderName) && (
                         <Text type="supporting" color="secondary">{rejectedWhereText(r.method, r.place, r.distanceM, r.elderName)}</Text>
                       )}

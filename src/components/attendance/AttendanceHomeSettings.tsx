@@ -129,8 +129,9 @@ export function AttendanceHomeSettings({ onNotification }: Props) {
                 ) : shown.map((p) => {
                   const on = draft.staff.includes(p.personId);
                   return (
-                    <div key={p.personId} className={styles.personRow} data-on={on}>
-                      <CheckboxInput label={p.name} value={on} onChange={() => patch({ staff: toggleStaff(draft.staff, p.personId) })} />
+                    /* 줄 전체가 눌리는 자리 — 체크박스 클릭도 줄로 올라와 한 번만 바뀐다 */
+                    <div key={p.personId} className={styles.personRow} data-on={on} onClick={() => patch({ staff: toggleStaff(draft.staff, p.personId) })}>
+                      <CheckboxInput label={p.name} value={on} onChange={() => undefined} />
                       <span className={styles.personMain}>
                         {p.position && <Text type="supporting" color="secondary">{p.position}</Text>}
                       </span>
@@ -143,6 +144,12 @@ export function AttendanceHomeSettings({ onNotification }: Props) {
           </VStack>
         </div>
 
+        {warning && <Banner status="warning" title={warning} container="section" />}
+
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Button label="저장" variant="primary" onClick={save} isLoading={saving} isDisabled={!dirty || saving} />
+          {dirty && <Text type="supporting" color="secondary">바꾼 내용을 저장해야 적용돼요</Text>}
+        </HStack>
       </VStack>
     </Card>
   );

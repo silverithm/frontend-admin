@@ -13,7 +13,7 @@ import { Loading } from '@/components/Loading';
 import { RefreshButton } from '@/components/ui/RefreshButton';
 import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/AttendanceEditDialog';
 import { getAttendanceMonthly, type AttendanceMonthly as MonthlyData } from '@/lib/apiService';
-import { attendanceRowKey, recordWho } from '@/lib/attendanceHome';
+import { attendanceRowKey, elderNameOf, recordWho } from '@/lib/attendanceHome';
 import { monthDayKeys, shiftMonth, seoulMonth, weekdayOf, dayNumber, toHm } from '@/lib/attendanceDisplay';
 
 interface Props {
@@ -99,7 +99,9 @@ export function AttendanceMonthly({ onNotification }: Props) {
                   {days.map((d) => {
                     const rec = m.days?.[d];
                     const has = !!(rec && (rec.in || rec.out));
-                    const label = `${m.name} ${d} ${has ? `출근 ${toHm(rec?.in) || '없음'} 퇴근 ${toHm(rec?.out) || '없음'}` : '기록 없음'} — 시간 고치기`;
+                    const inWhere = rec?.inMethod === 'HOME' ? ` 어르신 댁 ${elderNameOf(rec?.inElderName, rec?.inPlace)}`.trimEnd() : '';
+                    const outWhere = rec?.outMethod === 'HOME' ? ` 어르신 댁 ${elderNameOf(rec?.outElderName, rec?.outPlace)}`.trimEnd() : '';
+                    const label = `${m.name} ${d} ${has ? `출근 ${toHm(rec?.in) || '없음'}${inWhere} 퇴근 ${toHm(rec?.out) || '없음'}${outWhere}` : '기록 없음'} — 시간 고치기`;
                     return (
                       <td key={d}>
                         <button

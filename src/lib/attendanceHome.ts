@@ -155,3 +155,8 @@ export function sameSettings(
   const y = [...b.staff].sort();
   return x.length === y.length && x.every((v, i) => v === y[i]);
 }
+
+/** 거절 줄 배지 — 어르신 댁에서 장소 밖이면 '어르신 댁에서 멂', 그 밖에는 기존 문구 */
+export function rejectedBadgeLabel(method: string | null | undefined, result: string, base: (r: string) => string): string {
+  return method === 'HOME' && result === 'OUT_OF_RANGE' ? '어르신 댁에서 멂' : base(result);
+}
