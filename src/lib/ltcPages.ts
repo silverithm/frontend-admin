@@ -16,6 +16,7 @@ import { OVER_CAPACITY_VERIFIED_AT } from './ltcOverCapacity';
 import { SHORT_TERM_VERIFIED_AT } from './ltcShortTermCare';
 import { STAFFING_VERIFIED_AT } from './ltcStaffing';
 import { BONUS_VERIFIED_AT } from './ltcStaffingBonus';
+import { STAFFING_VIOLATION_VERIFIED_AT } from './ltcStaffingViolation';
 import { STANDARD_HOURS_2027_VERIFIED_AT, STANDARD_HOURS_VERIFIED_AT } from './ltcStandardHours';
 
 export interface LtcPageMeta {
@@ -29,7 +30,7 @@ export const LTC_HUB_PATH = '/ltc';
 /** 허브 제목·설명 — 페이지 메타데이터와 RSS가 같은 글자를 쓴다 */
 export const LTC_HUB_TITLE = '장기요양 기준표 2026 — 수가·월 한도액·본인부담금';
 export const LTC_HUB_DESCRIPTION =
-  '2026년 장기요양 주·야간보호·방문요양·방문목욕·방문간호·단기보호·요양원 수가, 등급별 월 한도액, 본인부담금 계산법, 주간보호센터·요양원 인력배치기준과 인력추가배치 가산, 방문요양 사회복지사 등 배치 가산, 요양보호사 업무 범위, 월 기준 근무시간, 장기요양등급 판정기준을 보건복지부 고시·법령 원문과 대조해 한곳에 정리했습니다.';
+  '2026년 장기요양 주·야간보호·방문요양·방문목욕·방문간호·단기보호·요양원 수가, 등급별 월 한도액, 본인부담금 계산법, 주간보호센터·요양원 인력배치기준과 인력추가배치 가산, 인력배치기준 위반 감액, 방문요양 사회복지사 등 배치 가산, 요양보호사 업무 범위, 월 기준 근무시간, 장기요양등급 판정기준을 보건복지부 고시·법령 원문과 대조해 한곳에 정리했습니다.';
 
 export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
@@ -115,6 +116,12 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
     title: '주·야간보호 정원초과 감액',
     summary: '정원 초과비율별 급여비용 산정비율(5% 미만 90%~30% 이상 50%), 인원 세는 법, 정원별 초과 인원표, 인지지원등급 정원의 10%, 가산 제외와 감액 상한(고시 제65조).',
     lastModified: OVER_CAPACITY_VERIFIED_AT,
+  },
+  {
+    path: '/ltc/staffing-violation-reduction',
+    title: '인력배치기준 위반 감액',
+    summary: '감액 = 감산 기준금액 × (직종별 감산점수의 합 ÷ 입소자 수) × 감산유형점수, 결원 1명 3점·0.3~0.5명 1점·0.1~0.2명 0.3점, 급여유형·규모별 감산유형점수, 연속 위반 1.2·1.5배, 퇴사 특례(고시 제66·67조).',
+    lastModified: STAFFING_VIOLATION_VERIFIED_AT,
   },
   {
     path: '/ltc/nursing-home-staffing-standard',
