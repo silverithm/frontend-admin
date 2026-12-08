@@ -24,7 +24,7 @@ interface Props {
 const toDraft = (s: HomeSettings): HomeSettings => ({
   homeCheckOn: !!s.homeCheckOn,
   homeRadiusM: s.homeRadiusM || DEFAULT_HOME_RADIUS_M,
-  homeRegisterOn: s.homeRegisterOn !== false,
+  homeRegisterOn: !!s.homeRegisterOn,
 });
 
 /** 어르신 댁 출퇴근 설정 — 켜기·허용 거리·댁 앞 위치 등록 허용. 켜면 모든 직원 앱에 '어르신 댁에서'가 생긴다 */
