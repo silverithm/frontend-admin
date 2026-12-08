@@ -3608,6 +3608,43 @@ export async function geocodeHomeLocations(): Promise<{ found: number; failed: n
     return fetchWithAuth('/api/v1/attendance/homes/geocode', { method: 'POST' });
 }
 
+/** 엑셀로 어르신 댁 주소 넣기 — 결과 코드는 elderAddressImport.ts의 importResultView가 문구로 바꾼다 */
+export interface HomeImportResultRow {
+    row: number;
+    name: string;
+    address: string;
+    result: string;
+    elderlyId?: number | null;
+    elderName?: string | null;
+    label?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    replaced: boolean;
+    saved: boolean;
+    sameName: number;
+}
+
+export interface HomeImportResult {
+    save: boolean;
+    total: number;
+    ok: number;
+    skipped: number;
+    failed: number;
+    saved: number;
+    rows: HomeImportResultRow[];
+}
+
+/** save=false면 미리보기만, save=true면 저장. overwrite=true면 위치가 있던 분도 바꾼다(최대 500줄) */
+export async function importHomeAddresses(
+    rows: { row: number; name: string; address: string }[],
+    options: { save: boolean; overwrite: boolean },
+): Promise<HomeImportResult> {
+    return fetchWithAuth('/api/v1/attendance/homes/import', {
+        method: 'POST',
+        body: JSON.stringify({ rows, save: options.save, overwrite: options.overwrite }),
+    });
+}
+
 export interface AddressCandidate {
     label: string;
     address: string;

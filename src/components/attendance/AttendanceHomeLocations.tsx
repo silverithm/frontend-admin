@@ -20,6 +20,7 @@ import MapLegend from '@/components/map/MapLegend';
 import TransportMapLazy from '@/components/map/TransportMapLazy';
 import type { MapHome } from '@/components/map/mapTypes';
 import { AddressSearchBox } from '@/components/attendance/AddressSearchBox';
+import { ElderAddressImportDialog } from '@/components/attendance/ElderAddressImportDialog';
 import {
   getHomeLocations, setHomeLocation, deleteHomeLocation, geocodeHomeLocations, getAttendanceSite,
   type HomeLocations, type HomeLocationRow, type AttendanceSite,
@@ -51,6 +52,7 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
   const [busy, setBusy] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [focus, setFocus] = useState<{ at: [number, number] } | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -73,6 +75,7 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
   const current = rows.find((r) => r.elderlyId === selected) ?? null;
   const shown = useMemo(() => filterHomes(rows, query, filter), [rows, query, filter]);
   const located = data?.located ?? rows.filter(hasHomeLocation).length;
+  const missingNames = useMemo(() => rows.filter((r) => !hasHomeLocation(r)).map((r) => r.name), [rows]);
   const total = data?.total ?? rows.length;
 
   const mapHomes: MapHome[] = useMemo(
@@ -154,7 +157,10 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
             {homeCountText(total, located)} · 어르신 주소를 넣으면 위치를 자동으로 찾아요
           </Text>
         </VStack>
-        <Button label="주소로 한꺼번에 찾기" variant="secondary" size="sm" onClick={geocodeAll} isLoading={bulkBusy} />
+        <HStack gap={2} wrap="wrap">
+          <Button label="엑셀로 주소 넣기" variant="secondary" size="sm" onClick={() => setImportOpen(true)} />
+          <Button label="주소로 한꺼번에 찾기" variant="secondary" size="sm" onClick={geocodeAll} isLoading={bulkBusy} />
+        </HStack>
       </HStack>
 
       <div className={styles.homesGrid}>
@@ -236,6 +242,13 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
         </Card>
       </div>
       <ConfirmContainer />
+      <ElderAddressImportDialog
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        missingNames={missingNames}
+        onSaved={load}
+        onNotification={onNotification}
+      />
     </VStack>
   );
 }
