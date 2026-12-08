@@ -102,8 +102,8 @@ export default function DaycareFee2026Page() {
               </strong>
             </p>
             <p>
-              보건복지부고시 제2025-247호(2026년 1월 1일 시행) 제31조의 표를 그대로 옮겼습니다. 수급자는 이 금액의 15%를 내고,
-              나머지는 국민건강보험공단이 부담합니다.
+              보건복지부고시 제2025-247호(2026년 1월 1일 시행) 제31조의 표를 그대로 옮겼습니다. 2026년 10월 1일 개정된 현행
+              제2026-189호에서도 금액은 같습니다. 수급자는 이 금액의 15%를 내고, 나머지는 국민건강보험공단이 부담합니다.
             </p>
           </>
         }
@@ -173,11 +173,20 @@ export default function DaycareFee2026Page() {
         <LtcSources
           sources={[
             LTC_SOURCES.feeNotice,
+            LTC_SOURCES.feeNoticeHistory,
             LTC_SOURCES.feeNoticeNhis,
             LTC_SOURCES.decree15_8,
             LTC_SOURCES.act40,
             LTC_SOURCES.rule14,
           ]}
+          note={
+            <p>
+              제31조제1항(주·야간보호)과 제74조제1항(치매전담실)의 표는 국가법령정보센터 본문에 그림으로만 실려 있어, 현행
+              제2026-189호(2026년 10월 1일 시행)와 연혁 제2025-247호(2026년 1월 1일 시행) 두 판의 그림을 내려받아 확대해 칸마다
+              읽고, 국민건강보험공단 건강Law에 올라 있는 현행 고시 전문 PDF의 글자와 한 칸씩 다시 대조했습니다(2026년 12월 8일,
+              주·야간보호 30칸과 치매전담실 25칸 모두 일치). 표 밖의 조문 글자도 두 판이 같습니다(제13조·제31조~제35조·제74조).
+            </p>
+          }
         />
 
         <LtcRelated currentPath={PATH} />

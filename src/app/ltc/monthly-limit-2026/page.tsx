@@ -110,7 +110,12 @@ export default function MonthlyLimit2026Page() {
       >
         <LtcBlock
           title="등급별 월 한도액"
-          description={<p>고시 제13조제1항. 복지용구를 뺀 재가급여에 적용하며, 매월 1일부터 말일까지가 한 단위입니다.</p>}
+          description={
+            <p>
+              고시 제13조제1항. 2025년 금액은 2025년에 시행된 같은 고시(제2024-295호 등)의 제13조제1항입니다. 복지용구를 뺀
+              재가급여에 적용하며, 매월 1일부터 말일까지가 한 단위입니다.
+            </p>
+          }
         >
           <MonthlyLimitTable />
         </LtcBlock>
@@ -194,7 +199,24 @@ export default function MonthlyLimit2026Page() {
 
         <LtcFaq items={FAQ} />
 
-        <LtcSources sources={[LTC_SOURCES.feeNotice, LTC_SOURCES.feeNoticeNhis, LTC_SOURCES.act40]} />
+        <LtcSources
+          sources={[
+            LTC_SOURCES.feeNotice,
+            LTC_SOURCES.feeNoticeHistory,
+            LTC_SOURCES.feeNotice2025,
+            LTC_SOURCES.feeNoticeNhis,
+            LTC_SOURCES.act40,
+          ]}
+          note={
+            <p>
+              제13조제1항의 월 한도액표는 국가법령정보센터 본문에 그림으로만 실려 있어, 현행 제2026-189호(2026년 10월 1일 시행)와 연혁
+              제2025-247호(2026년 1월 1일 시행) 두 판의 그림을 내려받아 확대해 칸마다 읽고, 국민건강보험공단 건강Law에 올라 있는 현행
+              고시 전문 PDF의 글자와 대조했습니다(6칸 모두 일치). 2025년 월 한도액은 2025년에 시행된 연혁 세 판(제2024-295호·제2025-27호·
+              제2025-115호)의 제13조제1항 그림을 읽었고 세 판이 같습니다(2026년 12월 8일 다시 대조). 인상액과 &lsquo;한도 안에서
+              주·야간보호를 며칠까지 이용할 수 있나&rsquo; 표는 원문 금액으로 케어브이가 계산한 값입니다.
+            </p>
+          }
+        />
 
         <LtcRelated currentPath={PATH} />
       </LtcPage>
