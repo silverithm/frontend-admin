@@ -42,7 +42,7 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
     path: '/ltc/home-care-fee-2026',
     title: '2026년 방문요양 수가표',
-    summary: '1회 급여제공시간별 급여비용(가-1~가-8), 등급별 제한, 하루 3회·2시간 간격, 중증·심야·휴일 가산, 가족인 요양보호사, 월 한도액 안 이용 횟수.',
+    summary: '1회 급여제공시간별 급여비용(가-1~가-8)과 2025년 대비 인상액, 등급별 제한, 하루 3회·2시간 간격, 중증·심야·휴일 가산, 가족인 요양보호사, 월 한도액 안 이용 횟수.',
     lastModified: HOME_CARE_VERIFIED_AT,
   },
   {

@@ -49,10 +49,44 @@ export const HOME_CARE_FEES_2026: ReadonlyArray<HomeCareFeeRow> = [
   { code: '가-8', minutes: 240, fee: 70080 },
 ];
 
+/**
+ * 2025년 방문요양 1회 방문당 급여비용(원) — 2025년에 시행된 같은 고시 제18조 표. 2025년 대비 인상액 비교용.
+ * - 2025.1.1. 시행 보건복지부고시 제2024-295호가 "제18조 표를 다음과 같이 한다"로 정한 금액이다.
+ *   2026-12-09: 국민건강보험공단 건강Law 연혁(SEQ_HISTORY=593772)에 첨부된 '일부개정고시' PDF의 글자(개정문의 제18조 표,
+ *   신·구조문대비표 개정안 칸)와, 국가법령정보센터 연혁 세 판의 제18조 그림(제2024-295호 flSeq 148668629·제2025-27호 149037281 —
+ *   두 파일 sha256 같음, 제2025-115호 153965859)을 3배 확대해 읽은 값이 8칸 모두 같다.
+ * - 2025년 중 시행된 개정 두 번은 제18조를 고치지 않았다: 제2025-27호(2025.2.11.)는 제13조제7항제3호·제10항과
+ *   제2024-295호 부칙 제3조(공단 첨부 일부개정 PDF), 제2025-115호(2025.7.1.)는 제56조의2만 고쳤다(공단 첨부 파일 이름은
+ *   '일부개정고시안' PDF). 국가법령정보센터 본문 판끼리 조문 글자를 비교해도(scripts/article-diff.py ALL) 제2024-295호→제2025-27호는
+ *   제13조, 제2025-27호→제2025-115호는 제56조의2만 다르다(제80조 차이는 부칙 링크 HTML 값).
+ * - 2026년 금액(HOME_CARE_FEES_2026)은 2026.1.1. 시행 제2025-247호부터다. 공단 건강Law 연혁(SEQ_HISTORY=595646)에 첨부된
+ *   그 판의 고시 전문 PDF(머리 "보건복지부고시 제2025－247호 (2025. 12. 30. 발령, 2026. 1. 1. 시행)") 제18조 표 글자와도 같다.
+ */
+export const HOME_CARE_FEES_2025: Readonly<Record<HomeCareCode, number>> = {
+  '가-1': 16940,
+  '가-2': 24580,
+  '가-3': 33120,
+  '가-4': 42160,
+  '가-5': 49160,
+  '가-6': 55350,
+  '가-7': 61670,
+  '가-8': 68030,
+};
+
 export function homeCareFee(code: HomeCareCode): number {
   const row = HOME_CARE_FEES_2026.find((r) => r.code === code);
   if (!row) throw new RangeError(`없는 분류번호: ${code}`);
   return row.fee;
+}
+
+/** 2025년 대비 1회 금액 인상액(원) = 2026년 금액 − 2025년 금액. */
+export function homeCareRaise(code: HomeCareCode): number {
+  return homeCareFee(code) - HOME_CARE_FEES_2025[code];
+}
+
+/** 2025년 대비 인상률(%) — 인상액 ÷ 2025년 금액, 소수 둘째 자리 반올림. 케어브이 계산값(고시에 인상률 표는 없다). */
+export function homeCareRaisePercent(code: HomeCareCode): number {
+  return Math.round((homeCareRaise(code) * 10000) / HOME_CARE_FEES_2025[code]) / 100;
 }
 
 /**
@@ -197,8 +231,20 @@ export const HOME_CARE_SOURCES: ReadonlyArray<{ name: string; url: string }> = [
     url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2025-247,20251230)',
   },
   {
+    name: '같은 고시 연혁 — 보건복지부고시 제2024-295호(2024.12.31. 발령, 2025.1.1. 시행) 제18조 표(2025년 방문요양 수가)',
+    url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2024-295,20241231)',
+  },
+  {
     name: '국민건강보험공단 건강Law — 같은 고시 현행(제2026-189호) 전문 PDF(제13조·제18조 표 대조)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637',
+  },
+  {
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2025-247호판(2026.1.1. 시행) 고시 전문 PDF(제18조 표)',
+    url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=595646',
+  },
+  {
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제18조 표, 신·구조문대비표)',
+    url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=593772',
   },
   {
     name: '노인장기요양보험법 시행령 제15조의8(본인부담금)',

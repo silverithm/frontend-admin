@@ -14,6 +14,7 @@ import { MONTHLY_LIMIT_2026, gradeLabel } from '@/lib/ltc2026';
 import {
   ALL_DAY_HOME_CARE,
   FAMILY_CAREGIVER,
+  HOME_CARE_FEES_2025,
   HOME_CARE_FEES_2026,
   HOME_CARE_GRADES,
   HOME_CARE_SOURCES,
@@ -21,6 +22,8 @@ import {
   SEVERE_ADD_ON_DAILY_CAP,
   homeCareFee,
   homeCareMonth,
+  homeCareRaise,
+  homeCareRaisePercent,
   visitsWithinLimit,
   type HomeCareCode,
 } from '@/lib/ltcHomeCare';
@@ -30,9 +33,21 @@ const PATH = '/ltc/home-care-fee-2026';
 const URL = `${SITE_URL}${PATH}`;
 const TITLE = '2026년 방문요양 수가표';
 const DESCRIPTION =
-  '2026년 방문요양 수가를 1회 급여제공시간별로 정리했습니다. 60분 25,320원, 120분 43,430원, 180분 57,020원, 240분 70,080원. 등급별 제한, 하루 횟수, 1·2등급 중증 가산, 심야·일요일·유급휴일 가산, 가족인 요양보호사, 월 한도액 안 이용 횟수까지 보건복지부 고시 원문과 대조했습니다.';
+  '2026년 방문요양 수가를 1회 급여제공시간별로 정리했습니다. 60분 25,320원, 120분 43,430원, 180분 57,020원, 240분 70,080원, 2025년 대비 인상액까지. 등급별 제한, 하루 횟수, 중증·심야·일요일·유급휴일 가산, 가족인 요양보호사, 월 한도액 안 이용 횟수를 보건복지부 고시 원문과 대조했습니다.';
 
 const won = (amount: number) => `${amount.toLocaleString('ko-KR')}원`;
+
+// 2025년 대비 — 인상액은 원문 두 해의 금액을 뺀 값, 인상률은 그 인상액 ÷ 2025년 금액(케어브이 계산)
+const FIRST_ROW = HOME_CARE_FEES_2026[0];
+const LAST_ROW = HOME_CARE_FEES_2026[HOME_CARE_FEES_2026.length - 1];
+const RAISE_LIST = HOME_CARE_FEES_2026.map((row) => `${row.minutes}분 이상 ${won(homeCareRaise(row.code))}`).join(', ');
+const RAISE_PERCENTS = HOME_CARE_FEES_2026.map((row) => homeCareRaisePercent(row.code));
+const RAISE_PERCENT_RANGE = `${Math.min(...RAISE_PERCENTS).toFixed(2)}~${Math.max(...RAISE_PERCENTS).toFixed(2)}%`;
+// 인상액이 가장 작은 행·가장 큰 행 (표 순서에 기대지 않는다)
+const byRaise = [...HOME_CARE_FEES_2026].sort((a, b) => homeCareRaise(a.code) - homeCareRaise(b.code));
+const MIN_RAISE_ROW = byRaise[0];
+const MAX_RAISE_ROW = byRaise[byRaise.length - 1];
+const RAISE_SUMMARY = `2025년보다 1회 금액이 ${won(homeCareRaise(MIN_RAISE_ROW.code))}(${MIN_RAISE_ROW.minutes}분 이상)~${won(homeCareRaise(MAX_RAISE_ROW.code))}(${MAX_RAISE_ROW.minutes}분 이상) 올랐습니다.`;
 
 // 월 한도액 안 횟수 표의 열 — 가장 많이 쓰는 60·120·180·240분
 const LIMIT_CODES: ReadonlyArray<{ code: HomeCareCode; label: string }> = [
@@ -72,6 +87,10 @@ const FAQ: LtcFaqItem[] = [
     question: '2026년 방문요양 수가는 얼마인가요?',
     answer:
       '1회 방문의 급여제공시간에 따라 30분 이상 17,450원, 60분 이상 25,320원, 90분 이상 34,120원, 120분 이상 43,430원, 150분 이상 50,640원, 180분 이상 57,020원, 210분 이상 63,530원, 240분 이상 70,080원입니다(장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제18조, 2026년 1월 1일 시행).',
+  },
+  {
+    question: '2025년보다 방문요양 수가가 얼마나 올랐나요?',
+    answer: `1회 금액이 ${RAISE_LIST} 올랐습니다. 2025년 1월 1일 시행 보건복지부고시 제2024-295호의 제18조 표(${FIRST_ROW.minutes}분 이상 ${won(HOME_CARE_FEES_2025[FIRST_ROW.code])}~${LAST_ROW.minutes}분 이상 ${won(HOME_CARE_FEES_2025[LAST_ROW.code])})와 2026년 1월 1일 시행 제2025-247호의 표를 비교한 값이고, 인상률은 구간마다 ${RAISE_PERCENT_RANGE}입니다. 2025년 중 시행된 개정(제2025-27호·제2025-115호)에서는 방문요양 금액이 바뀌지 않았습니다.`,
   },
   {
     question: '방문요양 수가는 등급마다 다른가요?',
@@ -116,13 +135,21 @@ const datasetJsonLd = {
   '@id': `${URL}#dataset`,
   name: '2026년 방문요양 1회 급여비용(수가)표와 등급별 월 한도액 안 이용 횟수',
   description:
-    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제18조의 방문요양 1회 방문당 급여비용(분류번호 가-1~가-8, 2026년 1월 1일 시행)을 급여제공시간별로 옮기고, 제19조의2 중증 수급자 가산, 제20조 시간·날짜 가산, 제23조 가족인 요양보호사 산정 기준, 제36조의3 종일 방문요양 급여비용을 정리한 뒤, 제13조제1항 월 한도액으로 등급별 이용 가능 횟수를 계산한 표입니다.',
+    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제18조의 방문요양 1회 방문당 급여비용(분류번호 가-1~가-8, 2026년 1월 1일 시행)을 급여제공시간별로 옮기고, 2025년 1월 1일 시행 금액(보건복지부고시 제2024-295호 제18조)과 인상액을 함께 적고, 제19조의2 중증 수급자 가산, 제20조 시간·날짜 가산, 제23조 가족인 요양보호사 산정 기준, 제36조의3 종일 방문요양 급여비용을 정리한 뒤, 제13조제1항 월 한도액으로 등급별 이용 가능 횟수를 계산한 표입니다.',
   url: URL,
   inLanguage: 'ko-KR',
   temporalCoverage: '2026',
   dateModified: HOME_CARE_VERIFIED_AT,
   isBasedOn: HOME_CARE_SOURCES.map((source) => source.url),
-  variableMeasured: ['분류번호', '1회 급여제공시간', '1회 방문당 급여비용(원)', '장기요양등급', '월 한도액 안 이용 횟수(회)'],
+  variableMeasured: [
+    '분류번호',
+    '1회 급여제공시간',
+    '1회 방문당 급여비용(원)',
+    '2025년 1회 방문당 급여비용(원)',
+    '2025년 대비 인상액(원)',
+    '장기요양등급',
+    '월 한도액 안 이용 횟수(회)',
+  ],
   creator: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: '케어브이' },
   publisher: { '@id': `${SITE_URL}/#organization` },
 };
@@ -177,8 +204,8 @@ export default function HomeCareFee2026Page() {
             </p>
             <p>
               금액은 등급과 관계없이 1회 방문의 급여제공시간으로 정해지고(보건복지부 고시 제18조, 2026년 1월 1일 시행), 210분·240분
-              이상(가-7·가-8)은 원칙적으로 1·2등급만 산정합니다. 수급자는 이 금액의 15%를 내고, 한 달 합계가 월 한도액을 넘으면 넘는
-              금액은 전부 냅니다.
+              이상(가-7·가-8)은 원칙적으로 1·2등급만 산정합니다. {RAISE_SUMMARY} 수급자는 이 금액의 15%를 내고, 한 달 합계가 월
+              한도액을 넘으면 넘는 금액은 전부 냅니다.
             </p>
           </>
         }
@@ -187,8 +214,10 @@ export default function HomeCareFee2026Page() {
           title="방문요양 1회 급여비용"
           description={
             <p>
-              단위 원, 1회 방문당. 고시 제18조 표(분류번호 가-1~가-8). 급여제공시간은 요양보호사가 수급자의 가정에 도착했을 때부터
-              준비·제공·마무리에 걸린 총 시간이고(제16조제1항), 이동 교통비는 이 금액에 포함되어 있습니다(제16조제2항).
+              단위 원, 1회 방문당. 고시 제18조 표(분류번호 가-1~가-8). 2025년 금액은 2025년 1월 1일 시행 제2024-295호의 제18조 표이고,
+              2025년 중 시행된 개정(제2025-27호·제2025-115호)에서는 바뀌지 않았습니다. 인상액은 두 해의 금액을 케어브이가 뺀 값입니다. 급여제공시간은 요양보호사가 수급자의
+              가정에 도착했을 때부터 준비·제공·마무리에 걸린 총 시간이고(제16조제1항), 이동 교통비는 이 금액에 포함되어
+              있습니다(제16조제2항).
             </p>
           }
         >
@@ -198,7 +227,9 @@ export default function HomeCareFee2026Page() {
                 <tr>
                   <th scope="col">분류번호</th>
                   <th scope="col">1회 급여제공시간</th>
-                  <th scope="col" className="carev-ltc-num carev-ltc-focus">금액</th>
+                  <th scope="col" className="carev-ltc-num carev-ltc-focus">2026년 금액</th>
+                  <th scope="col" className="carev-ltc-num">2025년 금액</th>
+                  <th scope="col" className="carev-ltc-num">인상액</th>
                 </tr>
               </thead>
               <tbody>
@@ -207,11 +238,16 @@ export default function HomeCareFee2026Page() {
                     <th scope="row">{row.code}</th>
                     <td>{row.minutes}분 이상</td>
                     <td className="carev-ltc-num carev-ltc-focus">{won(row.fee)}</td>
+                    <td className="carev-ltc-num">{won(HOME_CARE_FEES_2025[row.code])}</td>
+                    <td className="carev-ltc-num">+{won(homeCareRaise(row.code))}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </ScrollTable>
+          <div className="carev-ltc-prose">
+            <p>인상률(인상액 ÷ 2025년 금액)은 구간마다 {RAISE_PERCENT_RANGE}입니다.</p>
+          </div>
         </LtcBlock>
 
         <LtcBlock
@@ -521,8 +557,13 @@ export default function HomeCareFee2026Page() {
               제18조의 수가표와 제13조제1항의 월 한도액표는 국가법령정보센터 본문에 그림으로만 실려 있어, 현행 제2026-189호(2026년 10월
               1일 시행)와 연혁 제2025-247호(2026년 1월 1일 시행) 두 판의 그림을 내려받아 확대해 칸마다 읽고, 국민건강보험공단 건강Law에
               올라 있는 현행 고시 전문 PDF의 글자와 한 칸씩 대조했습니다(방문요양 8칸, 월 한도액 6칸 모두 일치). 두 판의 방문요양
-              조문(제13조~제23조) 글자는 제22조제4항(섬 지역 원거리교통비용)만 다릅니다. 이 페이지의 &lsquo;월 한도액으로 몇 번 받을 수
-              있나&rsquo; 표와 계산 예시는 원문 금액으로 케어브이가 계산한 값입니다.
+              조문(제13조~제23조) 글자는 제22조제4항(섬 지역 원거리교통비용)만 다릅니다. 2025년 방문요양 금액은 2025년에 시행된 연혁 세
+              판(제2024-295호·제2025-27호·제2025-115호)의 제18조 그림을 읽고, 건강Law 연혁에 첨부된 제2024-295호 일부개정고시 PDF의
+              글자(개정문과 신·구조문대비표)와 대조했습니다(8칸 모두 일치). 제2025-27호는 제13조와 제2024-295호 부칙 제3조를,
+              제2025-115호는 제56조의2를 고쳤고 제18조는 고치지 않았습니다(국가법령정보센터 본문의 판끼리 조문 글자 비교). 2026년 1월 1일
+              시행 금액은 건강Law 연혁 제2025-247호판 고시 전문 PDF의 글자와도 같습니다. 2025년 금액과 출처 목록의 제2024-295호·건강Law
+              연혁 두 항목은 2026년 12월 9일에 받아 대조했습니다. 이 페이지의
+              인상액·인상률, &lsquo;월 한도액으로 몇 번 받을 수 있나&rsquo; 표와 계산 예시는 원문 금액으로 케어브이가 계산한 값입니다.
             </p>
           }
         />
