@@ -36,7 +36,7 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
     path: '/ltc/daycare-fee-2026',
     title: '2026년 주·야간보호 수가표',
-    summary: '등급과 하루 이용시간에 따른 1일 급여비용. 일반 주·야간보호와 치매전담실을 함께 정리했습니다.',
+    summary: '등급과 하루 이용시간에 따른 1일 급여비용과 2025년 대비 인상액. 일반 주·야간보호와 치매전담실을 함께 정리했습니다.',
     lastModified: LTC_VERIFIED_AT,
   },
   {

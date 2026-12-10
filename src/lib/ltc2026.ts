@@ -14,6 +14,7 @@
  *   2025년 월 한도액은 2025년에 시행된 연혁 세 판(제2024-295호 148668625, 제2025-27호 149037279, 제2025-115호 153964947)의
  *   제13조제1항 그림으로 읽었고 세 판이 같다. 제2025-27호(2025.2.11. 시행)가 바꾼 제13조는 제7항제3호(통합재가서비스
  *   10% 추가 산정, 부칙상 2025.3.1. 시행)이고 제1항 표는 그대로다.
+ * 2026-12-10: 2025년 주·야간보호·치매전담실 금액(DAYCARE_FEE_2025·DEMENTIA_UNIT_FEE_2025)을 더했다 — 근거는 그 상수 주석.
  * - 수가·월 한도액·추가 산정: 보건복지부고시 제2025-247호(2025.12.30. 발령, 2026.1.1. 시행) 제13조·제31조·제74조
  * - 본인부담률: 노인장기요양보험법 시행령 제15조의8(재가급여 100분의 15), 법 제40조
  * - 감경: 「장기요양 본인부담금 감경에 관한 고시」(보건복지부고시 제2021-283호) 제2조
@@ -78,6 +79,38 @@ export const DEMENTIA_UNIT_FEE_2026: Readonly<Partial<Record<CareGrade, FeeRow>>
   cognitive: feeRow(40850, 56170, 70890, 70890, 70890),
 };
 
+/**
+ * 2025년 주·야간보호 1일당 급여비용(원) — 2025년에 시행된 같은 고시 제31조제1항 표. 2025년 대비 인상액 비교용.
+ * - 2025.1.1. 시행 보건복지부고시 제2024-295호가 "제31조제1항 표를 다음과 같이 한다"로 정한 금액이다.
+ *   2026-12-10: 국민건강보험공단 건강Law 연혁(SEQ_HISTORY=593772)에 첨부된 '일부개정고시' PDF(FILE_SEQ 1966193, sha256 f113e4aa…)의
+ *   글자(개정문의 제31조제1항 표, 신·구조문대비표 개정안 칸)와, 국가법령정보센터 연혁 세 판의 제31조제1항 그림
+ *   (제2024-295호 flSeq 148666607·제2025-27호 149037289 — 두 파일 sha256 같음, 제2025-115호 153964955)을 3배 확대해 읽은 값이
+ *   30칸 모두 같다. 세 판과 제2025-247호·현행판의 제31조 표 밖 글자도 같다(scripts/diff-1210.py).
+ * - 2026년 금액(DAYCARE_FEE_2026)은 건강Law 연혁 제2025-247호판(SEQ_HISTORY=595646) 고시 전문 PDF(FILE_SEQ 2101856) 글자와도 같다.
+ */
+export const DAYCARE_FEE_2025: Readonly<Record<CareGrade, FeeRow>> = {
+  '1': feeRow(40650, 54490, 67770, 74660, 80060),
+  '2': feeRow(37630, 50470, 62780, 69160, 74170),
+  '3': feeRow(34740, 46590, 57960, 63900, 68520),
+  '4': feeRow(33160, 45000, 56380, 62290, 66930),
+  '5': feeRow(31580, 43400, 54780, 60710, 65350),
+  cognitive: feeRow(31580, 43400, 54780, 54780, 54780),
+};
+
+/**
+ * 2025년 주·야간보호 내 치매전담실 1일당 급여비용(원) — 2025년에 시행된 같은 고시 제74조제1항 표. 1등급 금액은 표에 없다.
+ * 2026-12-10: 위 공단 PDF 글자(개정문 "제74조제1항 및 제2항의 각 표를 각각 다음과 같이 한다", 신·구조문대비표 개정안 칸)와
+ * 국가법령정보센터 연혁 세 판의 제74조제1항 그림(제2024-295호 148670073·제2025-27호 149037313·제2025-115호 153966087 —
+ * 파일은 서로 다르다)을 3배 확대해 읽은 값이 25칸 모두 같다. 2026년 금액은 위 제2025-247호판 전문 PDF 글자와도 같다.
+ */
+export const DEMENTIA_UNIT_FEE_2025: Readonly<Partial<Record<CareGrade, FeeRow>>> = {
+  '2': feeRow(47330, 63490, 78990, 87020, 93280),
+  '3': feeRow(43700, 58600, 72900, 80380, 86210),
+  '4': feeRow(41700, 56620, 70930, 78340, 84190),
+  '5': feeRow(39700, 54590, 68900, 76340, 82190),
+  cognitive: feeRow(39700, 54590, 68900, 68900, 68900),
+};
+
 /** 재가급여(복지용구 제외) 월 한도액(원) — 고시 제13조제1항. */
 export const MONTHLY_LIMIT_2026: Readonly<Record<CareGrade, number>> = {
   '1': 2512900,
@@ -126,6 +159,26 @@ export function hourBand(id: HourBand) {
 export function dailyFee(grade: CareGrade, unit: DaycareUnit, band: HourBand): number | null {
   const table = unit === 'dementia' ? DEMENTIA_UNIT_FEE_2026 : DAYCARE_FEE_2026;
   return table[grade]?.[band] ?? null;
+}
+
+/** 2025년 1일 급여비용. 치매전담실 1등급처럼 표에 없는 조합은 null. */
+export function dailyFee2025(grade: CareGrade, unit: DaycareUnit, band: HourBand): number | null {
+  const table = unit === 'dementia' ? DEMENTIA_UNIT_FEE_2025 : DAYCARE_FEE_2025;
+  return table[grade]?.[band] ?? null;
+}
+
+/** 2025년 대비 1일 급여비용 인상액(원) = 2026년 금액 − 2025년 금액. 표에 없는 조합은 null. */
+export function dailyFeeRaise(grade: CareGrade, unit: DaycareUnit, band: HourBand): number | null {
+  const now = dailyFee(grade, unit, band);
+  const before = dailyFee2025(grade, unit, band);
+  return now === null || before === null ? null : now - before;
+}
+
+/** 2025년 대비 인상률(%) — 인상액 ÷ 2025년 금액, 소수 둘째 자리 반올림. 케어브이 계산값(고시에 인상률 표는 없다). */
+export function dailyFeeRaisePercent(grade: CareGrade, unit: DaycareUnit, band: HourBand): number | null {
+  const raise = dailyFeeRaise(grade, unit, band);
+  const before = dailyFee2025(grade, unit, band);
+  return raise === null || before === null ? null : Math.round((raise * 10000) / before) / 100;
 }
 
 /**
@@ -260,9 +313,22 @@ export const LTC_SOURCES = {
     name: '같은 고시 연혁 — 보건복지부고시 제2024-295호(2024.12.31. 발령, 2025.1.1. 시행) 제13조제1항 표(2025년 월 한도액)',
     url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2024-295,20241231)',
   },
+  /** 2025년 주·야간보호 수가(인상액 비교)의 근거. feeNotice2025와 주소가 같아 한 페이지에 둘을 함께 걸지 않는다(출처 목록 key가 주소다). */
+  feeNotice2025Daycare: {
+    name: '같은 고시 연혁 — 보건복지부고시 제2024-295호(2024.12.31. 발령, 2025.1.1. 시행) 제31조제1항·제74조제1항 표(2025년 주·야간보호 수가)',
+    url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2024-295,20241231)',
+  },
   feeNoticeNhis: {
     name: '국민건강보험공단 건강Law — 같은 고시 현행(제2026-189호) 전문 PDF(제13조·제31조·제74조 표 대조)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637',
+  },
+  feeNoticeNhis2025247: {
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2025-247호판(2026.1.1. 시행) 고시 전문 PDF(제31조·제74조 표)',
+    url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=595646',
+  },
+  feeNoticeNhis2024295: {
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제31조·제74조 표, 신·구조문대비표)',
+    url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=593772',
   },
   act40: {
     name: '노인장기요양보험법 제40조(본인부담금)',

@@ -10,11 +10,15 @@ import assert from 'node:assert/strict';
 
 import {
     DAYCARE_FEE_2026,
+    DEMENTIA_UNIT_FEE_2025,
     DEMENTIA_UNIT_FEE_2026,
     MONTHLY_LIMIT_2025,
     MONTHLY_LIMIT_2026,
     calcDaycareCopay,
     dailyFee,
+    dailyFee2025,
+    dailyFeeRaise,
+    dailyFeeRaisePercent,
     daysWithinLimit,
     limitAddOn,
 } from './ltc2026.ts';
@@ -40,6 +44,79 @@ test('2025→2026 월 한도액 인상폭이 복지부 발표 범위(18,920원~2
     assert.deepEqual(raises, [206500, 247800, 42500, 39100, 31900, 18920]);
     assert.equal(Math.min(...raises), 18920);
     assert.equal(Math.max(...raises), 247800);
+});
+
+// 2025년 표 — 공단 건강Law 연혁(SEQ_HISTORY=593772) 첨부 제2024-295호 일부개정고시 PDF 글자(개정문 185~222행·444~479행)에서
+// 손으로 옮긴 값. 코드의 상수에서 베끼지 않았다. 행 순서는 3~6·6~8·8~10·10~13시간·13시간 초과.
+const PDF_2025_GENERAL = {
+    '1': [40650, 54490, 67770, 74660, 80060],
+    '2': [37630, 50470, 62780, 69160, 74170],
+    '3': [34740, 46590, 57960, 63900, 68520],
+    '4': [33160, 45000, 56380, 62290, 66930],
+    '5': [31580, 43400, 54780, 60710, 65350],
+    cognitive: [31580, 43400, 54780, 54780, 54780],
+} as const;
+const PDF_2025_DEMENTIA = {
+    '2': [47330, 63490, 78990, 87020, 93280],
+    '3': [43700, 58600, 72900, 80380, 86210],
+    '4': [41700, 56620, 70930, 78340, 84190],
+    '5': [39700, 54590, 68900, 76340, 82190],
+    cognitive: [39700, 54590, 68900, 68900, 68900],
+} as const;
+const BANDS = ['h3to6', 'h6to8', 'h8to10', 'h10to13', 'over13'] as const;
+
+test('2025년 주·야간보호 표가 제2024-295호 PDF 글자와 같다 (30칸)', () => {
+    for (const [grade, row] of Object.entries(PDF_2025_GENERAL)) {
+        assert.deepEqual(BANDS.map((b) => dailyFee2025(grade as keyof typeof PDF_2025_GENERAL, 'general', b)), [...row], `${grade}등급`);
+    }
+});
+
+test('2025년 치매전담실 표가 제2024-295호 PDF 글자와 같고 1등급은 없다 (25칸)', () => {
+    assert.equal(DEMENTIA_UNIT_FEE_2025['1'], undefined);
+    assert.equal(dailyFee2025('1', 'dementia', 'h8to10'), null);
+    assert.equal(dailyFeeRaise('1', 'dementia', 'h8to10'), null);
+    for (const [grade, row] of Object.entries(PDF_2025_DEMENTIA)) {
+        assert.deepEqual(BANDS.map((b) => dailyFee2025(grade as keyof typeof PDF_2025_DEMENTIA, 'dementia', b)), [...row], `${grade}등급`);
+    }
+});
+
+test('2025→2026 인상액 — 손으로 뺀 값 (8~10시간 열과 1등급·인지지원등급 행)', () => {
+    // 8~10시간: 69,730−67,770 / 64,590−62,780 / 59,640−57,960 / 58,010−56,380 / 56,360−54,780 / 56,360−54,780
+    assert.deepEqual(
+        (['1', '2', '3', '4', '5', 'cognitive'] as const).map((g) => dailyFeeRaise(g, 'general', 'h8to10')),
+        [1960, 1810, 1680, 1630, 1580, 1580],
+    );
+    // 1등급 행: 41,820−40,650 / 56,060−54,490 / 69,730−67,770 / 76,820−74,660 / 82,370−80,060
+    assert.deepEqual(BANDS.map((b) => dailyFeeRaise('1', 'general', b)), [1170, 1570, 1960, 2160, 2310]);
+    // 인지지원등급은 10시간 이상도 8~10시간과 같은 금액이라 인상액도 같다
+    assert.deepEqual(BANDS.map((b) => dailyFeeRaise('cognitive', 'general', b)), [910, 1250, 1580, 1580, 1580]);
+    // 치매전담실 8~10시간: 81,270−78,990 / 75,010−72,900 / 72,980−70,930 / 70,890−68,900 / 70,890−68,900
+    assert.deepEqual(
+        (['2', '3', '4', '5', 'cognitive'] as const).map((g) => dailyFeeRaise(g, 'dementia', 'h8to10')),
+        [2280, 2110, 2050, 1990, 1990],
+    );
+    // 치매전담실 2등급 13시간 초과: 95,980−93,280
+    assert.equal(dailyFeeRaise('2', 'dementia', 'over13'), 2700);
+});
+
+test('2025→2026 인상률은 모든 칸에서 2.88~2.90%다 (케어브이 계산)', () => {
+    // 67,770원에서 1,960원 → 1,960 ÷ 67,770 = 2.892…% → 2.89
+    assert.equal(dailyFeeRaisePercent('1', 'general', 'h8to10'), 2.89);
+    // 33,160원에서 960원 → 2.895…% → 2.90 / 31,580원에서 910원 → 2.881…% → 2.88
+    assert.equal(dailyFeeRaisePercent('4', 'general', 'h3to6'), 2.9);
+    assert.equal(dailyFeeRaisePercent('5', 'general', 'h3to6'), 2.88);
+    const all: number[] = [];
+    for (const g of ['1', '2', '3', '4', '5', 'cognitive'] as const) {
+        for (const b of BANDS) {
+            for (const unit of ['general', 'dementia'] as const) {
+                const p = dailyFeeRaisePercent(g, unit, b);
+                if (p !== null) all.push(p);
+            }
+        }
+    }
+    assert.equal(all.length, 55);
+    assert.equal(Math.min(...all), 2.88);
+    assert.equal(Math.max(...all), 2.9);
 });
 
 test('추가 산정은 8시간 이상·월 15일 이상일 때만, 등급별 비율로 붙는다 (제13조⑦⑧)', () => {
