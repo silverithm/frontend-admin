@@ -19,6 +19,7 @@
  * - 본인부담률: 노인장기요양보험법 시행령 제15조의8제2호(시설급여 100분의 20), 법 제40조.
  * - 비급여대상: 노인장기요양보험법 시행규칙 제14조제1항, 게시 의무 제15조.
  * - 시설급여 월 한도액: 시행규칙 제22조제2항(1일당 급여비용 × 월간 일수), 법 제28조.
+ * 2026-12-11: 2025년 금액(FACILITY_FEES_2025·DEMENTIA_FACILITY_FEES_2025)과 인상액 비교 행을 더했다 — 근거는 그 상수 주석.
  *
  * 금액은 원 단위 정수로 셈한다. 표의 금액이 모두 10원 단위라 20%·50%를 곱해도 원 미만이 생기지 않는다
  * (예외가 생기면 테스트가 잡는다). 비율은 정수 퍼센트로 들고 있다가 /100 한다.
@@ -124,6 +125,92 @@ export const DEMENTIA_FACILITY_FEES_2026: ReadonlyArray<DementiaFacilityFeeRow> 
   { code: '아-2', place: '노인요양공동생활가정', grade: '3-5', typeA: 79100, typeB: null },
 ];
 
+/**
+ * 2025년 1일당 급여비용(원) — 2025년에 시행된 같은 고시 제44조 표. 2025년 대비 인상액 비교용.
+ * - 2025.1.1. 시행 보건복지부고시 제2024-295호가 "제44조제1항제1호 및 제2호 각 표와 같은 조 제2항 표를 각각 다음과 같이
+ *   하고"로 정한 금액이다(같은 개정에서 제1항의 "2.3명당"을 "2.1명당"으로 바꿨다 — 2025년 표도 2.1명당 1명 이상·미만).
+ *   2026-12-11: 국민건강보험공단 건강Law 연혁(SEQ_HISTORY=593772)에 첨부된 '일부개정고시' PDF(FILE_SEQ 1966193, sha256 f113e4aa…)의
+ *   글자(개정문의 제44조 표, 신·구조문대비표 개정안 칸)와, 국가법령정보센터 연혁 세 판의 그림을 3배 확대해 읽은 값이 9칸 모두 같다.
+ *   제1항제1호 148669677(제2024-295호)·149037293(제2025-27호)·153966059(제2025-115호), 제2호 148666613·149037295(두 파일
+ *   sha256 같음)·153966061, 제2항 148669847·149037297·153966063.
+ *   다섯 판(2025년 세 판·제2025-247호·현행)의 제44조 표 밖 글자도 같다(scripts/diff-1211.py).
+ * - 2026년 금액(FACILITY_FEE_TABLES_2026)은 건강Law 연혁 제2025-247호판(SEQ_HISTORY=595646) 고시 전문 PDF(FILE_SEQ 2101856) 글자와도 같다.
+ */
+export const FACILITY_FEES_2025: Readonly<Record<FacilityFeeCode, number>> = {
+  '바-1': 90450,
+  '바-2': 83910,
+  '바-3': 79240,
+  '바-4': 86030,
+  '바-5': 79810,
+  '바-6': 75360,
+  '바-7': 72480,
+  '바-8': 67250,
+  '바-9': 62000,
+};
+
+/**
+ * 2025년 치매전담실 가형·나형, 치매전담형 노인요양공동생활가정 1일당 급여비용(원) — 2025년에 시행된 같은 고시 제74조제2항 표.
+ * 2026-12-11: 위 공단 PDF 글자(개정문 "제74조제1항 및 제2항의 각 표를 각각 다음과 같이 한다", 신·구조문대비표 개정안 칸)와
+ * 국가법령정보센터 연혁 세 판의 제74조제2항 그림(제2024-295호 148670585·제2025-27호 149037315·제2025-115호 153966089 —
+ * 파일은 서로 다르다)을 3배 확대해 읽은 값이 6칸 모두 같다. 다섯 판의 제74조·제75조 표 밖 글자도 같다(제75조는
+ * 제2025-247호판에서 '<전문개정>' 표시만 빠졌다). 가형·나형을 가르는 노인복지법 시행규칙 별표 4는 <개정 2024. 12. 31.> 뒤로
+ * 바뀌지 않았고(check-sources 지문), 그 개정은 '2.3명당→2.1명당' 두 칸만 바꿨다(2026-11-22 대조) — 두 해의 가형·나형은 같은 구분이다.
+ */
+export const DEMENTIA_FACILITY_FEES_2025: ReadonlyArray<DementiaFacilityFeeRow> = [
+  { code: '아-1', place: '노인요양시설', grade: '2', typeA: 94220, typeB: 84800 },
+  { code: '아-1', place: '노인요양시설', grade: '3-5', typeA: 86880, typeB: 78180 },
+  { code: '아-2', place: '노인요양공동생활가정', grade: '2', typeA: 83360, typeB: null },
+  { code: '아-2', place: '노인요양공동생활가정', grade: '3-5', typeA: 76860, typeB: null },
+];
+
+/** 2025년 대비 비교 행 하나 — 페이지의 비교 표·첫 문단·FAQ가 같은 행을 쓴다. */
+export interface FacilityRaiseRow {
+  key: string;
+  /** 본인부담 표와 같은 구분 이름 */
+  place: string;
+  code: string;
+  grade: FacilityGradeGroup;
+  fee2025: number;
+  fee2026: number;
+  /** 인상액(원) = 2026년 금액 − 2025년 금액 */
+  raise: number;
+  /** 인상률(%) = 인상액 ÷ 2025년 금액, 소수 둘째 자리 반올림. 케어브이 계산값(고시에 인상률 표는 없다). */
+  percent: number;
+}
+
+export function raisePercent(before: number, after: number): number {
+  return Math.round(((after - before) * 10000) / before) / 100;
+}
+
+function raiseRow(key: string, place: string, code: string, grade: FacilityGradeGroup, fee2025: number, fee2026: number): FacilityRaiseRow {
+  return { key, place, code, grade, fee2025, fee2026, raise: fee2026 - fee2025, percent: raisePercent(fee2025, fee2026) };
+}
+
+const PLACE_OF_TABLE: Record<FacilityTableId, string> = {
+  nursingHome1: '노인요양시설 제1호',
+  nursingHome2: '노인요양시설 제2호',
+  groupHome: '노인요양공동생활가정',
+};
+
+/** 제44조 아홉 칸 + 제74조제2항 여섯 칸의 2025년·2026년 금액과 인상액 — 본인부담 표와 같은 순서. */
+export const FACILITY_RAISE_ROWS: ReadonlyArray<FacilityRaiseRow> = [
+  ...FACILITY_FEE_TABLES_2026.flatMap((table) =>
+    table.rows.map((row) => raiseRow(row.code, PLACE_OF_TABLE[table.id], row.code, row.grade, FACILITY_FEES_2025[row.code], row.fee))
+  ),
+  ...DEMENTIA_FACILITY_FEES_2026.flatMap((row) => {
+    const before = DEMENTIA_FACILITY_FEES_2025.find((r) => r.code === row.code && r.grade === row.grade);
+    if (!before) throw new RangeError(`2025년 표에 없는 행: ${row.code} ${row.grade}`);
+    if (row.typeB === null || before.typeB === null) {
+      if (row.typeB !== before.typeB) throw new RangeError(`가형·나형 구분이 두 해에 다르다: ${row.code} ${row.grade}`);
+      return [raiseRow(`${row.code}-${row.grade}`, '치매전담형 공동생활가정', row.code, row.grade, before.typeA, row.typeA)];
+    }
+    return [
+      raiseRow(`${row.code}-${row.grade}-a`, '치매전담실 가형', row.code, row.grade, before.typeA, row.typeA),
+      raiseRow(`${row.code}-${row.grade}-b`, '치매전담실 나형', row.code, row.grade, before.typeB, row.typeB),
+    ];
+  }),
+];
+
 /** 시설급여 본인부담률(%) — 시행령 제15조의8제2호 */
 export const FACILITY_COPAY_PERCENT = 20;
 
@@ -188,8 +275,20 @@ export const FACILITY_FEE_SOURCES: ReadonlyArray<{ name: string; url: string }> 
     url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2025-247,20251230)',
   },
   {
+    name: '같은 고시 연혁 — 보건복지부고시 제2024-295호(2024.12.31. 발령, 2025.1.1. 시행) 제44조·제74조제2항 표(2025년 금액)',
+    url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2024-295,20241231)',
+  },
+  {
     name: '국민건강보험공단 건강Law — 같은 고시 현행(제2026-189호) 전문 PDF(제44조·제74조 표 대조)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637',
+  },
+  {
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2025-247호판(2026.1.1. 시행) 고시 전문 PDF(제44조·제74조 표)',
+    url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=595646',
+  },
+  {
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제44조·제74조제2항 표, 신·구조문대비표)',
+    url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=593772',
   },
   {
     name: '노인장기요양보험법 시행령 제15조의8(본인부담금)·제6조(의사소견서 제출 제외자)',

@@ -48,7 +48,7 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
     path: '/ltc/nursing-home-fee-2026',
     title: '2026년 요양원 수가표',
-    summary: '노인요양시설 1일 급여비용(요양보호사 2.1명당 1명 이상·미만), 노인요양공동생활가정·치매전담실 가형·나형, 본인부담 20%와 30일·31일 본인부담금, 입소일·외박 산정, 비급여.',
+    summary: '노인요양시설 1일 급여비용(요양보호사 2.1명당 1명 이상·미만)과 2025년 대비 인상액, 노인요양공동생활가정·치매전담실 가형·나형, 본인부담 20%와 30일·31일 본인부담금, 입소일·외박 산정, 비급여.',
     lastModified: FACILITY_FEE_VERIFIED_AT,
   },
   {

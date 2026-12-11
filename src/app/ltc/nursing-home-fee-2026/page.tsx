@@ -19,6 +19,7 @@ import {
   FACILITY_FEE_SOURCES,
   FACILITY_FEE_TABLES_2026,
   FACILITY_FEE_VERIFIED_AT,
+  FACILITY_RAISE_ROWS,
   OVERNIGHT,
   facilityFee,
   facilityFeeTable,
@@ -26,6 +27,7 @@ import {
   facilityMonth,
   percentOf,
   type FacilityFeeTable,
+  type FacilityRaiseRow,
 } from '@/lib/ltcFacilityFee';
 import { OG_IMAGES, SITE_URL, buildBreadcrumbJsonLd, jsonLdScriptProps } from '@/lib/seo';
 
@@ -33,9 +35,29 @@ const PATH = '/ltc/nursing-home-fee-2026';
 const URL = `${SITE_URL}${PATH}`;
 const TITLE = '2026년 요양원 수가표';
 const DESCRIPTION =
-  '2026년 요양원(노인요양시설) 1일 수가는 요양보호사가 입소자 2.1명당 1명 이상이면 1등급 93,070원, 2등급 86,340원, 3~5등급 81,540원, 미만이면 88,520원·82,120원·77,540원입니다. 공동생활가정·치매전담실 수가, 본인부담 20%, 입소일·외박 산정, 30일·31일 본인부담금까지 고시 원문과 대조했습니다.';
+  '2026년 요양원(노인요양시설) 1일 수가는 요양보호사가 입소자 2.1명당 1명 이상이면 1등급 93,070원, 2등급 86,340원, 3~5등급 81,540원, 미만이면 88,520원·82,120원·77,540원입니다. 2025년 대비 인상액, 공동생활가정·치매전담실 수가, 본인부담 20%, 외박 산정까지 고시 원문과 대조했습니다.';
 
 const won = (amount: number) => `${amount.toLocaleString('ko-KR')}원`;
+
+// 2025년 대비 — 인상액은 원문 두 해의 금액을 뺀 값, 인상률은 그 인상액 ÷ 2025년 금액(케어브이 계산)
+const raiseRowsOf = (place: string) => FACILITY_RAISE_ROWS.filter((row) => row.place === place);
+/** "1등급 2,620원, 2등급 2,430원, 3~5등급 2,300원" */
+const raiseList = (rows: ReadonlyArray<FacilityRaiseRow>) =>
+  rows.map((row) => `${facilityGradeLabel(row.grade)} ${won(row.raise)}`).join(', ');
+const percentRange = (rows: ReadonlyArray<FacilityRaiseRow>) => {
+  const percents = rows.map((row) => row.percent);
+  const min = Math.min(...percents).toFixed(2);
+  const max = Math.max(...percents).toFixed(2);
+  return min === max ? `${min}%` : `${min}~${max}%`;
+};
+const RAISE_NH1 = raiseRowsOf('노인요양시설 제1호');
+const RAISE_NH2 = raiseRowsOf('노인요양시설 제2호');
+const RAISE_GH = raiseRowsOf('노인요양공동생활가정');
+const RAISE_DEMENTIA_A = raiseRowsOf('치매전담실 가형');
+const RAISE_DEMENTIA_B = raiseRowsOf('치매전담실 나형');
+const RAISE_DEMENTIA_GH = raiseRowsOf('치매전담형 공동생활가정');
+const RAISE_OTHERS = FACILITY_RAISE_ROWS.filter((row) => row.place !== '치매전담실 나형');
+const RAISE_NH1_1 = RAISE_NH1[0];
 
 const NH1 = facilityFeeTable('nursingHome1');
 const NH2 = facilityFeeTable('nursingHome2');
@@ -85,7 +107,7 @@ export const metadata: Metadata = {
   title: `${TITLE} — 노인요양시설·공동생활가정 1일 급여비용`,
   description: DESCRIPTION,
   keywords:
-    '2026 요양원 수가, 요양원 수가표, 노인요양시설 급여비용, 2026 장기요양 수가, 노인요양공동생활가정 수가, 치매전담실 수가, 요양원 본인부담금, 시설급여 본인부담, 요양원 외박',
+    '2026 요양원 수가, 요양원 수가표, 노인요양시설 급여비용, 2026 장기요양 수가, 노인요양공동생활가정 수가, 치매전담실 수가, 요양원 본인부담금, 시설급여 본인부담, 요양원 외박, 2025 요양원 수가, 요양원 수가 인상',
   openGraph: {
     title: `${TITLE} | 케어브이`,
     description: DESCRIPTION,
@@ -101,6 +123,10 @@ const FAQ: LtcFaqItem[] = [
     question: '2026년 요양원(노인요양시설) 수가는 얼마인가요?',
     answer:
       '1일당 급여비용은 요양보호사 수가 입소자 2.1명당 1명 이상이면 1등급 93,070원, 2등급 86,340원, 3~5등급 81,540원이고, 2.1명당 1명 미만이면 1등급 88,520원, 2등급 82,120원, 3~5등급 77,540원입니다(장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제44조제1항, 2026년 1월 1일 시행).',
+  },
+  {
+    question: '2025년보다 요양원 수가가 얼마나 올랐나요?',
+    answer: `노인요양시설은 요양보호사가 입소자 2.1명당 1명 이상이면 ${raiseList(RAISE_NH1)}(1등급은 ${won(RAISE_NH1_1.fee2025)}에서 ${won(RAISE_NH1_1.fee2026)}으로), 미만이면 ${raiseList(RAISE_NH2)} 올랐습니다. 노인요양공동생활가정은 ${raiseList(RAISE_GH)} 올랐습니다. 치매전담실은 가형이 ${raiseList(RAISE_DEMENTIA_A)}, 나형이 ${raiseList(RAISE_DEMENTIA_B)}, 치매전담형 노인요양공동생활가정은 ${raiseList(RAISE_DEMENTIA_GH)} 올랐습니다. 인상률은 치매전담실 나형이 ${percentRange(RAISE_DEMENTIA_B)}, 나머지 칸이 ${percentRange(RAISE_OTHERS)}입니다. 2025년 1월 1일 시행 보건복지부고시 제2024-295호의 제44조·제74조제2항 표와 2026년 1월 1일 시행 제2025-247호의 표를 비교한 값이고, 2025년 중 시행된 개정(제2025-27호·제2025-115호)에서는 이 표들의 금액이 바뀌지 않았습니다.`,
   },
   {
     question: '요양원 본인부담금은 얼마인가요?',
@@ -145,13 +171,21 @@ const datasetJsonLd = {
   '@id': `${URL}#dataset`,
   name: '2026년 요양원(노인요양시설)·노인요양공동생활가정 1일 급여비용(수가)표와 본인부담금',
   description:
-    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제44조의 노인요양시설(요양보호사 입소자 2.1명당 1명 이상·미만, 분류번호 바-1~바-6)과 노인요양공동생활가정(바-7~바-9) 1일당 급여비용, 제74조제2항의 치매전담실 가형·나형과 치매전담형 노인요양공동생활가정(아-1·아-2) 1일당 급여비용(2026년 1월 1일 시행)을 옮기고, 시행령 제15조의8 시설급여 본인부담률 20%로 1일·30일·31일 본인부담금을 계산한 표입니다.',
+    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제44조의 노인요양시설(요양보호사 입소자 2.1명당 1명 이상·미만, 분류번호 바-1~바-6)과 노인요양공동생활가정(바-7~바-9) 1일당 급여비용, 제74조제2항의 치매전담실 가형·나형과 치매전담형 노인요양공동생활가정(아-1·아-2) 1일당 급여비용(2026년 1월 1일 시행)을 옮기고, 시행령 제15조의8 시설급여 본인부담률 20%로 1일·30일·31일 본인부담금을 계산한 표입니다. 2025년 1월 1일 시행 금액(보건복지부고시 제2024-295호 제44조·제74조제2항)과 인상액을 함께 적었습니다.',
   url: URL,
   inLanguage: 'ko-KR',
   temporalCoverage: '2026',
   dateModified: FACILITY_FEE_VERIFIED_AT,
   isBasedOn: FACILITY_FEE_SOURCES.map((source) => source.url),
-  variableMeasured: ['분류번호', '기관 유형', '장기요양등급', '1일당 급여비용(원)', '본인부담금(원)'],
+  variableMeasured: [
+    '분류번호',
+    '기관 유형',
+    '장기요양등급',
+    '1일당 급여비용(원)',
+    '본인부담금(원)',
+    '2025년 1일당 급여비용(원)',
+    '2025년 대비 인상액(원)',
+  ],
   creator: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: '케어브이' },
   publisher: { '@id': `${SITE_URL}/#organization` },
 };
@@ -206,7 +240,7 @@ export default function NursingHomeFee2026Page() {
             </p>
             <p>
               노인요양공동생활가정은 1등급 74,590원, 2등급 69,210원, 3~5등급 63,800원입니다(보건복지부 고시 제44조, 2026년 1월 1일
-              시행). 본인부담은 이 금액의 20%라(의료급여 수급자·감경 대상은 다름) 2.1명당 1명 이상인 노인요양시설에 30일 있으면 1등급
+              시행). 2025년보다 2.1명당 1명 이상인 노인요양시설은 {raiseList(RAISE_NH1)} 올랐습니다. 본인부담은 이 금액의 20%라(의료급여 수급자·감경 대상은 다름) 2.1명당 1명 이상인 노인요양시설에 30일 있으면 1등급
               본인부담금은 {won(EX1.copay)}입니다. 식사재료비·상급침실 추가비용·이미용비는 비급여라 이와 별도로 냅니다.
             </p>
           </>
@@ -315,6 +349,59 @@ export default function NursingHomeFee2026Page() {
               <li>
                 <strong>치매전문교육</strong> — 치매전문교육을 이수한 시설장(관리책임자) 또는 프로그램관리자가 없거나 제72조제2항의 업무를
                 수행하지 않으면 급여비용의 {DEMENTIA_NO_TRAINING_PERCENT}%를 산정합니다. 월 중 퇴사로 일부 업무를 못 한 경우는 예외입니다(제75조제1항).
+              </li>
+            </ul>
+          </div>
+        </LtcBlock>
+
+        <LtcBlock
+          title="2025년 금액과 인상액"
+          description={
+            <p>
+              단위 원, 1일당. 2025년 금액은 2025년 1월 1일 시행 보건복지부고시 제2024-295호의 제44조제1항제1호·제2호, 제44조제2항,
+              제74조제2항 표이고, 2025년 중 시행된 개정(제2025-27호·제2025-115호)에서는 바뀌지 않았습니다. 인상액은 두 해의 금액을
+              케어브이가 뺀 값이고, 인상률은 인상액 ÷ 2025년 금액(소수 둘째 자리 반올림)입니다.
+            </p>
+          }
+        >
+          <ScrollTable>
+            <table className="carev-ltc-table">
+              <thead>
+                <tr>
+                  <th scope="col">구분</th>
+                  <th scope="col">등급</th>
+                  <th scope="col" className="carev-ltc-num">2025년</th>
+                  <th scope="col" className="carev-ltc-num">2026년</th>
+                  <th scope="col" className="carev-ltc-num carev-ltc-focus">인상액</th>
+                  <th scope="col" className="carev-ltc-num">인상률</th>
+                </tr>
+              </thead>
+              <tbody>
+                {FACILITY_RAISE_ROWS.map((row) => (
+                  <tr key={row.key}>
+                    <th scope="row">{row.place}</th>
+                    <td>{`${facilityGradeLabel(row.grade)} (${row.code})`}</td>
+                    <td className="carev-ltc-num">{won(row.fee2025)}</td>
+                    <td className="carev-ltc-num">{won(row.fee2026)}</td>
+                    <td className="carev-ltc-num carev-ltc-focus">{won(row.raise)}</td>
+                    <td className="carev-ltc-num">{row.percent.toFixed(2)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollTable>
+          <div className="carev-ltc-prose">
+            <ul>
+              <li>
+                치매전담실 나형은 {raiseList(RAISE_DEMENTIA_B)} 올라 인상률이 {percentRange(RAISE_DEMENTIA_B)}이고, 나머지 칸은{' '}
+                {percentRange(RAISE_OTHERS)}입니다. 2026년 금액을 정한 보건복지부고시 제2025-247호의 개정이유에서 제44조·제74조에
+                관한 내용은 &lsquo;장기요양위원회에서 심의·의결한 2026년 급여유형별 급여비용을 고시&rsquo;한다는 것뿐이고, 칸별 인상
+                이유는 적혀 있지 않습니다.
+              </li>
+              <li>
+                2025년 표도 2026년과 같이 요양보호사 입소자 2.1명당 1명 이상(제1호)과 미만(제2호)으로 나뉩니다. 제44조에서 2.3명당이던
+                이 구분 기준을 2.1명당으로 바꾼 개정이 2025년 1월 1일 시행 제2024-295호입니다. 제2호 시설의 인력배치기준 위반 감액
+                기준은 아래 &lsquo;제1호·제2호와 가산·감액&rsquo;에 있습니다.
               </li>
             </ul>
           </div>
@@ -498,7 +585,12 @@ export default function NursingHomeFee2026Page() {
               제44조와 제74조제2항의 표는 국가법령정보센터 본문에 그림으로만 실려 있어, 현행 제2026-189호(2026년 10월 1일 시행)와 연혁
               제2025-247호(2026년 1월 1일 시행) 두 판의 그림을 내려받아 확대해 칸마다 읽고, 국민건강보험공단 건강Law에 올라 있는 현행 고시
               전문 PDF의 글자와 한 칸씩 대조했습니다(15칸 모두 일치). 제2026-189호의 개정 내용에는 시설급여 표가 없고, 두 판의 시설급여
-              조문(제44조~제46조·제74조·제75조) 글자도 같습니다. 본인부담금 표와 계산 예시는 원문 금액으로 케어브이가 계산한 값입니다.
+              조문(제44조~제46조·제74조·제75조) 글자도 같습니다. 2025년 금액은 2025년에 시행된 연혁 세 판(제2024-295호·제2025-27호·
+              제2025-115호)의 제44조·제74조제2항 그림을 읽고, 건강Law 연혁에 첨부된 제2024-295호 일부개정고시 PDF의 글자(개정문과
+              신·구조문대비표)와 대조했습니다(15칸 모두 일치). 세 판의 표 값은 서로 같고, 국가법령정보센터 연혁 목록에서 2025년에 시행된
+              판은 이 셋입니다. 2026년 1월 1일 시행 금액은 건강Law 연혁 제2025-247호판 고시 전문 PDF의 글자와도 같습니다. 2025년 금액과
+              출처 목록의 제2024-295호·건강Law 연혁 두 항목은 2026년 12월 11일에 받아 대조했습니다. 본인부담금 표, 계산 예시, 인상액·인상률은
+              원문 금액으로 케어브이가 계산한 값입니다.
             </p>
           }
         />
