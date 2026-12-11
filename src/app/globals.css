@@ -2459,6 +2459,7 @@ html {
 .carev-attend-cell:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .carev-attend-cell .is-manual { color: var(--color-text-yellow); }
 .carev-attend-cell .is-empty { color: var(--color-text-disabled); }
+.carev-attend-cell .is-multi { color: var(--color-text-secondary); font-size: var(--font-size-xs, 11px); }
 
 /* ── 직원 팀 고르기 ───────────────────────────────────────── */
 .carev-team-chips { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }

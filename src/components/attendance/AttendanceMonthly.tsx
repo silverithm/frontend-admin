@@ -14,7 +14,7 @@ import { RefreshButton } from '@/components/ui/RefreshButton';
 import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/AttendanceEditDialog';
 import { getAttendanceMonthly, type AttendanceMonthly as MonthlyData } from '@/lib/apiService';
 import { attendanceRowKey, elderNameOf, recordWho } from '@/lib/attendanceHome';
-import { monthDayKeys, shiftMonth, seoulMonth, weekdayOf, dayNumber, toHm } from '@/lib/attendanceDisplay';
+import { monthDayKeys, shiftMonth, seoulMonth, weekdayOf, dayNumber, toHm, formatWorked, periodsText } from '@/lib/attendanceDisplay';
 
 interface Props {
   onNotification: (message: string, type: 'success' | 'error' | 'info') => void;
@@ -55,7 +55,7 @@ export function AttendanceMonthly({ onNotification }: Props) {
           {month !== thisMonth && <Button label="이번 달" variant="secondary" size="sm" onClick={() => setMonth(thisMonth)} />}
         </HStack>
         <HStack gap={3} vAlign="center">
-          <Text type="supporting" color="secondary">위 시간은 출근, 아래 시간은 퇴근 · 노란 글씨는 직접 입력</Text>
+          <Text type="supporting" color="secondary">위 시간은 첫 출근, 아래 시간은 마지막 퇴근 · ×2는 하루 두 번 출퇴근 · 노란 글씨는 직접 입력</Text>
           <RefreshButton onRefresh={load} />
         </HStack>
       </HStack>
@@ -73,6 +73,7 @@ export function AttendanceMonthly({ onNotification }: Props) {
               <tr>
                 <th className="carev-attend-namecell" scope="col">직원</th>
                 <th scope="col" style={{ minWidth: 48 }}>일수</th>
+                <th scope="col" style={{ minWidth: 64 }}>시간</th>
                 {days.map((d) => {
                   const wd = weekdayOf(d);
                   return (
@@ -96,12 +97,19 @@ export function AttendanceMonthly({ onNotification }: Props) {
                     )}
                   </th>
                   <td style={{ padding: 'var(--spacing-1) var(--spacing-2)', fontWeight: 'var(--font-weight-semibold)' }}>{m.workedDays}</td>
+                  <td style={{ padding: 'var(--spacing-1) var(--spacing-2)', whiteSpace: 'nowrap' }}>{formatWorked(m.workedMinutes) || '-'}</td>
                   {days.map((d) => {
                     const rec = m.days?.[d];
                     const has = !!(rec && (rec.in || rec.out));
                     const inWhere = rec?.inMethod === 'HOME' ? ` 어르신 댁 ${elderNameOf(rec?.inElderName, rec?.inPlace)}`.trimEnd() : '';
                     const outWhere = rec?.outMethod === 'HOME' ? ` 어르신 댁 ${elderNameOf(rec?.outElderName, rec?.outPlace)}`.trimEnd() : '';
-                    const label = `${m.name} ${d} ${has ? `출근 ${toHm(rec?.in) || '없음'}${inWhere} 퇴근 ${toHm(rec?.out) || '없음'}${outWhere}` : '기록 없음'} — 시간 고치기`;
+                    const periodCount = rec?.periods?.length ?? 0;
+                    const worked = formatWorked(rec?.workedMinutes);
+                    const label = `${m.name} ${d} ${has
+                      ? (periodCount > 1
+                        ? `${periodCount}번 근무 ${periodsText(rec?.periods)}${worked ? ` 합계 ${worked}` : ''}`
+                        : `출근 ${toHm(rec?.in) || '없음'}${inWhere} 퇴근 ${toHm(rec?.out) || '없음'}${outWhere}${worked ? ` ${worked}` : ''}`)
+                      : '기록 없음'} — 시간 고치기`;
                     return (
                       <td key={d}>
                         <button
@@ -109,12 +117,13 @@ export function AttendanceMonthly({ onNotification }: Props) {
                           className="carev-attend-cell"
                           aria-label={label}
                           title={label}
-                          onClick={() => setEditing({ ...recordWho(m), name: m.name, date: d, checkIn: rec?.in ?? null, checkOut: rec?.out ?? null })}
+                          onClick={() => setEditing({ ...recordWho(m), name: m.name, date: d, checkIn: rec?.in ?? null, checkOut: rec?.out ?? null, periods: rec?.periods })}
                         >
                           {has ? (
                             <>
                               <span className={rec?.inMethod === 'MANUAL' ? 'is-manual' : undefined}>{toHm(rec?.in) || '–'}</span>
                               <span className={rec?.outMethod === 'MANUAL' ? 'is-manual' : rec?.out ? undefined : 'is-empty'}>{toHm(rec?.out) || '–'}</span>
+                              {periodCount > 1 && <span className="is-multi">×{periodCount}</span>}
                             </>
                           ) : (
                             <span className="is-empty" aria-hidden="true">·</span>

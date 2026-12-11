@@ -3456,6 +3456,19 @@ export async function reissueAttendanceQr(): Promise<AttendanceSite> {
 /** 기록 방식 — QR · 어르신 댁(HOME) · 직접 입력. 실험실 T_* 코드가 올 수도 있어 문자열도 받는다 */
 export type AttendanceMethod = 'QR' | 'HOME' | 'MANUAL' | (string & {});
 
+/** 하루 안의 근무 구간 하나 — 하루 두 번 출퇴근(오전·오후 운전원). minutes는 출근·퇴근이 다 있을 때 일한 분 */
+export interface AttendancePeriod {
+    in?: string | null;
+    out?: string | null;
+    inMethod?: AttendanceMethod | null;
+    outMethod?: AttendanceMethod | null;
+    inPlace?: string | null;
+    outPlace?: string | null;
+    inElderName?: string | null;
+    outElderName?: string | null;
+    minutes?: number | null;
+}
+
 export interface AttendanceDailyRow {
     /** 관리자 줄은 직원 번호가 없다(null) — 줄을 가르는 키는 personId */
     memberId?: number | null;
@@ -3480,6 +3493,10 @@ export interface AttendanceDailyRow {
     /** 승인된 휴가가 그날을 덮으면 "연차" 같은 이름 */
     vacation?: string | null;
     note?: string | null;
+    /** 그날 근무 구간 전부(옛 서버는 안 준다). checkIn*은 첫 출근, checkOut*은 마지막 퇴근(근무 중이면 비어 있다) */
+    periods?: AttendancePeriod[];
+    /** 다 찍힌 구간들의 합(분) */
+    workedMinutes?: number | null;
 }
 
 export interface AttendanceDaily {
@@ -3504,6 +3521,8 @@ export interface AttendanceMonthlyDay {
     outPlace?: string | null;
     inElderName?: string | null;
     outElderName?: string | null;
+    periods?: AttendancePeriod[];
+    workedMinutes?: number | null;
 }
 
 export interface AttendanceMonthly {
@@ -3515,6 +3534,8 @@ export interface AttendanceMonthly {
         name: string;
         position?: string | null;
         workedDays: number;
+        /** 그달 다 찍힌 구간들의 합(분) — 옛 서버는 안 준다 */
+        workedMinutes?: number;
         days: Record<string, AttendanceMonthlyDay>;
     }[];
 }
@@ -3538,8 +3559,11 @@ export async function saveAttendanceRecord(data: {
     memberId?: number;
     personId?: string;
     date: string;
+    /** 첫 출근 · 마지막 퇴근 — 구간을 모르는 옛 서버용 */
     checkInTime: string | null;
     checkOutTime: string | null;
+    /** 그날 구간 전부(빈 목록이면 다 지운다). 새 서버는 이것을 쓴다 */
+    periods?: { checkInTime: string | null; checkOutTime: string | null }[];
     note?: string;
 }): Promise<unknown> {
     return fetchWithAuth('/api/v1/attendance/records', { method: 'PUT', body: JSON.stringify(data) });

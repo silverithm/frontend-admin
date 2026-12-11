@@ -21,6 +21,7 @@ import { getAttendanceDaily, type AttendanceDaily, type AttendanceDailyRow } fro
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import {
   seoulToday, shiftDate, weekdayOf, toHm, distanceVerdict, methodLabel, isTransportMethod, scanResultLabel,
+  formatWorked, periodsText,
 } from '@/lib/attendanceDisplay';
 import { attendanceRowKey, attendanceWhereText, recordWho, rejectedWhereText, rejectedBadgeLabel } from '@/lib/attendanceHome';
 
@@ -43,6 +44,21 @@ function TimeCell({ time, method, distanceM, place, elderName, radiusM }: { time
       {where && <Text type="supporting" color="secondary">{where}</Text>}
       {isTransportMethod(method) && (
         <Text type="supporting" color="secondary">송영 · {methodLabel(method)}</Text>
+      )}
+    </VStack>
+  );
+}
+
+/** 근무 시간 칸 — 합계, 그리고 하루에 두 번 이상 출퇴근했으면 구간("08:00~10:00 · 16:00~") */
+function WorkedCell({ r }: { r: AttendanceDailyRow }) {
+  const periods = r.periods ?? [];
+  const total = formatWorked(r.workedMinutes);
+  if (!total && periods.length <= 1) return <Text type="supporting" color="disabled">-</Text>;
+  return (
+    <VStack gap={0}>
+      {total && <Text weight="semibold">{total}</Text>}
+      {periods.length > 1 && (
+        <Text type="supporting" color="secondary">{periods.length}번 · {periodsText(periods)}</Text>
       )}
     </VStack>
   );
@@ -105,7 +121,7 @@ export function AttendanceToday({ onNotification }: Props) {
                         variant="ghost"
                         size="sm"
                         icon={<Icon icon={FiEdit2} size="sm" />}
-                        onClick={() => setEditing({ ...recordWho(r), name: r.name, date, checkIn: r.checkInTime ?? null, checkOut: r.checkOutTime ?? null, note: r.note })}
+                        onClick={() => setEditing({ ...recordWho(r), name: r.name, date, checkIn: r.checkInTime ?? null, checkOut: r.checkOutTime ?? null, periods: r.periods, note: r.note })}
                       />
   );
 
@@ -161,6 +177,11 @@ export function AttendanceToday({ onNotification }: Props) {
                     renderCell: (r: Row) => <TimeCell time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} elderName={r.checkOutElderName} radiusM={data.radiusM} />,
                   },
                   {
+                    key: 'worked',
+                    header: '근무 시간',
+                    renderCell: (r: Row) => <WorkedCell r={r} />,
+                  },
+                  {
                     key: 'state',
                     header: '상태',
                     renderCell: stateBadge,
@@ -197,6 +218,12 @@ export function AttendanceToday({ onNotification }: Props) {
                         <TimeCell time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} elderName={r.checkOutElderName} radiusM={data.radiusM} />
                       </VStack>
                     </div>
+                    {(r.workedMinutes != null || (r.periods?.length ?? 0) > 1) && (
+                      <VStack gap={0}>
+                        <Text type="supporting" color="secondary">근무 시간</Text>
+                        <WorkedCell r={r} />
+                      </VStack>
+                    )}
                     {r.note && <Text type="supporting" color="secondary" maxLines={2}>{r.note}</Text>}
                   </div>
                 ))}
