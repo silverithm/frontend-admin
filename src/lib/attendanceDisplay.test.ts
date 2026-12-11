@@ -85,3 +85,49 @@ test('송영 출퇴근 방식 코드 라벨', async () => {
   assert.equal(isTransportMethod('QR'), false);
   assert.equal(isTransportMethod(null), false);
 });
+
+test('일한 시간 표시', async () => {
+  const { formatWorked } = await import('./attendanceDisplay.ts');
+  assert.equal(formatWorked(230), '3시간 50분');
+  assert.equal(formatWorked(120), '2시간');
+  assert.equal(formatWorked(45), '45분');
+  assert.equal(formatWorked(0), '0분');
+  assert.equal(formatWorked(null), '');
+  assert.equal(formatWorked(undefined), '');
+});
+
+test('근무 구간 한 줄 — 하루 두 번 출퇴근', async () => {
+  const { periodRangeText, periodsText } = await import('./attendanceDisplay.ts');
+  assert.equal(periodRangeText({ in: '08:00:00', out: '10:00' }), '08:00~10:00');
+  assert.equal(periodRangeText({ in: '16:00', out: null }), '16:00~');
+  assert.equal(periodsText([{ in: '08:00', out: '10:00' }, { in: '16:00', out: '17:50' }]), '08:00~10:00 · 16:00~17:50');
+  assert.equal(periodsText(undefined), '');
+});
+
+test('고치기 창 줄 — 옛 서버면 출근·퇴근 하나', async () => {
+  const { editablePeriods } = await import('./attendanceDisplay.ts');
+  assert.deepEqual(editablePeriods(undefined, '09:00:00', null), [{ in: '09:00', out: '' }]);
+  assert.deepEqual(editablePeriods([], null, null), [{ in: '', out: '' }]);
+  assert.deepEqual(editablePeriods([{ in: '08:00', out: '10:00' }, { in: '16:00', out: null }], '08:00', null),
+    [{ in: '08:00', out: '10:00' }, { in: '16:00', out: '' }]);
+});
+
+test('고치기 창 검사 — 빈 줄은 빼고, 틀린 줄·겹치는 줄을 알려 준다', async () => {
+  const { checkPeriods } = await import('./attendanceDisplay.ts');
+  const ok = checkPeriods([{ in: '8:00', out: '10:00' }, { in: '', out: '' }, { in: '16:00', out: '17:50' }]);
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.deepEqual(ok.value, [
+      { checkInTime: '08:00', checkOutTime: '10:00' },
+      { checkInTime: '16:00', checkOutTime: '17:50' },
+    ]);
+    assert.deepEqual(ok.overlap, []);
+  }
+  const bad = checkPeriods([{ in: '8시', out: '' }]);
+  assert.equal(bad.ok, false);
+  if (!bad.ok) assert.deepEqual(bad.badRows, [0]);
+  const overlap = checkPeriods([{ in: '08:00', out: '12:00' }, { in: '11:00', out: '13:00' }]);
+  assert.equal(overlap.ok && overlap.overlap[0], 1);
+  const rev = checkPeriods([{ in: '18:00', out: '09:00' }]);
+  assert.equal(rev.ok && rev.reversed[0], 0);
+});

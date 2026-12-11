@@ -152,3 +152,69 @@ export const ATTEND_STEPS = [
   '출퇴근 → QR 찍기를 눌러요',
   '이 QR을 비추면 끝! (센터 안에서만 돼요)',
 ] as const;
+
+// ───── 하루 여러 근무 구간(2026-12-11, 오전·오후로 나눠 일하는 운전원) ─────
+
+/** 근무 구간 하나 — 서버 PeriodView와 같은 모양 */
+export interface AttendancePeriodLike {
+  in?: string | null;
+  out?: string | null;
+}
+
+/** 일한 분 → "3시간 50분" · "45분" · "2시간". 값이 없으면 '' */
+export function formatWorked(minutes: number | null | undefined): string {
+  if (minutes == null || !Number.isFinite(minutes) || minutes < 0) return '';
+  const m = Math.round(minutes);
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  if (h === 0) return `${rest}분`;
+  return rest === 0 ? `${h}시간` : `${h}시간 ${rest}분`;
+}
+
+/** 구간 한 줄 — "08:00~10:00", 근무 중이면 "16:00~", 출근이 없으면 "~18:00" */
+export function periodRangeText(p: AttendancePeriodLike): string {
+  return `${toHm(p.in) || ''}~${toHm(p.out) || ''}`;
+}
+
+/** 구간들 — "08:00~10:00 · 16:00~17:50" */
+export function periodsText(periods: AttendancePeriodLike[] | null | undefined): string {
+  return (periods ?? []).map(periodRangeText).join(' · ');
+}
+
+/** 고치기 창의 줄들. 서버가 구간을 안 주면(옛 서버) 출근·퇴근 하나로 */
+export function editablePeriods(
+  periods: AttendancePeriodLike[] | null | undefined,
+  checkIn: string | null | undefined,
+  checkOut: string | null | undefined,
+): { in: string; out: string }[] {
+  if (periods && periods.length > 0) return periods.map((p) => ({ in: toHm(p.in), out: toHm(p.out) }));
+  return [{ in: toHm(checkIn), out: toHm(checkOut) }];
+}
+
+/**
+ * 고치기 창의 줄들을 검사한다. 칸이 다 빈 줄은 빼고, 형식이 틀린 칸이 있으면 그 줄 번호(0부터)를 알려 준다.
+ * overlap은 앞 구간의 퇴근보다 다음 구간의 출근이 이른 줄(경고만, 저장은 된다).
+ */
+export function checkPeriods(rows: { in: string; out: string }[]):
+  | { ok: true; value: { checkInTime: string | null; checkOutTime: string | null }[]; overlap: number[]; reversed: number[] }
+  | { ok: false; badRows: number[] } {
+  const bad: number[] = [];
+  const value: { checkInTime: string | null; checkOutTime: string | null }[] = [];
+  const reversed: number[] = [];
+  rows.forEach((r, i) => {
+    const a = parseHm(r.in);
+    const b = parseHm(r.out);
+    if (!a.ok || !b.ok) { bad.push(i); return; }
+    if (a.value == null && b.value == null) return;
+    if (a.value && b.value && b.value < a.value) reversed.push(value.length);
+    value.push({ checkInTime: a.value, checkOutTime: b.value });
+  });
+  if (bad.length > 0) return { ok: false, badRows: bad };
+  const overlap: number[] = [];
+  for (let i = 1; i < value.length; i++) {
+    const prevOut = value[i - 1].checkOutTime ?? value[i - 1].checkInTime;
+    const nextIn = value[i].checkInTime ?? value[i].checkOutTime;
+    if (prevOut && nextIn && nextIn < prevOut) overlap.push(i);
+  }
+  return { ok: true, value, overlap, reversed };
+}
