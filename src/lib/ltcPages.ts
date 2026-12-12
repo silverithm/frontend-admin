@@ -54,7 +54,7 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
     path: '/ltc/short-term-care-fee-2026',
     title: '2026년 단기보호 수가표',
-    summary: '등급별 1일 급여비용(마-1~마-5), 본인부담 15%와 9일 본인부담금·남는 월 한도액, 월 9일·연장(2017년 이전 지정 기관 월 15일), 가족휴가제, 입·퇴소일 12시간 산정, 한시적 지원금.',
+    summary: '등급별 1일 급여비용(마-1~마-5)과 2025년 대비 인상액, 본인부담 15%와 9일 본인부담금·남는 월 한도액, 월 9일·연장(2017년 이전 지정 기관 월 15일), 가족휴가제, 입·퇴소일 12시간 산정, 한시적 지원금.',
     lastModified: SHORT_TERM_VERIFIED_AT,
   },
   {

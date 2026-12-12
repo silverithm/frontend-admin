@@ -9,14 +9,22 @@
  * - 시행령 제15조의8제1호: 재가급여 본인부담 100분의 15
  * - 제38조제2항: 입·퇴소 당일 12시간 미만 50%
  * - 제36조의3제1항 단서: 인지지원등급의 가족휴가제 단기보호는 마-5
+ * - 2025년 금액(2026-12-12): 2025.1.1. 시행 제2024-295호 일부개정고시 PDF(건강Law 연혁 SEQ_HISTORY=593772) 글자에서 손으로 옮김
+ *   개정문 "제37조제1항 표를 다음과 같이 한다": 마-1 71,970 · 마-2 66,640 · 마-3 61,560 · 마-4 59,940 · 마-5 58,300
+ *   (국가법령정보센터 연혁 제2024-295호·제2025-27호·제2025-115호판 그림 3배 판독과도 같다)
+ * - 2025년 가족휴가제: 연간 11일 — 제2025-247호 개정문 "제36조의2제1항 중 "11일"을 "12일"로 한다"
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
   COGNITIVE_FAMILY_RESPITE_CODE,
+  FAMILY_RESPITE_DAYS_PER_YEAR,
+  FAMILY_RESPITE_DAYS_PER_YEAR_2025,
   LONG_STAY_REDUCTION,
+  SHORT_TERM_FEES_2025,
   SHORT_TERM_FEES_2026,
+  SHORT_TERM_RAISE_ROWS,
   STAY_LIMIT,
   STAY_LIMIT_PRE2018,
   TEMPORARY_SUPPORT,
@@ -25,9 +33,49 @@ import {
   limitLeftAfter,
   monthlyLimit,
   percentOfWhole,
+  raisePercent,
   shortTermFee,
   shortTermStay,
 } from './ltcShortTermCare.ts';
+
+test('2025년 제37조제1항 다섯 칸 — 제2024-295호 PDF 글자에서 손으로 옮긴 값', () => {
+  assert.deepEqual(SHORT_TERM_FEES_2025, {
+    '마-1': 71970,
+    '마-2': 66640,
+    '마-3': 61560,
+    '마-4': 59940,
+    '마-5': 58300,
+  });
+});
+
+test('2025년 대비 인상액 — 다섯 칸 손으로 뺀 값 (원문 순서)', () => {
+  // 74,060−71,970=2,090 / 68,580−66,640=1,940 / 63,350−61,560=1,790 / 61,680−59,940=1,740 / 60,000−58,300=1,700
+  assert.deepEqual(
+    SHORT_TERM_RAISE_ROWS.map((r) => [r.code, r.grade, r.fee2025, r.fee2026, r.raise]),
+    [
+      ['마-1', '1', 71970, 74060, 2090],
+      ['마-2', '2', 66640, 68580, 1940],
+      ['마-3', '3', 61560, 63350, 1790],
+      ['마-4', '4', 59940, 61680, 1740],
+      ['마-5', '5', 58300, 60000, 1700],
+    ]
+  );
+});
+
+test('2025년 대비 인상률 — 소수 둘째 자리 반올림 (Decimal로 따로 셈)', () => {
+  // 2,090÷71,970=2.9040% / 1,940÷66,640=2.9112% / 1,790÷61,560=2.9077% / 1,740÷59,940=2.9029% / 1,700÷58,300=2.9160%
+  assert.equal(raisePercent(71970, 74060), 2.9);
+  assert.equal(raisePercent(58300, 60000), 2.92);
+  assert.deepEqual(
+    SHORT_TERM_RAISE_ROWS.map((r) => r.percent),
+    [2.9, 2.91, 2.91, 2.9, 2.92]
+  );
+});
+
+test('가족휴가제 연간 일수 — 2025년 11일, 2026년 12일 (제36조의2제1항)', () => {
+  assert.equal(FAMILY_RESPITE_DAYS_PER_YEAR_2025, 11);
+  assert.equal(FAMILY_RESPITE_DAYS_PER_YEAR, 12);
+});
 
 test('제37조제1항 표 — 다섯 칸 분류번호·등급·금액 (원문 순서)', () => {
   assert.deepEqual(

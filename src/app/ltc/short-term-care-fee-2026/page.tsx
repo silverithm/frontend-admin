@@ -13,9 +13,11 @@ import ScrollTable from '@/components/ltc/ScrollTable';
 import {
   ADMISSION_DAY,
   FAMILY_RESPITE_DAYS_PER_YEAR,
+  FAMILY_RESPITE_DAYS_PER_YEAR_2025,
   HOME_CARE_COPAY_PERCENT,
   LONG_STAY_REDUCTION,
   SHORT_TERM_FEES_2026,
+  SHORT_TERM_RAISE_ROWS,
   SHORT_TERM_SOURCES,
   SHORT_TERM_VERIFIED_AT,
   STAY_LIMIT,
@@ -34,9 +36,20 @@ const PATH = '/ltc/short-term-care-fee-2026';
 const URL = `${SITE_URL}${PATH}`;
 const TITLE = '2026년 단기보호 수가표';
 const DESCRIPTION =
-  '2026년 단기보호 1일 수가는 1등급 74,060원, 2등급 68,580원, 3등급 63,350원, 4등급 61,680원, 5등급 60,000원입니다. 본인부담 15%와 9일 본인부담금, 월 9일·연장 기준, 가족휴가제, 입·퇴소일 12시간 산정까지 고시 원문과 대조했습니다.';
+  '2026년 단기보호 1일 수가는 1등급 74,060원, 2등급 68,580원, 3등급 63,350원, 4등급 61,680원, 5등급 60,000원입니다. 2025년 대비 인상액, 본인부담 15%와 9일 본인부담금, 월 9일·연장 기준, 가족휴가제, 입·퇴소일 12시간 산정까지 고시 원문과 대조했습니다.';
 
 const won = (amount: number) => `${amount.toLocaleString('ko-KR')}원`;
+
+// 2025년 대비 — 인상액은 원문 두 해의 금액을 뺀 값, 인상률은 그 인상액 ÷ 2025년 금액(케어브이 계산)
+/** "1등급 2,090원, 2등급 1,940원, …" */
+const RAISE_LIST = SHORT_TERM_RAISE_ROWS.map((row) => `${row.grade}등급 ${won(row.raise)}`).join(', ');
+const RAISE_PERCENT_RANGE = (() => {
+  const percents = SHORT_TERM_RAISE_ROWS.map((row) => row.percent);
+  const min = Math.min(...percents).toFixed(2);
+  const max = Math.max(...percents).toFixed(2);
+  return min === max ? `${min}%` : `${min}~${max}%`;
+})();
+const RAISE_1 = SHORT_TERM_RAISE_ROWS[0];
 
 const NINE = STAY_LIMIT.daysPerMonth;
 const FIFTEEN = STAY_LIMIT_PRE2018.daysPerMonth;
@@ -57,7 +70,7 @@ export const metadata: Metadata = {
   title: `${TITLE} — 등급별 1일 급여비용·이용 기간·본인부담`,
   description: DESCRIPTION,
   keywords:
-    '2026 단기보호 수가, 단기보호 수가표, 단기보호 급여비용, 단기보호 본인부담금, 단기보호 이용기간, 단기보호 월 9일, 장기요양 가족휴가제, 2026 장기요양 수가',
+    '2026 단기보호 수가, 단기보호 수가표, 단기보호 급여비용, 단기보호 본인부담금, 단기보호 이용기간, 단기보호 월 9일, 장기요양 가족휴가제, 2026 장기요양 수가, 2025 단기보호 수가, 단기보호 수가 인상',
   openGraph: {
     title: `${TITLE} | 케어브이`,
     description: DESCRIPTION,
@@ -73,6 +86,10 @@ const FAQ: LtcFaqItem[] = [
     question: '2026년 단기보호 수가는 얼마인가요?',
     answer:
       '1일당 급여비용은 1등급 74,060원, 2등급 68,580원, 3등급 63,350원, 4등급 61,680원, 5등급 60,000원입니다(장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제37조제1항, 2026년 1월 1일 시행). 신체활동지원과 심신기능 유지·향상을 위한 교육·훈련비용이 포함되어 있어 수급자에게 따로 요구할 수 없습니다(제37조제2항).',
+  },
+  {
+    question: '2025년보다 단기보호 수가가 얼마나 올랐나요?',
+    answer: `1일당 급여비용이 ${RAISE_LIST} 올랐습니다(1등급은 ${won(RAISE_1.fee2025)}에서 ${won(RAISE_1.fee2026)}으로). 인상률은 ${RAISE_PERCENT_RANGE}입니다. 2025년 1월 1일 시행 보건복지부고시 제2024-295호의 제37조제1항 표와 2026년 1월 1일 시행 제2025-247호의 표를 비교한 값이고, 2025년 중 시행된 개정(제2025-27호·제2025-115호)에서는 이 표의 금액이 바뀌지 않았습니다. 장기요양 가족휴가제 이용일수도 2025년 연간 ${FAMILY_RESPITE_DAYS_PER_YEAR_2025}일에서 2026년 연간 ${FAMILY_RESPITE_DAYS_PER_YEAR}일로 늘었습니다(제36조의2제1항).`,
   },
   {
     question: '단기보호 본인부담금은 얼마인가요?',
@@ -112,13 +129,21 @@ const datasetJsonLd = {
   '@id': `${URL}#dataset`,
   name: '2026년 단기보호 1일 급여비용(수가)표와 본인부담금',
   description:
-    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제37조제1항의 단기보호 1일당 급여비용(분류번호 마-1~마-5, 2026년 1월 1일 시행)을 옮기고, 시행령 제15조의8 재가급여 본인부담률 15%와 제13조제1항 재가급여 월 한도액으로 1일·9일 본인부담금과 9일 이용 뒤 남는 월 한도액을 계산한 표입니다.',
+    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제37조제1항의 단기보호 1일당 급여비용(분류번호 마-1~마-5, 2026년 1월 1일 시행)을 옮기고, 시행령 제15조의8 재가급여 본인부담률 15%와 제13조제1항 재가급여 월 한도액으로 1일·9일 본인부담금과 9일 이용 뒤 남는 월 한도액을 계산한 표입니다. 2025년 1월 1일 시행 금액(보건복지부고시 제2024-295호 제37조제1항)과 인상액을 함께 적었습니다.',
   url: URL,
   inLanguage: 'ko-KR',
   temporalCoverage: '2026',
   dateModified: SHORT_TERM_VERIFIED_AT,
   isBasedOn: SHORT_TERM_SOURCES.map((source) => source.url),
-  variableMeasured: ['분류번호', '장기요양등급', '1일당 급여비용(원)', '본인부담금(원)', '재가급여 월 한도액(원)'],
+  variableMeasured: [
+    '분류번호',
+    '장기요양등급',
+    '1일당 급여비용(원)',
+    '본인부담금(원)',
+    '재가급여 월 한도액(원)',
+    '2025년 1일당 급여비용(원)',
+    '2025년 대비 인상액(원)',
+  ],
   creator: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: '케어브이' },
   publisher: { '@id': `${SITE_URL}/#organization` },
 };
@@ -146,7 +171,7 @@ export default function ShortTermCareFee2026Page() {
               </strong>
             </p>
             <p>
-              보건복지부 고시 제37조제1항의 금액이며 2026년 1월 1일부터 적용됩니다. 단기보호는 재가급여라 본인부담은 이 금액의
+              보건복지부 고시 제37조제1항의 금액이며 2026년 1월 1일부터 적용됩니다. 2025년보다 {RAISE_LIST} 올랐습니다. 단기보호는 재가급여라 본인부담은 이 금액의
               15%이고(의료급여 수급자·감경 대상은 다름), 1등급이 9일 이용하면 급여비용 {won(EX1.totalFee)}의 15%가{' '}
               {won(EX1.copay)}입니다(끝전 처리 전 계산값). 이용 기간은 월 9일
               이내이고(2017년 12월 31일 이전에 지정받은 기관 등은 월 15일), 그 안의 비용은 재가급여 월 한도액에 들어갑니다.
@@ -197,6 +222,57 @@ export default function ShortTermCareFee2026Page() {
               <li>
                 단기보호는 수급자를 일정 기간 장기요양기관에 보호하며 신체활동 지원과 심신기능의 유지·향상을 위한 교육·훈련 등을 제공하는
                 재가급여입니다(노인장기요양보험법 제23조제1항제1호마목). 그래서 본인부담률과 월 한도액은 재가급여 기준을 따릅니다.
+              </li>
+            </ul>
+          </div>
+        </LtcBlock>
+
+        <LtcBlock
+          title="2025년 금액과 인상액"
+          description={
+            <p>
+              단위 원, 1일당. 2025년 금액은 2025년 1월 1일 시행 보건복지부고시 제2024-295호의 제37조제1항 표이고, 2025년 중 시행된
+              개정(제2025-27호·제2025-115호)에서는 이 표의 금액이 바뀌지 않았습니다. 인상액은 두 해의 금액을 케어브이가 뺀 값이고, 인상률은 인상액 ÷
+              2025년 금액(소수 둘째 자리 반올림)입니다.
+            </p>
+          }
+        >
+          <ScrollTable>
+            <table className="carev-ltc-table">
+              <thead>
+                <tr>
+                  <th scope="col">분류번호</th>
+                  <th scope="col">분류</th>
+                  <th scope="col" className="carev-ltc-num">2025년</th>
+                  <th scope="col" className="carev-ltc-num">2026년</th>
+                  <th scope="col" className="carev-ltc-num carev-ltc-focus">인상액</th>
+                  <th scope="col" className="carev-ltc-num">인상률</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SHORT_TERM_RAISE_ROWS.map((row) => (
+                  <tr key={row.code}>
+                    <th scope="row">{row.code}</th>
+                    <td>장기요양 {row.grade}등급</td>
+                    <td className="carev-ltc-num">{won(row.fee2025)}</td>
+                    <td className="carev-ltc-num">{won(row.fee2026)}</td>
+                    <td className="carev-ltc-num carev-ltc-focus">{won(row.raise)}</td>
+                    <td className="carev-ltc-num">{row.percent.toFixed(2)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollTable>
+          <div className="carev-ltc-prose">
+            <ul>
+              <li>
+                인상률은 다섯 칸 모두 {RAISE_PERCENT_RANGE} 사이입니다. 2026년 금액을 정한 보건복지부고시 제2025-247호의 개정이유에서
+                제37조에 관한 내용은 &lsquo;장기요양위원회에서 심의·의결한 2026년 급여유형별 급여비용을 고시&rsquo;한다는 것뿐입니다.
+              </li>
+              <li>
+                같은 제2025-247호가 장기요양 가족휴가제 이용일수를 연간 {FAMILY_RESPITE_DAYS_PER_YEAR_2025}일에서{' '}
+                {FAMILY_RESPITE_DAYS_PER_YEAR}일로 늘렸습니다(제36조의2제1항). 2026년 기준은 아래 &lsquo;장기요양 가족휴가제&rsquo;에
+                정리했습니다.
               </li>
             </ul>
           </div>
@@ -312,6 +388,10 @@ export default function ShortTermCareFee2026Page() {
                 {won(shortTermFee('마-5'))})를 산정합니다(제36조의3제1항).
               </li>
               <li>가족휴가제 급여비용은 재가급여 월 한도액에 포함되지 않습니다(제13조제2항제5호).</li>
+              <li>
+                2025년에는 연간 {FAMILY_RESPITE_DAYS_PER_YEAR_2025}일 이내였고, 2026년 1월 1일 시행 보건복지부고시 제2025-247호가{' '}
+                {FAMILY_RESPITE_DAYS_PER_YEAR}일로 늘렸습니다.
+              </li>
               <li>
                 종일 방문요양 급여비용은 <Link href="/ltc/home-care-fee-2026">2026년 방문요양 수가표</Link>에 정리했습니다.
               </li>
@@ -481,7 +561,12 @@ export default function ShortTermCareFee2026Page() {
               제37조제1항과 제13조제1항의 표는 국가법령정보센터 본문에 그림으로만 실려 있어, 현행 제2026-189호(2026년 10월 1일 시행)와
               연혁 제2025-247호(2026년 1월 1일 시행) 두 판의 그림을 내려받아 확대해 칸마다 읽고, 국민건강보험공단 건강Law에 올라 있는 현행
               고시 전문 PDF의 글자와 한 칸씩 대조했습니다(단기보호 5칸, 월 한도액 6칸 모두 일치). 두 판의 단기보호 조문(제36조~제38조의2)과
-              제13조 글자도 같습니다. 본인부담금 표와 계산 예시는 원문 금액으로 케어브이가 계산한 값입니다.
+              제13조 글자도 같습니다. 2025년 금액은 2025년에 시행된 연혁 세 판(제2024-295호·제2025-27호·제2025-115호)의 제37조제1항
+              그림을 읽고, 건강Law 연혁에 첨부된 제2024-295호 일부개정고시 PDF의 글자(개정문과 신·구조문대비표)와 대조했습니다(5칸 모두
+              일치). 세 판의 표 값은 서로 같고, 국가법령정보센터 연혁 목록에서 2025년에 시행된 판은 이 셋입니다. 2026년 1월 1일 시행 금액은
+              건강Law 연혁 제2025-247호판 고시 전문 PDF의 글자와도 같습니다. 가족휴가제의 2025년 일수(연간 11일)는 2025년에 시행된 세 판의
+              제36조의2 글자와 제2025-247호 개정문으로 확인했습니다. 2025년 금액·일수와 출처 목록의 제2024-295호·건강Law 연혁 두 항목은
+              2026년 12월 12일에 받아 대조했습니다. 본인부담금 표, 계산 예시, 인상액·인상률은 원문 금액으로 케어브이가 계산한 값입니다.
             </p>
           }
         />

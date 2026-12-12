@@ -17,6 +17,7 @@
  *   제38조의2와 부칙 <제2023-289호> 제2조(한시적 지원금), 제2조제3항(인지지원등급).
  * - 본인부담률: 노인장기요양보험법 시행령 제15조의8제1호(재가급여 100분의 15), 법 제23조제1항제1호마목(단기보호는 재가급여), 법 제40조.
  * - 비급여대상: 시행규칙 제14조제1항, 게시 의무 제15조.
+ * 2026-12-12: 2025년 금액(SHORT_TERM_FEES_2025)과 인상액 비교 행, 2025년 가족휴가제 일수를 더했다 — 근거는 그 상수 주석.
  *
  * 급여비용은 원 단위 정수다(표 금액이 모두 10원 단위, 50%를 곱해도 5원 단위).
  * 본인부담 15%는 3등급(63,350원)처럼 0.5원이 생기는 금액이 있다. 고시에는 본인부담금 끝전 처리가 없고, 법 제64조가
@@ -51,6 +52,54 @@ export const SHORT_TERM_FEES_2026: ReadonlyArray<ShortTermFeeRow> = [
   { code: '마-5', grade: '5', fee: 60000 },
 ];
 
+/**
+ * 2025년 1일당 급여비용(원) — 2025년에 시행된 같은 고시 제37조제1항 표. 2025년 대비 인상액 비교용.
+ * - 2025.1.1. 시행 보건복지부고시 제2024-295호가 "제37조제1항 표를 다음과 같이 한다"로 정한 금액이다.
+ *   2026-12-12: 국민건강보험공단 건강Law 연혁(SEQ_HISTORY=593772)에 첨부된 '일부개정고시' PDF(FILE_SEQ 1966193, sha256 f113e4aa…)의
+ *   글자(개정문 263~270행, 신·구조문대비표 개정안 칸 981~988행)와, 국가법령정보센터 연혁 세 판의 제37조제1항 그림을 3배 확대해
+ *   읽은 값이 5칸 모두 같다 — 148666611(제2024-295호)·149037291(제2025-27호, 148666611과 sha256 같음)·153964957(제2025-115호).
+ *   다섯 판(2025년 세 판·제2025-247호·현행)의 제36조·제37조·제38조·제38조의2 표 밖 글자도 같다(scripts/diff-1212.py).
+ *   국가법령정보센터 연혁 목록에서 2025년에 시행된 판은 이 셋뿐이다(2026-12-12 admRulHstListR.do — 현행은 제2026-189호).
+ * - 2026년 금액(SHORT_TERM_FEES_2026)은 건강Law 연혁 제2025-247호판(SEQ_HISTORY=595646) 고시 전문 PDF(FILE_SEQ 2101856) 글자
+ *   2173~2177행과도 같다. 제2025-247호 개정이유는 제37조를 '2026년 급여유형별 급여비용을 고시'에만 넣었다(칸별 인상 이유 없음).
+ */
+export const SHORT_TERM_FEES_2025: Readonly<Record<ShortTermFeeCode, number>> = {
+  '마-1': 71970,
+  '마-2': 66640,
+  '마-3': 61560,
+  '마-4': 59940,
+  '마-5': 58300,
+};
+
+/** 2025년 대비 비교 행 하나 — 페이지의 비교 표·첫 문단·FAQ가 같은 행을 쓴다. */
+export interface ShortTermRaiseRow {
+  code: ShortTermFeeCode;
+  grade: ShortTermGrade;
+  fee2025: number;
+  fee2026: number;
+  /** 인상액(원) = 2026년 금액 − 2025년 금액 */
+  raise: number;
+  /** 인상률(%) = 인상액 ÷ 2025년 금액, 소수 둘째 자리 반올림. 케어브이 계산값(고시에 인상률 표는 없다). */
+  percent: number;
+}
+
+export function raisePercent(before: number, after: number): number {
+  return Math.round(((after - before) * 10000) / before) / 100;
+}
+
+/** 제37조제1항 다섯 칸의 2025년·2026년 금액과 인상액 — 원문 순서. */
+export const SHORT_TERM_RAISE_ROWS: ReadonlyArray<ShortTermRaiseRow> = SHORT_TERM_FEES_2026.map((row) => {
+  const fee2025 = SHORT_TERM_FEES_2025[row.code];
+  return {
+    code: row.code,
+    grade: row.grade,
+    fee2025,
+    fee2026: row.fee,
+    raise: row.fee - fee2025,
+    percent: raisePercent(fee2025, row.fee),
+  };
+});
+
 export function shortTermFee(code: ShortTermFeeCode): number {
   const row = SHORT_TERM_FEES_2026.find((r) => r.code === code);
   if (!row) throw new RangeError(`없는 분류번호: ${code}`);
@@ -71,6 +120,13 @@ export const STAY_LIMIT_PRE2018 = { daysPerMonth: 15, extensionDays: 15, extensi
 
 /** 제36조의2제1항 — 장기요양 가족휴가제 연간 12일 이내 */
 export const FAMILY_RESPITE_DAYS_PER_YEAR = 12;
+
+/**
+ * 2025년의 제36조의2제1항 — 연간 11일 이내. 2026.1.1. 시행 제2025-247호 개정문 "제36조의2제1항 중 "11일"을 "12일"로 한다"
+ * (개정이유 주요내용 '바. 장기요양 가족휴가제 확대(안 제36조의2)'). 2025년에 시행된 세 판 본문 글자가 모두 "연간 11일 이내"이고
+ * (2026-12-12 국가법령정보센터), 제2024-295호 개정문이 "10일"을 "11일"로 바꿨다(건강Law 연혁 PDF 글자 249행).
+ */
+export const FAMILY_RESPITE_DAYS_PER_YEAR_2025 = 11;
 
 /** 제38조제2항 — 입·퇴소 당일 급여제공 12시간 이상 100%, 미만 50% */
 export const ADMISSION_DAY = { fullHours: 12, shortPercent: 50 } as const;
@@ -155,8 +211,20 @@ export const SHORT_TERM_SOURCES: ReadonlyArray<{ name: string; url: string }> = 
     url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2025-247,20251230)',
   },
   {
+    name: '같은 고시 연혁 — 보건복지부고시 제2024-295호(2024.12.31. 발령, 2025.1.1. 시행) 제36조의2·제37조 표(2025년 금액)',
+    url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2024-295,20241231)',
+  },
+  {
     name: '국민건강보험공단 건강Law — 같은 고시 현행(제2026-189호) 전문 PDF(제13조·제37조 표 대조)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637',
+  },
+  {
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2025-247호판(2026.1.1. 시행) 고시 전문 PDF(제37조 표)',
+    url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=595646',
+  },
+  {
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제37조제1항 표, 신·구조문대비표)',
+    url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=593772',
   },
   {
     name: '노인장기요양보험법 시행규칙 제11조(단기보호 급여기간)·제14조(장기요양급여의 범위 등)·제15조(수급자에 대한 안내)·제17조(장기요양급여 중복수급 금지)·제32조(재가 및 시설 급여비용의 산정방법 및 항목)',
