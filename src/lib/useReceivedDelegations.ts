@@ -25,7 +25,8 @@ async function load(owner: string): Promise<ApprovalDelegation[]> {
     const started = generation;
     const promise = getApprovalDelegations(true)
       .then((list) => {
-        if (generation === started) cache = { at: Date.now(), owner, list };
+        // 초기화됐거나 다른 사람 요청으로 바뀌었으면 이 응답은 캐시하지 않는다
+        if (generation === started && inflight?.promise === promise) cache = { at: Date.now(), owner, list };
         return list;
       })
       .catch(() => [] as ApprovalDelegation[])

@@ -47,12 +47,17 @@ export default function ApprovalFlowExtras({ approval, schema, companyName, isAd
 
   // 문서가 바뀌면 늦게 온 이전 문서 응답을 버리기 위한 번호
   const seq = useRef(0);
+  // 같은 문서를 연달아 읽을 때 늦게 도착한 앞 응답이 뒤 응답을 덮지 않게 하는 번호
+  const detailSeq = useRef(0);
   const reload = useCallback(async (): Promise<ApprovalRequest | null> => {
     const mine = seq.current;
+    const myRead = ++detailSeq.current;
     try {
       const response = await getApprovalRequestById(String(approval.id));
       const next = (response?.approval ?? response) as ApprovalRequest;
-      if (seq.current === mine) setDetail(next);
+      // 문서가 바뀌었으면 이 응답은 버린다
+      if (seq.current !== mine) return null;
+      if (detailSeq.current === myRead) setDetail(next);
       return next;
     } catch (e) {
       // 못 불러와도 목록에서 받은 내용으로 계속 쓴다
@@ -67,6 +72,7 @@ export default function ApprovalFlowExtras({ approval, schema, companyName, isAd
     setCirculation(null);
     setCirculationOpen(false);
     setCirculationError('');
+    setIsLoadingCirculation(false);
     setDialog(null);
     setNotice('');
     setError('');
@@ -230,7 +236,13 @@ export default function ApprovalFlowExtras({ approval, schema, companyName, isAd
           approvalId={approval.id}
           initialRecipient={view.enforcement?.recipientText}
           onClose={() => setDialog(null)}
-          onDone={async () => { const wasNew = !view.enforcement; const updated = await reload(); setDialog(wasNew && updated?.enforcement ? 'preview' : null); }}
+          onDone={async () => {
+            const wasNew = !view.enforcement;
+            const doc = seq.current;
+            const updated = await reload();
+            if (seq.current !== doc) return; // 그 사이 다른 문서로 넘어갔으면 지금 화면을 건드리지 않는다
+            setDialog(wasNew && updated?.enforcement ? 'preview' : null);
+          }}
         />
       )}
       {dialog === 'preview' && view.enforcement && (
