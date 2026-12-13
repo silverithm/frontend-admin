@@ -38,6 +38,11 @@ test('열기가 가는 곳 — 일정은 GENERAL + relatedEntityType schedule', 
   assert.equal(notificationTarget({ type: 'approval_reminder', relatedEntityType: null }), 'approval');
   assert.equal(notificationTarget({ type: 'APPROVAL_CIRCULATION', relatedEntityType: null }), 'approval');
   assert.equal(notificationTarget({ type: 'approval_delegation', relatedEntityType: null }), 'approval_settings');
+  // 서버 확정: type은 approval·general, 세부 종류는 subType
+  assert.equal(notificationTarget({ type: 'approval', subType: 'approval_reminder', relatedEntityType: null }), 'approval');
+  assert.equal(notificationTarget({ type: 'approval', subType: 'approval_circulation', relatedEntityType: null }), 'approval');
+  assert.equal(notificationTarget({ type: 'general', subType: 'approval_delegation', relatedEntityType: null }), 'approval_settings');
+  assert.equal(notificationTarget({ type: 'general', subType: null, relatedEntityType: null }), null);
   assert.equal(notificationTarget({ type: 'APPROVAL', relatedEntityType: null }), 'approval');
   assert.equal(notificationTarget({ type: 'WORK_TASK', relatedEntityType: 'work_task' }), 'work_task');
   assert.equal(notificationTarget({ type: 'VACATION_SUBMITTED', relatedEntityType: 'vacation_request' }), 'vacation');

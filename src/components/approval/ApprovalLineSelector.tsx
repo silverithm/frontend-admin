@@ -141,7 +141,7 @@ export default function ApprovalLineSelector({ value, onChange, isRequired = fal
                     {canAgree && (
                       <Button
                         label={role === 'AGREE' ? '검토로 바꾸기' : '합의로 바꾸기'}
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
                         onClick={() => onChange(toggleAgree(value, index))}
                       />
@@ -149,7 +149,7 @@ export default function ApprovalLineSelector({ value, onChange, isRequired = fal
                     {canJoin && (
                       <Button
                         label={joined ? '따로 결재' : '앞 단계와 함께 결재'}
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
                         onClick={() => onChange(toggleJoinPrevious(value, index))}
                       />
