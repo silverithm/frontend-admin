@@ -64,6 +64,8 @@ export default function DocEditorEmbed() {
       if (key === lastInit.current) return;
       lastInit.current = key;
       dirtyRef.current = false;
+      loadedAt.current = Date.now();
+      if (changeTimer.current) { window.clearTimeout(changeTimer.current); changeTimer.current = null; }
       setInit(p);
     };
     window.__carevDocInit = apply;
@@ -71,8 +73,18 @@ export default function DocEditorEmbed() {
     const queued = (window.__carevDocQueue ?? []).filter((q) => q && typeof q.html === 'string');
     if (queued.length) apply(queued[queued.length - 1]);
     window.__carevDocQueue = [];
-    window.__carevDocGetHtml = () => editorRef.current?.getHTML() ?? '';
-    window.__carevDocSetField = (key, value) => { editorRef.current?.commands.setFieldValue(key, value); };
+    window.__carevDocGetHtml = () => {
+      // 입력 중인 칸의 값이 아직 본문에 안 들어갔을 수 있다 — 포커스를 풀어 반영한다
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      const ed = editorRef.current;
+      if (ed) return ed.getHTML();
+      try { return (JSON.parse(lastInit.current) as InitPayload).html ?? ''; } catch { return ''; }
+    };
+    window.__carevDocSetField = (key, value) => {
+      // 앱의 달력 선택은 사용자가 고친 것이다
+      dirtyRef.current = true;
+      editorRef.current?.commands.setFieldValue(key, value);
+    };
     window.__carevDocFind = (text) => { editorRef.current?.commands.setFind(text); editorRef.current?.commands.findNext(); };
     post({ type: 'ready' });
     return () => { delete window.__carevDocInit; delete window.__carevDocGetHtml; delete window.__carevDocSetField; delete window.__carevDocFind; };

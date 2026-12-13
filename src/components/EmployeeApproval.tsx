@@ -114,6 +114,9 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   /** 문서형 — 서버에 저장된 문서 버전. 다른 곳(앱·다른 탭)에서 고쳤는지 알아내는 데 쓴다 */
   const [docRev, setDocRev] = useState<number | null>(null);
+  /** 자동저장·수동저장이 같은 최신 버전을 보도록 — 돌아오는 응답으로 곧바로 갱신한다 */
+  const docRevRef = React.useRef<number | null>(null);
+  const autoSaveP = React.useRef<Promise<void> | null>(null);
   /** 문서형 — 다른 곳에서 먼저 고쳐서 저장이 막혔을 때 */
   const [docConflict, setDocConflict] = useState(false);
   /** 반려된 기안을 고쳐 쓰는 중이면 그 원본. 작성 화면에 반려 사유를 띄우는 데 쓴다 */
@@ -504,6 +507,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
 
     setIsSubmitting(true);
     try {
+      if (autoSaveP.current) await autoSaveP.current;
       let uploadResult: { filePath: string; fileName: string; fileSize: number } | null = null;
 
       if (needsFile && approvalForm.file) {
@@ -525,7 +529,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         approvalLine: buildApprovalLinePayload(),
         // 반려 건을 고쳐 올리는 중이면 원본에 잇는다 — 서버가 다음 차수로 기록한다
         ...(revisedFrom ? { revisedFromId: Number(revisedFrom.id) } : {}),
-        ...(isDocTemplate && editingDraftId && docRev != null ? { expectedDocRev: docRev } : {}),
+        ...(isDocTemplate && editingDraftId && docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
       });
 
       if (isDocTemplate) clearDocBackup(docBackupTarget);
@@ -669,6 +673,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     setApprovalLine([]);
     setEditingDraftId(null);
     setRevisedFrom(null);
+    docRevRef.current = null;
     setDocRev(null);
     setDocConflict(false);
   };
@@ -682,7 +687,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   /** 서버가 돌려준 문서 버전을 받아 둔다 — 다음 저장 때 '내가 마지막으로 본 버전'으로 보낸다 */
   const syncDocRev = (res: unknown) => {
     const obj = ((res as { approval?: unknown })?.approval ?? res) as { docRev?: unknown } | undefined;
-    if (typeof obj?.docRev === 'number') setDocRev(obj.docRev);
+    if (typeof obj?.docRev === 'number') { docRevRef.current = obj.docRev; setDocRev(obj.docRev); }
   };
   const docBackupTarget = editingDraftId ? `req:${editingDraftId}` : `tpl:${approvalForm.templateId}`;
 
@@ -698,6 +703,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
 
     setIsSavingDraft(true);
     try {
+      if (autoSaveP.current) await autoSaveP.current; // 자동저장이 끝난 뒤의 최신 버전으로 저장
       // 임시저장에서는 파일을 다시 올리지 않는다 — 저장할 때마다 같은 파일이 쌓인다.
       // 첨부는 상신할 때 확정한다.
       const payload = {
@@ -710,7 +716,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       if (editingDraftId) {
         const saved = await updateApprovalDraft(editingDraftId, {
           ...payload,
-          ...(isDocTemplate && docRev != null ? { expectedDocRev: docRev } : {}),
+          ...(isDocTemplate && docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
         });
         syncDocRev(saved);
       } else {
@@ -789,7 +795,8 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   /** 임시저장 문서를 작성 모달로 다시 불러온다 */
   const openDraft = (approval: ApprovalRequest) => {
     setEditingDraftId(String(approval.id));
-    setDocRev(typeof approval.docRev === 'number' ? approval.docRev : null);
+    docRevRef.current = typeof approval.docRev === 'number' ? approval.docRev : null;
+    setDocRev(docRevRef.current);
     setDocConflict(false);
     setApprovalForm({
       templateId: String(approval.templateId ?? ''),
@@ -932,30 +939,45 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   const isWideModal = selectedTemplateInfo?.templateType === 'form' || selectedTemplateInfo?.templateType === 'hybrid' || isDocTemplate;
 
   // 문서형은 길게 쓰는 일이 많아 30초마다 조용히 임시저장한다 (이미 임시저장본이 있고 내용이 바뀐 때만)
+  // 타이머는 한 번만 걸고 최신 값은 ref 로 읽는다 — 글을 계속 쓰는 동안에도 30초마다 돈다
+  const autoLatest = React.useRef({ html: '', title: '', templateId: '', orientation: undefined as 'portrait' | 'landscape' | undefined, busy: false });
+  autoLatest.current = {
+    html: currentDocHtml, title: approvalForm.title, templateId: approvalForm.templateId,
+    orientation: selectedDocSchema?.orientation, busy: isSavingDraft || isSubmitting,
+  };
+  const buildLineRef = React.useRef(buildApprovalLinePayload);
+  buildLineRef.current = buildApprovalLinePayload;
   useEffect(() => {
     if (!showNewApproval || !isDocTemplate || !editingDraftId || docConflict) return;
-    const timer = window.setInterval(async () => {
-      if (isSavingDraft || isSubmitting) return;
-      if (lastSavedDocHtml.current === null) { lastSavedDocHtml.current = currentDocHtml; return; }
-      if (lastSavedDocHtml.current === currentDocHtml) return;
-      try {
-        const saved = await updateApprovalDraft(editingDraftId, {
-          templateId: Number(approvalForm.templateId),
-          title: approvalForm.title,
-          formData: buildDocFormData(currentDocHtml, selectedDocSchema?.orientation),
-          approvalLine: buildApprovalLinePayload(),
-          ...(docRev != null ? { expectedDocRev: docRev } : {}),
-        });
-        syncDocRev(saved);
-        lastSavedDocHtml.current = currentDocHtml;
-      } catch (error) {
-        if ((error as { code?: string }).code === 'DOC_CONFLICT') setDocConflict(true);
-        // 그 밖의 실패는 브라우저 백업이 받쳐 주니 조용히 다음 주기에 다시 한다
-      }
+    // 이어쓰기를 연 시점의 본문을 '저장된 상태'로 본다
+    lastSavedDocHtml.current = autoLatest.current.html;
+    const timer = window.setInterval(() => {
+      const cur = autoLatest.current;
+      if (cur.busy || autoSaveP.current) return;
+      if (lastSavedDocHtml.current === cur.html) return;
+      autoSaveP.current = (async () => {
+        try {
+          const saved = await updateApprovalDraft(editingDraftId, {
+            templateId: Number(cur.templateId),
+            title: cur.title,
+            formData: buildDocFormData(cur.html, cur.orientation),
+            approvalLine: buildLineRef.current(),
+            ...(docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
+          });
+          syncDocRev(saved);
+          lastSavedDocHtml.current = cur.html;
+          if (autoLatest.current.html === cur.html) clearDocBackup(docBackupTarget);
+        } catch (error) {
+          if ((error as { code?: string }).code === 'DOC_CONFLICT') setDocConflict(true);
+          // 그 밖의 실패는 브라우저 백업이 받쳐 주니 조용히 다음 주기에 다시 한다
+        } finally {
+          autoSaveP.current = null;
+        }
+      })();
     }, 30_000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showNewApproval, isDocTemplate, editingDraftId, docConflict, currentDocHtml, docRev, approvalForm.templateId, approvalForm.title, isSavingDraft, isSubmitting]);
+  }, [showNewApproval, isDocTemplate, editingDraftId, docConflict]);
 
 
   // 파일 첨부 드롭존 (공용 렌더)
@@ -1565,7 +1587,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                       />
                     )}
                     <DocComposer
-                      key={`doc:${approvalForm.templateId}:${editingDraftId ?? 'new'}`}
+                      key={`doc:${approvalForm.templateId}`}
                       html={currentDocHtml}
                       templateHtml={selectedDocSchema.docHtml}
                       orientation={selectedDocSchema.orientation}

@@ -6,6 +6,9 @@ import { sanitizeDocHtml } from './docSanitize';
 import { backupKey, clearBackup, loadBackup, saveBackup } from '@/lib/approvalDoc/docBackup';
 import type { DocOrientation } from '@/lib/approvalDoc/docConfig';
 
+/** 백업 키별 대기 중인 저장 타이머 — 임시저장·상신 뒤에 백업이 되살아나지 않게 바깥에서 끊는다 */
+const pending = new Map<string, { timer: number | null; dirty: boolean }>();
+
 interface Props {
   /** 지금 편집 중인 본문 (부모가 들고 있다) */
   html: string;
@@ -27,10 +30,10 @@ function readIds(): { company: string; user: string } {
 export default function DocComposer({ html, templateHtml, orientation, protectHeaders, target, onChange }: Props) {
   const key = useMemo(() => { const ids = readIds(); return backupKey(ids.company, ids.user, target); }, [target]);
   const [restorable, setRestorable] = useState<{ html: string; savedAt: number } | null>(null);
-  const dirty = useRef(false);
 
   // 처음 열 때 백업이 지금 본문과 다르면 되살릴지 묻는다
   useEffect(() => {
+    setRestorable(null);
     const b = loadBackup(key);
     if (b && sanitizeDocHtml(b.html) !== sanitizeDocHtml(html) && sanitizeDocHtml(b.html) !== sanitizeDocHtml(templateHtml)) setRestorable(b);
     // 열 때 한 번만 본다
@@ -38,21 +41,22 @@ export default function DocComposer({ html, templateHtml, orientation, protectHe
   }, [key]);
 
   // 바뀐 내용은 1초 뒤 백업 — 입력할 때마다 쓰지 않는다
-  const timer = useRef<number | null>(null);
   const handleChange = (next: string) => {
-    dirty.current = true;
+    const st = pending.get(key) ?? { timer: null, dirty: false };
+    st.dirty = true;
+    if (st.timer) window.clearTimeout(st.timer);
+    st.timer = window.setTimeout(() => { saveBackup(key, next); st.timer = null; }, 1000);
+    pending.set(key, st);
     onChange(next);
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => saveBackup(key, next), 1000);
   };
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+  useEffect(() => () => { const st = pending.get(key); if (st?.timer) { window.clearTimeout(st.timer); st.timer = null; } }, [key]);
 
   // 쓰던 내용이 있는데 탭을 닫으려 하면 한 번 묻는다
   useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (dirty.current) { e.preventDefault(); e.returnValue = ''; } };
+    const warn = (e: BeforeUnloadEvent) => { if (pending.get(key)?.dirty) { e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, []);
+  }, [key]);
 
   return (
     <div className="carev-doc-composer" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -66,7 +70,6 @@ export default function DocComposer({ html, templateHtml, orientation, protectHe
         </div>
       )}
       <DocEditor
-        key={restorable ? 'pending' : 'ready'}
         html={html}
         mode="fill"
         orientation={orientation}
@@ -81,5 +84,8 @@ export default function DocComposer({ html, templateHtml, orientation, protectHe
 /** 상신·임시저장이 끝나면 부른다 — 서버에 들어간 내용의 브라우저 백업은 지운다 */
 export function clearDocBackup(target: string): void {
   const ids = readIds();
-  clearBackup(backupKey(ids.company, ids.user, target));
+  const k = backupKey(ids.company, ids.user, target);
+  const st = pending.get(k);
+  if (st) { if (st.timer) window.clearTimeout(st.timer); pending.delete(k); }
+  clearBackup(k);
 }

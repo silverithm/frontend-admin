@@ -46,7 +46,7 @@ export function FieldPanel({
             <span>합계 묶음에 넣기</span>
             <input
               list="carev-groups" value={attrs.group ?? ''} maxLength={20}
-              onChange={(e) => onChange({ group: e.target.value ? e.target.value.toLowerCase() : null })}
+              onChange={(e) => onChange(e.target.value ? { group: e.target.value.toLowerCase(), calc: null } : { group: null })}
               placeholder="예: amount (영문 소문자·숫자)"
               aria-invalid={groupBad}
             />
@@ -60,6 +60,7 @@ export function FieldPanel({
               onChange={(e) => onChange({ calc: e.target.value || null, group: e.target.value ? null : attrs.group })}
             >
               <option value="">아니요 (직접 입력)</option>
+              {attrs.calc && !groups.some((g) => `sum:${g}` === attrs.calc) && <option value={attrs.calc}>{attrs.calc.replace('sum:', '‘')}’ 묶음의 합계 (더할 칸 없음)</option>}
               {groups.map((g) => <option key={g} value={`sum:${g}`}>‘{g}’ 묶음의 합계</option>)}
             </select>
           </label>

@@ -137,36 +137,61 @@ export async function generateOfficialDocumentPdf(approval: ApprovalRequest): Pr
 /** 문서형 결재 PDF — 화면 캡처를 줄 경계에서 자르고, 표가 이어지는 쪽에는 머리줄을 다시 그린다 */
 async function generateDocTypePdf(approval: ApprovalRequest, element: HTMLElement): Promise<File> {
   const restoreImages = await inlineCrossOriginImages(element);
+  // 화면 전용 단추는 캡처에서 빠지므로, 줄 위치를 재는 동안에도 같이 접어 둬야 좌표가 어긋나지 않는다
+  const hidden = Array.from(element.querySelectorAll<HTMLElement>('.carev-doc-noprint')).map((el) => {
+    const prev = el.style.display;
+    el.style.display = 'none';
+    return () => { el.style.display = prev; };
+  });
   let canvas: HTMLCanvasElement;
+  const landscape = element.querySelector('[data-orientation="landscape"]') !== null;
+  const wPx = element.scrollWidth;
+  const hPx = element.scrollHeight;
+  // 긴 문서에서 캔버스 한계를 넘으면 통째로 흰 쪽이 나온다 — 한계 안으로 해상도를 낮춘다
+  const ratio = Math.max(1, Math.min(2, MAX_CANVAS_SIDE / Math.max(wPx, hPx), Math.sqrt(MAX_CANVAS_AREA / (wPx * hPx))));
+  let measured: { rows: Band[]; tables: TableGeom[] } | null = null;
   try {
+    const top0 = element.getBoundingClientRect().top;
+    const band = (el: Element): Band => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top - top0, bottom: r.bottom - top0 };
+    };
+    measured = {
+      rows: Array.from(element.querySelectorAll('.carev-doc.v1 tr')).map(band),
+      tables: Array.from(element.querySelectorAll('.carev-doc.v1 table')).map((t) => {
+        const tb = band(t);
+        // thead 가 없는 표(편집기 표)는 맨 위에서 이어지는 머리칸(th)만 있는 줄을 머리줄로 본다
+        const trs = Array.from((t as HTMLTableElement).rows);
+        const headRows: HTMLTableRowElement[] = [];
+        for (const r of trs) {
+          if (Array.from(r.cells).length && Array.from(r.cells).every((c) => c.tagName === 'TH')) headRows.push(r);
+          else break;
+        }
+        const header = headRows.length
+          ? { top: band(headRows[0]).top, bottom: band(headRows[headRows.length - 1]).bottom }
+          : null;
+        return { top: tb.top, bottom: tb.bottom, header };
+      }),
+    };
     canvas = await htmlToImage.toCanvas(element, {
       backgroundColor: '#ffffff',
-      pixelRatio: 2,
+      pixelRatio: ratio,
       width: element.scrollWidth,
       height: element.scrollHeight,
       filter: (node) => !(node instanceof HTMLElement && node.classList.contains('carev-doc-noprint')),
     });
   } finally {
+    hidden.forEach((f) => f());
     restoreImages();
   }
 
-  const pdf = new jsPDF('p', 'mm', 'a4');
+  const pdf = new jsPDF(landscape ? 'l' : 'p', 'mm', 'a4');
   const pageWmm = pdf.internal.pageSize.getWidth();
   const pageHmm = pdf.internal.pageSize.getHeight();
-  const width = element.scrollWidth;
-  const total = element.scrollHeight;
+  const width = wPx;
+  const total = hPx;
   const pageH = (width * pageHmm) / pageWmm;
-  const top0 = element.getBoundingClientRect().top;
-  const band = (el: Element): Band => {
-    const r = el.getBoundingClientRect();
-    return { top: r.top - top0, bottom: r.bottom - top0 };
-  };
-  const rows = Array.from(element.querySelectorAll('.carev-doc.v1 tr')).map(band);
-  const tables: TableGeom[] = Array.from(element.querySelectorAll('.carev-doc.v1 table')).map((t) => {
-    const b = band(t);
-    const head = (t as HTMLTableElement).tHead;
-    return { top: b.top, bottom: b.bottom, header: head ? band(head) : null };
-  });
+  const { rows, tables } = measured!;
   const slices = planSlices(total, pageH, rows, tables);
   const scale = canvas.width / width;
 
@@ -185,7 +210,9 @@ async function generateDocTypePdf(approval: ApprovalRequest, element: HTMLElemen
       y = hh;
     }
     const sh = (slice.to - slice.from) * scale;
-    ctx.drawImage(canvas, 0, slice.from * scale, canvas.width, sh, 0, y, canvas.width, sh);
+    const sy = slice.from * scale;
+    const sHeight = Math.min(sh, canvas.height - sy);
+    if (sHeight > 0) ctx.drawImage(canvas, 0, sy, canvas.width, sHeight, 0, y, canvas.width, sHeight);
     if (index > 0) pdf.addPage();
     pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pageWmm, pageHmm);
   });

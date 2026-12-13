@@ -81,7 +81,7 @@ export const DOC_PRESETS: DocPreset[] = [
       `<tr>${th('회의 이름')}<td data-field-key="meeting_name"><p>${req('text', '회의 이름')}</p></td>${th('일시')}<td data-field-key="meeting_datetime"><p>${req('date', '회의 일시')}</p></td></tr>` +
       `<tr>${th('장소')}<td data-field-key="meeting_place"><p>${f('text', '장소')}</p></td>${th('참석자')}<td data-field-key="meeting_attendees"><p>${f('text', '참석자')}</p></td></tr>` +
       `</tbody></table>` +
-      `<h3>회의 내용</h3><div data-field-key="meeting_content"><p><br></p></div><h3>결정 사항</h3><p><br></p><h3>다음 할 일</h3><p><br></p>`,
+      `<h3>회의 내용</h3><table data-fit="page"><tbody><tr><td data-field-key="meeting_content" data-rh="120"><p><br></p></td></tr></tbody></table><h3>결정 사항</h3><p><br></p><h3>다음 할 일</h3><p><br></p>`,
   },
   {
     id: 'checklist',

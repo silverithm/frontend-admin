@@ -142,6 +142,7 @@ export const FieldNode = Node.create<FieldNodeOptions>({
       setFieldValue:
         (key, value) =>
         ({ tr, dispatch }) => {
+          if (!key) return false; // 키 없는 칸 전체에 값이 번지지 않게
           let changed = false;
           tr.doc.descendants((node, pos) => {
             if (node.type.name === this.name && node.attrs.key === key && node.attrs.value !== value) {
@@ -163,8 +164,8 @@ export const FieldNode = Node.create<FieldNodeOptions>({
         appendTransaction: (trs, _old, state) => {
           if (!trs.some((t) => t.docChanged)) return null;
           const fields = collectFields(state.doc);
-          const calcFields: CalcField[] = fields.map(({ attrs }) => ({
-            key: attrs.key || `#${attrs.label}`,
+          const calcFields: CalcField[] = fields.map(({ attrs, pos }) => ({
+            key: attrs.key || `#${attrs.label}@${pos}`,
             type: attrs.type,
             value: attrs.value,
             group: attrs.group,
@@ -175,7 +176,7 @@ export const FieldNode = Node.create<FieldNodeOptions>({
           if (keys.length === 0) return null;
           const tr = state.tr;
           fields.forEach(({ pos, attrs }) => {
-            const k = attrs.key || `#${attrs.label}`;
+            const k = attrs.key || `#${attrs.label}@${pos}`;
             if (attrs.calc && k in changes) tr.setNodeMarkup(pos, undefined, { ...attrs, value: changes[k] });
           });
           tr.setMeta('addToHistory', false);
@@ -219,9 +220,15 @@ export const FieldNode = Node.create<FieldNodeOptions>({
           const tag = document.createElement('small');
           tag.textContent = a.calc ? '합계' : FIELD_TYPE_LABEL[a.type];
           dom.appendChild(tag);
-          dom.onclick = () => {
+          const select = () => {
             const pos = getPos();
             if (typeof pos === 'number') options.onSelect?.(a, pos);
+          };
+          dom.onclick = select;
+          dom.tabIndex = 0;
+          dom.setAttribute('role', 'button');
+          dom.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); }
           };
           return;
         }
@@ -236,6 +243,7 @@ export const FieldNode = Node.create<FieldNodeOptions>({
           box.type = 'checkbox';
           box.checked = a.value === 'true';
           box.setAttribute('aria-label', a.label || '체크');
+          if (a.required) box.setAttribute('aria-required', 'true');
           box.onchange = () => commit({ value: box.checked ? 'true' : 'false' });
           dom.appendChild(box);
           return;
@@ -243,6 +251,7 @@ export const FieldNode = Node.create<FieldNodeOptions>({
         if (a.type === 'select') {
           const select = document.createElement('select');
           select.setAttribute('aria-label', a.label || '선택');
+          if (a.required) select.setAttribute('aria-required', 'true');
           const first = document.createElement('option');
           first.value = '';
           first.textContent = a.label ? `${a.label} 선택` : '선택';
@@ -265,6 +274,7 @@ export const FieldNode = Node.create<FieldNodeOptions>({
         const input = document.createElement('input');
         input.setAttribute('aria-label', a.label || FIELD_TYPE_LABEL[a.type]);
         input.placeholder = a.label || FIELD_TYPE_LABEL[a.type];
+        if (a.required) input.setAttribute('aria-required', 'true');
         if (a.type === 'date') {
           input.type = 'date';
           input.value = a.value;

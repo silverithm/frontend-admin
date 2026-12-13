@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
-import { filterStyle, isAllowedImageSrc } from '@/lib/approvalDoc/docStyle';
-import { GROUP_RE, KEY_RE } from '@/lib/approvalDoc/docConfig';
+import { filterStyle, isAllowedImageSrc, dataUriBytes } from '@/lib/approvalDoc/docStyle';
+import { DOC_LIMITS, GROUP_RE, KEY_RE } from '@/lib/approvalDoc/docConfig';
 
 /** 서버 ApprovalDocSanitizer 와 같은 허용 목록 (CONTRACT.md §1.4) */
 const TAGS = [
@@ -42,6 +42,7 @@ function validAttr(name: string, value: string): boolean {
     case 'data-value': return value.length <= 200;
     case 'data-calc': return /^sum:[a-z0-9_]{1,20}$/.test(value);
     case 'data-w': { const n = Number(value); return INT.test(value) && n >= 20 && n <= 1000; }
+    case 'data-color': return /^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s,.%]+\))$/.test(value);
     case 'alt': return value.length <= 100;
     default: return true;
   }
@@ -60,7 +61,7 @@ function install() {
       return;
     }
     if (name === 'src') {
-      if (node.nodeName !== 'IMG' || !isAllowedImageSrc(data.attrValue)) data.keepAttr = false;
+      if (node.nodeName !== 'IMG' || !isAllowedImageSrc(data.attrValue) || dataUriBytes(data.attrValue) > DOC_LIMITS.imageBytes) data.keepAttr = false;
       data.forceKeepAttr = !!data.keepAttr;
       return;
     }

@@ -9,16 +9,29 @@ import { pageRule, scaleColumnWidths } from '@/lib/approvalDoc/docPrintRules';
 function prepareDocPrint(doc: Document) {
   const body = doc.querySelector('.carev-doc.v1');
   if (!body) return;
+  const landscape = doc.querySelector('[data-orientation="landscape"]') !== null;
   body.querySelectorAll('table').forEach((table) => {
-    const first = table.querySelector('tr');
-    if (first && !table.tHead && Array.from(first.children).every((c) => c.tagName === 'TH')) {
-      const head = doc.createElement('thead');
-      head.appendChild(first);
-      table.insertBefore(head, table.firstChild);
+    // 맨 위에서 이어지는 머리칸(th)만 있는 줄들을 thead 로 — 병합(rowspan)이 그 줄 밖으로 나가면 건너뛴다
+    if (!table.tHead) {
+      const lead: HTMLTableRowElement[] = [];
+      for (const r of Array.from(table.rows)) {
+        const cells = Array.from(r.cells);
+        if (cells.length && cells.every((c) => c.tagName === 'TH')) lead.push(r);
+        else break;
+      }
+      const spills = lead.some((r, i) => Array.from(r.cells).some((c) => (c as HTMLTableCellElement).rowSpan > lead.length - i));
+      if (lead.length && !spills) {
+        const head = doc.createElement('thead');
+        lead.forEach((r) => head.appendChild(r));
+        const anchor = table.tBodies[0] ?? null;
+        if (anchor) table.insertBefore(head, anchor);
+        else table.appendChild(head);
+      }
     }
-    const cols = Array.from(table.querySelectorAll('col')) as HTMLTableColElement[];
-    if (cols.length) {
-      const widths = cols.map((c) => parseInt(c.style.width || c.getAttribute('width') || '0', 10) || 0);
+    const cols = Array.from(table.querySelectorAll(':scope > colgroup > col, :scope > col')) as HTMLTableColElement[];
+    const rawW = (c: HTMLTableColElement) => c.style.width || c.getAttribute('width') || '';
+    if (cols.length && !cols.some((c) => rawW(c).includes('%'))) {
+      const widths = cols.map((c) => parseInt(rawW(c) || '0', 10) || 0);
       const scaled = scaleColumnWidths(widths);
       if (scaled) {
         scaled.forEach((w, i) => { cols[i].style.width = w; });
@@ -27,7 +40,6 @@ function prepareDocPrint(doc: Document) {
       }
     }
   });
-  const landscape = doc.querySelector('[data-orientation="landscape"]') !== null;
   const style = doc.createElement('style');
   style.textContent = pageRule(landscape ? 'landscape' : 'portrait');
   doc.head.appendChild(style);

@@ -56,6 +56,8 @@ export default function ApprovalRetentionSettings() {
         <HStack gap={3} vAlign="center" wrap="wrap">
           <Text>문서 삭제 잠금</Text>
           <Button
+            aria-pressed={settings.deleteLock}
+            aria-label={`문서 삭제 잠금 ${settings.deleteLock ? '켜짐, 누르면 꺼요' : '꺼짐, 누르면 켜요'}`}
             label={settings.deleteLock ? '켜짐 — 끄기' : '꺼짐 — 켜기'}
             variant={settings.deleteLock ? 'primary' : 'secondary'}
             size="sm"
@@ -78,7 +80,7 @@ export default function ApprovalRetentionSettings() {
           ))}
           <Text type="supporting" color="secondary">정한 기간 안의 문서는 지울 수 없어요.</Text>
         </HStack>
-        {message && <Text type="supporting" color="secondary">{message}</Text>}
+        {message && <div role="status" aria-live="polite"><Text type="supporting" color="secondary">{message}</Text></div>}
       </VStack>
     </Card>
   );

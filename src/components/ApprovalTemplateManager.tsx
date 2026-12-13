@@ -442,7 +442,7 @@ export default function ApprovalTemplateManager({
       showAlert({ type: 'error', title: '입력 오류', message: '양식명을 입력해주세요.' });
       return;
     }
-    if (templateType === 'doc' && !/<(table|img|p|h[1-3]|li)\b/.test(docDraft.docHtml)) {
+    if (templateType === 'doc' && !(/<(table|img)\b/i.test(docDraft.docHtml) || docDraft.docHtml.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim())) {
       showAlert({ type: 'error', title: '입력 오류', message: '문서 본문이 비어 있어요. 예시를 고르거나 내용을 써 주세요.' });
       return;
     }
@@ -1378,7 +1378,7 @@ export default function ApprovalTemplateManager({
             header={<DialogHeader title={`${previewTemplate.name} 미리보기`} onOpenChange={(open) => { if (!open) setPreviewTemplate(null); }} />}
             content={
               <LayoutContent>
-                <DocViewer html={parseDocSchema(previewTemplate.formSchema)?.docHtml ?? ''} />
+                <DocViewer html={parseDocSchema(previewTemplate.formSchema)?.docHtml ?? ''} orientation={parseDocSchema(previewTemplate.formSchema)?.orientation} />
               </LayoutContent>
             }
           />

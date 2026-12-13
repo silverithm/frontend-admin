@@ -156,7 +156,7 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
       </div>
 
       {tableOn && (
-        <div className="carev-toolbar carev-toolbar-table" role="toolbar" aria-label="표 도구">
+        <div className="carev-toolbar carev-toolbar-table" role="toolbar" aria-label="표 도구" onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input,select,textarea')) e.preventDefault(); }}>
           <strong className="carev-tb-label">표</strong>
           {embedded ? (
             <>

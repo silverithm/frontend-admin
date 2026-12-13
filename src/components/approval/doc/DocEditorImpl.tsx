@@ -150,6 +150,22 @@ export default function DocEditorImpl({
   const editorRef = useRef<Editor | null>(null);
   editorRef.current = editor;
 
+  // 열어 둔 채우기 칸 설정 창이 가리키는 자리는 글을 고칠 때마다 따라 옮긴다
+  useEffect(() => {
+    if (!editor) return;
+    const follow = ({ transaction }: { transaction: { docChanged: boolean; mapping: { map: (n: number) => number } } }) => {
+      if (!transaction.docChanged) return;
+      setSelectedField((cur) => {
+        if (!cur) return cur;
+        const pos = transaction.mapping.map(cur.pos);
+        const node = editor.state.doc.nodeAt(pos);
+        return node && node.type.name === 'carevField' ? { ...cur, pos } : null;
+      });
+    };
+    editor.on('transaction', follow);
+    return () => { editor.off('transaction', follow); };
+  }, [editor]);
+
   // 준비되면 알리고 머리칸 보호를 켠다 (처음 내용을 넣은 뒤에 켜야 불러오기가 막히지 않는다)
   useEffect(() => {
     if (!editor) return;
@@ -166,6 +182,8 @@ export default function DocEditorImpl({
   // 바깥에서 본문이 바뀌면(다른 문서 열기·충돌 후 불러오기 등) 편집기에 반영
   useEffect(() => {
     if (!editor) return;
+    // 방금 편집기가 올려 보낸 본문이 그대로 돌아온 것 — 다시 넣으면 커서·조합이 깨진다
+    if (html === lastHtml.current) return;
     const clean = sanitizeDocHtml(html);
     if (clean === lastHtml.current) return;
     const was = editor.storage.docHeaderProtect.enabled;

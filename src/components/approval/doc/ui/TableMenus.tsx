@@ -37,6 +37,13 @@ function ColorRow({ editor, onDone }: { editor: Editor; onDone?: () => void }) {
 
 /** 테두리 패널 — 프리셋 · 변별 굵기 · 색 */
 export function BorderPanel({ editor, onDone }: { editor: Editor; onDone?: () => void }) {
+  // 굵기를 바꾸면 곧바로 현재 값을 다시 읽는다 (안 그러면 고른 값이 되돌아가 보인다)
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const on = () => tick((n) => n + 1);
+    editor.on('transaction', on);
+    return () => { editor.off('transaction', on); };
+  }, [editor]);
   const preset = (p: BorderPreset, label: string) => (
     <button type="button" className="carev-chip-btn" onClick={() => applyBorderPreset(editor, p)}>{label}</button>
   );
@@ -101,9 +108,14 @@ export function TableContextMenu({ editor, canEditStructure }: { editor: Editor;
       const cell = (e.target as HTMLElement).closest('td,th');
       if (!cell || !editor.isEditable) return;
       const t = e.touches[0];
+      if (timer) window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        const pos = editor.view.posAtDOM(cell, 0);
-        editor.chain().focus().setTextSelection(pos).run();
+        timer = null;
+        if (editor.isDestroyed || !cell.isConnected) return;
+        if (!isMultiCell(editor)) {
+          const pos = editor.view.posAtDOM(cell, 0);
+          editor.chain().focus().setTextSelection(pos).run();
+        }
         setPanel('main');
         setAt({ x: t.clientX, y: t.clientY });
       }, 550);
@@ -113,7 +125,10 @@ export function TableContextMenu({ editor, canEditStructure }: { editor: Editor;
     dom.addEventListener('touchstart', start, { passive: true });
     dom.addEventListener('touchmove', cancel, { passive: true });
     dom.addEventListener('touchend', cancel);
+    dom.addEventListener('touchcancel', cancel);
     return () => {
+      cancel();
+      dom.removeEventListener('touchcancel', cancel);
       dom.removeEventListener('contextmenu', open);
       dom.removeEventListener('touchstart', start);
       dom.removeEventListener('touchmove', cancel);
@@ -123,11 +138,11 @@ export function TableContextMenu({ editor, canEditStructure }: { editor: Editor;
 
   useEffect(() => {
     if (!at) return;
-    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAt(null); };
+    const down = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAt(null); };
     const key = (e: KeyboardEvent) => e.key === 'Escape' && setAt(null);
-    document.addEventListener('mousedown', down);
+    document.addEventListener('pointerdown', down);
     document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key); };
   }, [at]);
 
   const close = useCallback(() => setAt(null), []);
@@ -138,12 +153,12 @@ export function TableContextMenu({ editor, canEditStructure }: { editor: Editor;
   const item = (label: string, fn: () => unknown, opts?: { danger?: boolean; disabled?: boolean }) => (
     <button type="button" role="menuitem" disabled={opts?.disabled} className={`carev-menu-item${opts?.danger ? ' is-danger' : ''}`} onClick={run(fn)}>{label}</button>
   );
-  const left = Math.min(at.x, window.innerWidth - 270);
-  const top = Math.min(at.y, window.innerHeight - 420);
+  const left = Math.max(8, Math.min(at.x, window.innerWidth - 270));
+  const top = Math.max(8, Math.min(at.y, window.innerHeight - 420));
   const va = currentCellAttr(editor, 'va') as VAlign | null;
 
   return (
-    <div ref={ref} className="carev-ctx" role="menu" style={{ left, top }} onMouseDown={(e) => e.preventDefault()}>
+    <div ref={ref} className="carev-ctx" role="menu" style={{ left, top }} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input,select,textarea')) e.preventDefault(); }}>
       {panel === 'border' ? (
         <>
           <button type="button" className="carev-menu-item" onClick={() => setPanel('main')}>← 뒤로</button>
@@ -216,12 +231,17 @@ export function TableSelectionBubble({ editor }: { editor: Editor }) {
     };
     editor.on('selectionUpdate', update);
     editor.on('transaction', update);
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
     update();
-    return () => { editor.off('selectionUpdate', update); editor.off('transaction', update); };
+    return () => {
+      editor.off('selectionUpdate', update); editor.off('transaction', update);
+      window.removeEventListener('scroll', update, true); window.removeEventListener('resize', update);
+    };
   }, [editor]);
   if (!pos) return null;
   return (
-    <div className="carev-bubble" style={{ left: Math.max(8, pos.x), top: Math.max(8, pos.y - 46) }} onMouseDown={(e) => e.preventDefault()} role="toolbar" aria-label="선택한 셀 도구">
+    <div className="carev-bubble" style={{ left: Math.max(8, Math.min(pos.x, window.innerWidth - 300)), top: Math.max(8, pos.y - 46) }} onMouseDown={(e) => e.preventDefault()} role="toolbar" aria-label="선택한 셀 도구">
       <button type="button" disabled={!editor.can().mergeCells()} onClick={() => editor.chain().focus().mergeCells().run()}>셀 합치기</button>
       <button type="button" onClick={() => editor.chain().focus().setTextAlign('center').run()}>가운데</button>
       <span className="sep" />
@@ -242,7 +262,7 @@ export function TableEdgeHandles({ editor, host }: { editor: Editor; host: React
       if (!editor.isEditable) return;
       const cell = (e.target as HTMLElement).closest?.('td,th');
       const hostEl = host.current;
-      if (!cell || !hostEl) { return; }
+      if (!cell || !hostEl) { setH(null); return; }
       const hr = hostEl.getBoundingClientRect();
       const cr = cell.getBoundingClientRect();
       const table = cell.closest('table')!.getBoundingClientRect();
@@ -258,12 +278,15 @@ export function TableEdgeHandles({ editor, host }: { editor: Editor; host: React
       if (to?.closest?.('.carev-edge')) return;
       setH(null);
     };
+    const drop = () => setH(null);
     dom.addEventListener('mousemove', move);
     dom.addEventListener('mouseleave', leave);
-    return () => { dom.removeEventListener('mousemove', move); dom.removeEventListener('mouseleave', leave); };
+    editor.on('transaction', drop);
+    return () => { dom.removeEventListener('mousemove', move); dom.removeEventListener('mouseleave', leave); editor.off('transaction', drop); };
   }, [editor, host]);
   if (!h || !editor.isEditable) return null;
   const go = (kind: 'row' | 'col') => {
+    if (!h.cell.isConnected) { setH(null); return; }
     const pos = editor.view.posAtDOM(h.cell, 0);
     const chain = editor.chain().focus().setTextSelection(pos);
     (kind === 'row' ? chain.addRowAfter() : chain.addColumnAfter()).run();

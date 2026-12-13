@@ -206,6 +206,8 @@
 .carev-doc-view { max-width: 100%; }
 .carev-doc-view .carev-doc-scroll { overflow-x: auto; }
 @media print {
+  .carev-doc-view .carev-doc-scroll { overflow: visible; }
+  .carev-doc.v1, .carev-doc.v1 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .carev-doc.v1 { font-size: 11pt; }
   .carev-doc.v1 th, .carev-doc.v1 td { padding: 4px 8px; }
 }

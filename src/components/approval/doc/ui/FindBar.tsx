@@ -14,10 +14,11 @@ export function FindBar({ editor, withReplace, onClose }: { editor: Editor; with
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => { input.current?.focus(); input.current?.select(); }, []);
+  useEffect(() => { if (withReplace) setShowRep(true); }, [withReplace]);
   useEffect(() => {
     const on = () => tick((n) => n + 1);
     editor.on('transaction', on);
-    return () => { editor.off('transaction', on); editor.commands.clearFind(); };
+    return () => { editor.off('transaction', on); if (!editor.isDestroyed) editor.commands.clearFind(); };
   }, [editor]);
   useEffect(() => { editor.commands.setFind(q, cs); }, [editor, q, cs]);
 
@@ -33,7 +34,7 @@ export function FindBar({ editor, withReplace, onClose }: { editor: Editor; with
         <input
           ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="찾을 글" aria-label="찾을 글"
           onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); if (e.shiftKey) editor.commands.findPrev(); else editor.commands.findNext(); }
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (e.shiftKey) editor.commands.findPrev(); else editor.commands.findNext(); }
             if (e.key === 'Escape') onClose();
           }}
         />
