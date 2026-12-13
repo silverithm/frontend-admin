@@ -33,3 +33,27 @@ test('기본 결재선 JSON을 읽을 때 기안자를 빼고, 깨진 값은 빈
 });
 
 console.log('approval-line drafter rules verified');
+
+test('양식 기본 결재선의 합의·함께 결재(role·parallelGroup)가 기안 요청까지 그대로 실린다', async () => {
+  const { toLinePayload } = await import('./approvalFlow.ts');
+  const json = JSON.stringify([
+    { approverType: 'MEMBER', approverId: 21, name: '팀장' },
+    { approverType: 'MEMBER', approverId: 22, name: '합의자', role: 'AGREE', parallelGroup: 1 },
+    { approverType: 'MEMBER', approverId: 23, name: '함께', parallelGroup: 1 },
+    { approverType: 'ADMIN', approverId: 3, name: '원장' },
+  ]);
+  const line = parseDefaultApprovalLine<{ approverType: string; approverId: number; name: string; role?: string; parallelGroup?: number }>(json, '999');
+  const payload = toLinePayload(line as never);
+  assert.deepEqual(payload.map((p) => [p.approverId, (p as { role?: string }).role, (p as { parallelGroup?: number }).parallelGroup]), [
+    [21, undefined, undefined],
+    [22, 'AGREE', 1],
+    [23, undefined, 1],
+    [3, undefined, undefined],
+  ]);
+});
+
+test('합의·묶음이 없는 양식 결재선은 요청에 새 키가 없다(지금과 같다)', async () => {
+  const { toLinePayload } = await import('./approvalFlow.ts');
+  const line = parseDefaultApprovalLine<{ approverType: string; approverId: number }>(JSON.stringify([{ approverType: 'MEMBER', approverId: 21 }, { approverType: 'ADMIN', approverId: 3 }]), '999');
+  assert.deepEqual(toLinePayload(line as never), [{ approverType: 'MEMBER', approverId: 21 }, { approverType: 'ADMIN', approverId: 3 }]);
+});
