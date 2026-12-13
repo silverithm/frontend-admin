@@ -46,6 +46,8 @@ import PageHeader from './PageHeader';
 import SectionHeader from './SectionHeader';
 import { duration } from '@/theme/motion';
 import { formatListDateTime } from '@/lib/formatDate';
+import { delegationForStep, openSteps, roleText } from '@/lib/approvalFlow';
+import { useReceivedDelegations } from '@/lib/useReceivedDelegations';
 
 type TabType = 'all' | 'pending' | 'approved' | 'rejected';
 
@@ -115,18 +117,28 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
 
   // 결재선이 있으면 내 차례일 때만, 없으면(legacy) canManage(관리자 또는 APPROVAL_MANAGE 보유)일 때만 처리 가능
   // — 열람만 가능한 직원에게 legacy 문서의 승인/반려 버튼이 노출되던 문제 수정
+  const receivedDelegations = useReceivedDelegations(myApproverId);
+
+  /** 이 문서에서 내가 대결로 처리할 수 있는 열린 단계 (내 차례가 아니고 받은 위임이 맞을 때) */
+  const delegatedStepOf = (approval: ApprovalRequest) => {
+    if (approval.status !== 'PENDING' || receivedDelegations.length === 0) return undefined;
+    const open = openSteps(approval.approvalLine);
+    if (open.some((step) => step.approverId === myApproverId)) return undefined;
+    return open.find((step) => !!delegationForStep(step, approval.templateId, receivedDelegations, Date.now()));
+  };
+
   const isActionable = (approval: ApprovalRequest) => {
     if (approval.status !== 'PENDING') return false;
     if (!approval.approvalLine || approval.approvalLine.length === 0) return canManage;
-    const currentStep = approval.approvalLine.find((step) => step.status === 'PENDING');
-    return !!currentStep && currentStep.approverId === myApproverId;
+    // 함께 결재(병렬) 묶음이면 묶음 안 누구든 자기 단계를 처리할 수 있다
+    return openSteps(approval.approvalLine).some((step) => step.approverId === myApproverId) || !!delegatedStepOf(approval);
   };
 
   // 직권 승인 전 경고 — 건너뛰게 될 남은 결재 단계를 알려주고 확인받는다
   const confirmForceApprove = async (approval: ApprovalRequest) => {
     const remaining = (approval.approvalLine || [])
       .filter((step) => step.status === 'PENDING' && step.approverId !== myApproverId)
-      .map((step) => `${step.roleLabel === 'FINAL' ? '결재' : '검토'} ${step.approverName}`);
+      .map((step) => `${roleText(step.roleLabel)} ${step.approverName}`);
     return confirm({
       title: '직권 승인',
       message: `아직 처리되지 않은 결재 단계가 남아 있습니다.\n남은 단계: ${remaining.join(' → ')}\n\n남은 단계를 건너뛰고 즉시 최종 승인합니다. 계속하시겠습니까?`,
@@ -670,6 +682,9 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
                                 {formatListDateTime(approval.createdAt)}
                               </Text>
                             </HStack>
+                            {delegatedStepOf(approval) && (
+                              <Badge variant="purple" label="대결" />
+                            )}
                             {/* 진행중 문서는 지금 누구 차례인지 목록에서 바로 보인다(예전 '○○님 결재 대기 중' 글을 대신한다) */}
                             {approval.status === 'PENDING' && approval.approvalLine && approval.approvalLine.length > 0 && (
                               <>

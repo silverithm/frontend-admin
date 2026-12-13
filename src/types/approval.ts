@@ -52,6 +52,10 @@ export interface ApproverCandidate {
   position?: string | null;
   /** 프로필 사진 — 없으면 화면에서 이니셜로 대체한다 */
   profileImageUrl?: string | null;
+  /** 결재선에 넣은 뒤의 역할(합의) — 양식의 기본 결재선 JSON에 함께 저장된다. 안 쓰면 없다 */
+  role?: ApprovalStepRole;
+  /** 결재선에 넣은 뒤의 묶음(함께 결재). 안 쓰면 없다 */
+  parallelGroup?: number;
 }
 
 // 열람 대상 지정 단위 — 직책(POSITION)이면 그 직책 전원, 개인이면 그 사람만

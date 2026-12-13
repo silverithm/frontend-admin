@@ -57,3 +57,18 @@
 .carev-meta-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--spacing-1-5); row-gap: 2px; min-width: 0; }
 .carev-meta-line > * + *::before { content: '·'; margin-right: var(--spacing-1-5); color: var(--color-text-disabled); }
 .carev-meta-who { display: inline-flex; align-items: center; gap: var(--spacing-1); min-width: 0; }
+
+/* 결재선 편집 — 단계 카드, 함께 결재(병렬) 묶음 상자 */
+.carev-line-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-inner);
+  background: var(--color-background-muted);
+}
+.carev-line-card--group { border-color: var(--color-accent); }
+.carev-line-row { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-2); flex-wrap: wrap; }
+.carev-line-who { display: flex; align-items: center; gap: var(--spacing-2); flex: 1 1 200px; min-width: 0; }
+.carev-line-actions { display: flex; align-items: center; gap: var(--spacing-1); flex-wrap: wrap; justify-content: flex-end; }

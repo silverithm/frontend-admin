@@ -19,7 +19,7 @@ import type { WorkTask, WorkTaskInput } from '@/lib/workTasks';
 import type { ApprovalTemplateVersion } from '@/types/approvalTemplate';
 import { requestNotificationsRefresh } from '@/lib/alertBus';
 import { postChatFileDirect } from '@/lib/chatUploadDirect';
-import { ApprovalImportPreview, ApprovalImportRow, ApprovalViewerEntry, ApproverCandidate, ViewerPositionCandidate } from '@/types/approval';
+import { ApprovalAuditFilter, ApprovalAuditLog, ApprovalCirculation, ApprovalDelegation, ApprovalFlowSettings, ApprovalImportPreview, ApprovalImportRow, ApprovalViewerEntry, ApproverCandidate, CreateApprovalDelegation, ViewerPositionCandidate } from '@/types/approval';
 
 // API 기본 URL (환경에 따라 변경될 수 있음)
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://silverithm.site';
@@ -1856,6 +1856,135 @@ function toApprovalBody(data: ApprovalRequestPayload) {
         ...data,
         ...(data.formData ? { formData: JSON.stringify(data.formData) } : {}),
     });
+}
+
+// ── 결재 흐름 묶음: 대결·위임전결 / 열람·처리 기록 / 공람 / 시행문 / 관련 문서 / 설정 ──
+
+/** 대결·위임전결 목록. mine=true면 내가 준 것·받은 것, 관리자가 mine=false면 기관 전체 */
+export async function getApprovalDelegations(mine: boolean): Promise<ApprovalDelegation[]> {
+    const data = await fetchWithAuth(`/api/v1/approval-delegations?mine=${mine ? 'true' : 'false'}`);
+    return Array.isArray(data?.delegations) ? data.delegations : Array.isArray(data) ? data : [];
+}
+
+export async function createApprovalDelegation(data: CreateApprovalDelegation) {
+    return fetchWithAuth('/api/v1/approval-delegations', { method: 'POST', body: JSON.stringify(data) });
+}
+
+/** 철회 — 기록은 남고 효력만 끝난다 */
+export async function revokeApprovalDelegation(id: number | string) {
+    return fetchWithAuth(`/api/v1/approval-delegations/${id}`, { method: 'DELETE' });
+}
+
+function auditQuery(filter: ApprovalAuditFilter): string {
+    const params = new URLSearchParams();
+    (['requestId', 'actorId', 'action', 'from', 'to'] as const).forEach((key) => {
+        const value = filter[key];
+        if (value) params.set(key, String(value));
+    });
+    if (filter.page != null) params.set('page', String(filter.page));
+    if (filter.size != null) params.set('size', String(filter.size));
+    const text = params.toString();
+    return text ? `?${text}` : '';
+}
+
+/** 열람·처리 기록 (관리자) */
+export async function getApprovalAuditLogs(filter: ApprovalAuditFilter): Promise<{ logs: ApprovalAuditLog[]; total: number; page: number; size: number }> {
+    const data = await fetchWithAuth(`/api/v1/approval-audit-logs${auditQuery(filter)}`);
+    return {
+        logs: Array.isArray(data?.logs) ? data.logs : [],
+        total: typeof data?.total === 'number' ? data.total : 0,
+        page: typeof data?.page === 'number' ? data.page : filter.page ?? 0,
+        size: typeof data?.size === 'number' ? data.size : filter.size ?? 50,
+    };
+}
+
+/** 열람·처리 기록 CSV — 파일로 내려준다 (다른 내려받기와 같은 방식) */
+export async function downloadApprovalAuditCsv(filter: ApprovalAuditFilter): Promise<void> {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+    const query = auditQuery({ ...filter, page: undefined, size: undefined });
+    const response = await fetch(`/api/v1/approval-audit-logs/export${query}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || '기록을 내려받지 못했어요.');
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '케어브이_결재_열람처리기록.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+}
+
+/** 인쇄·내려받기는 서버가 볼 수 없으므로 웹이 알린다 — 기록이 꺼져 있으면 서버가 아무것도 남기지 않는다 */
+export async function logApprovalAudit(id: string | number, action: 'PRINT' | 'DOWNLOAD', note?: string): Promise<void> {
+    try {
+        await fetchWithAuth(`/api/v1/approvals/${id}/audit`, {
+            method: 'POST',
+            body: JSON.stringify({ action, ...(note ? { note } : {}) }),
+        });
+    } catch (error) {
+        // 기록 실패가 인쇄·다운로드를 막으면 안 된다
+        console.warn('[결재 기록] 알림 실패:', error);
+    }
+}
+
+/** 결재 설정 중 흐름 묶음 항목 — 기록 켜기·미결재 알림 시간 */
+export async function getApprovalFlowSettings(): Promise<ApprovalFlowSettings> {
+    try {
+        const data = await fetchWithAuth('/api/v1/approval-settings');
+        return {
+            auditEnabled: data?.auditEnabled === true,
+            remindHours: typeof data?.remindHours === 'number' ? data.remindHours : null,
+        };
+    } catch {
+        return { auditEnabled: false, remindHours: null };
+    }
+}
+
+export async function updateApprovalFlowSettings(data: Partial<ApprovalFlowSettings>) {
+    return fetchWithAuth('/api/v1/approval-settings', { method: 'PUT', body: JSON.stringify(data) });
+}
+
+/** 완료 문서를 공람으로 보낸다 (기안자·관리자) */
+export async function circulateApproval(id: string | number, viewers: ApprovalViewerEntry[]) {
+    return fetchWithAuth(`/api/v1/approvals/${id}/circulate`, { method: 'POST', body: JSON.stringify({ viewers }) });
+}
+
+export async function getApprovalCirculation(id: string | number): Promise<ApprovalCirculation> {
+    const data = await fetchWithAuth(`/api/v1/approvals/${id}/circulation`);
+    return {
+        items: Array.isArray(data?.items) ? data.items : [],
+        total: typeof data?.total === 'number' ? data.total : 0,
+        read: typeof data?.read === 'number' ? data.read : 0,
+    };
+}
+
+/** 시행문 만들기(관리자·승인 완료 문서) / 해제 */
+export async function enforceApproval(id: string | number, recipientText: string) {
+    return fetchWithAuth(`/api/v1/approvals/${id}/enforce`, { method: 'POST', body: JSON.stringify({ recipientText }) });
+}
+
+export async function unenforceApproval(id: string | number) {
+    return fetchWithAuth(`/api/v1/approvals/${id}/enforce`, { method: 'DELETE' });
+}
+
+/** 관련 문서 연결 (기안자·관리자) — 보낸 목록이 통째로 새 목록이 된다 */
+export async function updateApprovalLinks(id: string | number, linkedIds: (string | number)[]) {
+    return fetchWithAuth(`/api/v1/approvals/${id}/links`, { method: 'PUT', body: JSON.stringify({ linkedIds: linkedIds.map(Number) }) });
+}
+
+/** 일괄 내려받기 전 확인 — 열람 가능한 문서만 allowed로 돌아온다 */
+export async function checkApprovalBulkDownload(ids: (string | number)[]): Promise<{ allowed: string[]; denied: { id: string; reason: string }[] }> {
+    const data = await fetchWithAuth('/api/v1/approvals/bulk-download-check', { method: 'POST', body: JSON.stringify({ ids: ids.map(Number) }) });
+    return {
+        allowed: Array.isArray(data?.allowed) ? data.allowed.map(String) : [],
+        denied: Array.isArray(data?.denied) ? data.denied.map((d: { id: number | string; reason?: string }) => ({ id: String(d.id), reason: d.reason || '' })) : [],
+    };
 }
 
 /** 임시저장 문서 이어쓰기 (기안자 본인) */

@@ -72,7 +72,8 @@ export function buildSampleApproval(
           approverType: approver.approverType,
           approverId: String(approver.approverId),
           approverName: approver.name,
-          roleLabel: index === defaultLine.length - 1 ? 'FINAL' as const : 'REVIEWER' as const,
+          roleLabel: index === defaultLine.length - 1 ? 'FINAL' as const : (approver.role === 'AGREE' ? 'AGREE' as const : 'REVIEWER' as const),
+          ...(approver.parallelGroup != null ? { parallelGroup: approver.parallelGroup } : {}),
           status: 'PENDING' as const,
         }))
       : [

@@ -17,6 +17,7 @@ import { isGeneratedFieldId, orphanEntries } from '@/lib/retiredFields';
 import ApprovalImageValue from './ApprovalImageValue';
 import SignatureImage from './SignatureImage';
 import { printDocumentElement } from './printDocument';
+import { groupLine, openSteps, roleText } from '@/lib/approvalFlow';
 
 interface OfficialDocumentProps {
   approval: ApprovalRequest;
@@ -35,10 +36,23 @@ interface ApprovalBoxCell {
   signatureUrl?: string;
   processedAt?: string;
   status: 'APPROVED' | 'REJECTED' | 'PENDING' | 'WAITING' | 'SKIPPED';
+  /** 함께 결재(병렬)하는 묶음이면 묶음 안 사람들 — 한 칸에 세로로 쌓아 그린다 */
+  stack?: ApprovalBoxCell[];
+  /** 대결로 처리됐을 때 실제 처리한 사람 — 칸 이름은 원래 결재자 그대로 두고 작게 덧붙인다 */
+  delegateNote?: string;
 }
 
 function stepRoleText(step: ApprovalStep): string {
-  return step.roleLabel === 'FINAL' ? '결재' : '검토';
+  return roleText(step.roleLabel);
+}
+
+/** 묶음 한 칸의 상태 — 한 명이라도 반려면 반려, 전원 승인이면 승인, 대기 중인 사람이 있으면 결재중 */
+function groupStatus(members: ApprovalBoxCell[]): ApprovalBoxCell['status'] {
+  if (members.some((m) => m.status === 'REJECTED')) return 'REJECTED';
+  if (members.every((m) => m.status === 'APPROVED')) return 'APPROVED';
+  if (members.every((m) => m.status === 'SKIPPED')) return 'SKIPPED';
+  if (members.some((m) => m.status === 'PENDING')) return 'PENDING';
+  return 'WAITING';
 }
 
 /** 결재란에 표시할 셀 목록 합성: 첫 칸은 항상 기안자, 이후 결재선(없으면 legacy 처리자) */
@@ -53,20 +67,28 @@ function buildApprovalBoxes(approval: ApprovalRequest): ApprovalBoxCell[] {
   ];
 
   if (approval.approvalLine && approval.approvalLine.length > 0) {
-    const currentPending = approval.approvalLine.find((s) => s.status === 'PENDING');
-    for (const step of approval.approvalLine) {
-      boxes.push({
-        label: stepRoleText(step),
-        name: step.approverName,
-        signatureUrl: step.signatureUrl,
-        processedAt: step.processedAt,
-        status:
-          step.status === 'APPROVED' ? 'APPROVED'
-          : step.status === 'REJECTED' ? 'REJECTED'
-          : step.status === 'SKIPPED' ? 'SKIPPED'
-          : currentPending && step.stepOrder === currentPending.stepOrder ? 'PENDING'
-          : 'WAITING',
-      });
+    const open = openSteps(approval.approvalLine);
+    const leafOf = (step: ApprovalStep): ApprovalBoxCell => ({
+      label: stepRoleText(step),
+      name: step.approverName,
+      signatureUrl: step.signatureUrl,
+      processedAt: step.processedAt,
+      status:
+        step.status === 'APPROVED' ? 'APPROVED'
+        : step.status === 'REJECTED' ? 'REJECTED'
+        : step.status === 'SKIPPED' ? 'SKIPPED'
+        : open.some((o) => o.stepOrder === step.stepOrder) ? 'PENDING'
+        : 'WAITING',
+      ...(step.processedByName && step.delegatedFromName ? { delegateNote: `${step.processedByName} 대결` } : {}),
+    });
+    for (const group of groupLine(approval.approvalLine)) {
+      if (!group.parallel) {
+        boxes.push(leafOf(group.members[0]));
+        continue;
+      }
+      const members = group.members.map(leafOf);
+      const labels = Array.from(new Set(members.map((m) => m.label)));
+      boxes.push({ label: labels.join('·'), name: '', status: groupStatus(members), stack: members });
     }
     return boxes;
   }
@@ -300,15 +322,48 @@ export default function OfficialDocument({
   // 문서를 처음 열 때 이미 승인된 칸은 그냥 그린다 — 열 때마다 도장이 튀면 소음이다.
   const seenStatuses = useRef<string[] | null>(null);
   const previous = seenStatuses.current;
-  const justSigned = boxes.map(
+  // 묶음(병렬) 칸은 안의 사람마다 따로 본다 — 칸 번호가 아니라 사람 번호(leaf)로 이전 상태와 비교
+  const leaves = boxes.flatMap((box) => box.stack ?? [box]);
+  const leafStart: number[] = [];
+  boxes.reduce((count, box) => { leafStart.push(count); return count + (box.stack?.length ?? 1); }, 0);
+  const justSigned = leaves.map(
     (box, index) => !!previous && previous[index] !== undefined && previous[index] !== 'APPROVED' && box.status === 'APPROVED',
   );
   useEffect(() => {
-    seenStatuses.current = boxes.map((box) => box.status);
+    seenStatuses.current = leaves.map((box) => box.status);
   });
   const hasFormData = approval.formData && Object.keys(approval.formData).length > 0;
   const isApproved = approval.status === 'APPROVED';
   const isRejected = approval.status === 'REJECTED';
+
+  /** 결재칸 한 사람의 내용 — 반려·서명·승인·직권 생략·결재중 순서는 예전 그대로 */
+  const renderLeaf = (box: ApprovalBoxCell, leafIndex: number) => (
+    <>
+                    {box.status === 'REJECTED' ? (
+                      '반려'
+                    ) : box.signatureUrl ? (
+                      // 서명 파일을 못 불러오면 서명 없이 승인했을 때와 같은 글자로(2026-11-16 숲속 원장 서명 깨짐)
+                      <StampIn active={justSigned[leafIndex]}>
+                        <SignatureImage
+                          src={box.signatureUrl}
+                          name={box.name}
+                          fallback={box.label === '기안' ? box.name : `${box.name} (인)`}
+                          className="carev-doc-signature-img"
+                        />
+                      </StampIn>
+                    ) : box.status === 'APPROVED' && box.name ? (
+                      box.label === '기안' ? box.name : `${box.name} (인)`
+                    ) : box.status === 'SKIPPED' ? (
+                      // 관리자 직권 승인으로 건너뛴 단계
+                      '직권 승인으로 생략'
+                    ) : box.status === 'PENDING' ? (
+                      '결재중'
+                    ) : (
+                      ''
+                    )}
+      {box.delegateNote && <div className="carev-doc-approval-note">{box.delegateNote}</div>}
+    </>
+  );
 
   const handlePrint = () => {
     if (pageRef.current) {
@@ -356,30 +411,20 @@ export default function OfficialDocument({
                 {boxes.map((box, index) => (
                   <td
                     key={index}
-                    className={`carev-doc-approval-cell${box.status === 'REJECTED' ? ' carev-doc-approval-cell--rejected' : ''}`}
+                    className={`carev-doc-approval-cell${box.status === 'REJECTED' && !box.stack ? ' carev-doc-approval-cell--rejected' : ''}${box.stack ? ' carev-doc-approval-cell--stack' : ''}`}
                   >
-                    {box.status === 'REJECTED' ? (
-                      '반려'
-                    ) : box.signatureUrl ? (
-                      // 서명 파일을 못 불러오면 서명 없이 승인했을 때와 같은 글자로(2026-11-16 숲속 원장 서명 깨짐)
-                      <StampIn active={justSigned[index]}>
-                        <SignatureImage
-                          src={box.signatureUrl}
-                          name={box.name}
-                          fallback={box.label === '기안' ? box.name : `${box.name} (인)`}
-                          className="carev-doc-signature-img"
-                        />
-                      </StampIn>
-                    ) : box.status === 'APPROVED' && box.name ? (
-                      box.label === '기안' ? box.name : `${box.name} (인)`
-                    ) : box.status === 'SKIPPED' ? (
-                      // 관리자 직권 승인으로 건너뛴 단계
-                      '직권 승인으로 생략'
-                    ) : box.status === 'PENDING' ? (
-                      '결재중'
-                    ) : (
-                      ''
-                    )}
+                    {box.stack ? (
+                      <div className="carev-doc-approval-stack">
+                        {box.stack.map((member, offset) => (
+                          <div
+                            key={offset}
+                            className={`carev-doc-approval-sub${member.status === 'REJECTED' ? ' carev-doc-approval-cell--rejected' : ''}`}
+                          >
+                            {renderLeaf(member, leafStart[index] + offset)}
+                          </div>
+                        ))}
+                      </div>
+                    ) : renderLeaf(box, leafStart[index])}
                   </td>
                 ))}
               </tr>

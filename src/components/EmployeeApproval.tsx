@@ -29,12 +29,13 @@ import { FileInput } from '@astryxdesign/core/FileInput';
 import { Text } from '@astryxdesign/core/Text';
 import PageHeader from './PageHeader';
 import { parseDefaultApprovalLine } from '@/lib/approvalLine';
+import { groupLine, roleText, toLinePayload } from '@/lib/approvalFlow';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Loading } from '@/components/Loading';
 import MemberAvatar from '@/components/MemberAvatar';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { getActiveApprovalTemplates, getMyApprovalRequests, createApprovalRequest, updateApprovalDraft, submitApprovalDraft, cancelApprovalRequest, updateApprovalAttachment, getApprovalRequesterId, uploadFileToServer, type ApprovalRequestPayload } from '@/lib/apiService';
-import { ApprovalRequest, ApprovalStatus, ApproverCandidate } from '@/types/approval';
+import { ApprovalLineEntry, ApprovalRequest, ApprovalStatus, ApproverCandidate } from '@/types/approval';
 import { approvalStatusBadge } from '@/lib/approvalStatus';
 import { ApprovalTemplate } from '@/types/approvalTemplate';
 import { useAlert } from './Alert';
@@ -793,7 +794,8 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         approverType: approver.approverType,
         approverId: String(approver.approverId),
         approverName: approver.name,
-        roleLabel: index === approvalLine.length - 1 ? 'FINAL' : 'REVIEWER',
+        roleLabel: index === approvalLine.length - 1 ? 'FINAL' : (approver.role === 'AGREE' ? 'AGREE' : 'REVIEWER'),
+        ...(approver.parallelGroup != null ? { parallelGroup: approver.parallelGroup } : {}),
         status: 'PENDING',
       })),
     } as ApprovalRequest;
@@ -836,15 +838,14 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         approverType: step.approverType,
         approverId: Number(String(step.approverId).replace('admin_', '')),
         name: step.approverName,
+        ...(step.roleLabel === 'AGREE' ? { role: 'AGREE' as const } : {}),
+        ...(step.parallelGroup != null ? { parallelGroup: step.parallelGroup } : {}),
       }))
       .filter((candidate) => Number.isFinite(candidate.approverId));
 
   // 결재선을 생성 payload 형태로 변환
   const buildApprovalLinePayload = () =>
-    approvalLine.map((approver) => ({
-      approverType: approver.approverType,
-      approverId: approver.approverId,
-    }));
+    toLinePayload(approvalLine).map((entry) => ({ ...entry, approverId: Number(entry.approverId) })) as ApprovalLineEntry[];
 
   const selectedTemplateInfo = templates.find(t => String(t.id) === approvalForm.templateId);
 
@@ -1382,15 +1383,18 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                   <VStack gap={1}>
                     <Text type="label" weight="medium" color="primary">결재선 (양식에 지정됨)</Text>
                     <HStack gap={2} vAlign="center" wrap="wrap">
-                      {approvalLine.map((a, i) => (
-                        <React.Fragment key={`${a.approverType}:${a.approverId}`}>
-                          {i > 0 && <Text type="supporting" color="secondary">→</Text>}
-                          <HStack gap={1} vAlign="center">
-                            <MemberAvatar name={a.name} id={a.approverId} type={a.approverType} imageUrl={a.profileImageUrl} size={20} />
-                            <Text type="supporting" color="secondary">
-                              {`${i + 1}. ${a.name}${a.position ? ` (${a.position})` : ''}`}
-                            </Text>
-                          </HStack>
+                      {groupLine(approvalLine).map((group, groupIndex) => (
+                        <React.Fragment key={group.members.map((a) => `${a.approverType}:${a.approverId}`).join('|')}>
+                          {groupIndex > 0 && <Text type="supporting" color="secondary">→</Text>}
+                          {group.members.map((a, offset) => (
+                            <HStack key={`${a.approverType}:${a.approverId}`} gap={1} vAlign="center">
+                              {offset > 0 && <Text type="supporting" color="secondary">+</Text>}
+                              <MemberAvatar name={a.name} id={a.approverId} type={a.approverType} imageUrl={a.profileImageUrl} size={20} />
+                              <Text type="supporting" color="secondary">
+                                {`${offset === 0 ? `${groupIndex + 1}. ` : ''}${a.name}${a.position ? ` (${a.position})` : ''}${a.role === 'AGREE' ? ` · ${roleText('AGREE')}` : ''}`}
+                              </Text>
+                            </HStack>
+                          ))}
                         </React.Fragment>
                       ))}
                     </HStack>

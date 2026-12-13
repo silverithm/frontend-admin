@@ -1720,6 +1720,12 @@ html {
 .carev-doc-approval-table th { background: #f3f4f6; height: 24px; font-weight: 600; }
 .carev-doc-approval-cell { height: 52px; }
 .carev-doc-approval-cell--rejected { background: #fee2e2; color: #b91c1c; font-weight: 700; }
+/* 함께 결재(병렬) 묶음 — 한 칸 안에 사람을 세로로 쌓는다 */
+.carev-doc-approval-cell--stack { height: auto; padding: 0; }
+.carev-doc-approval-stack { display: flex; flex-direction: column; }
+.carev-doc-approval-sub { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 4px; }
+.carev-doc-approval-sub + .carev-doc-approval-sub { border-top: 1px solid #111827; }
+.carev-doc-approval-note { font-size: 10px; color: #4b5563; line-height: 1.2; }
 .carev-doc-signature-img { width: 44px; height: 44px; object-fit: contain; display: inline-block; }
 .carev-doc-title {
   text-align: center;

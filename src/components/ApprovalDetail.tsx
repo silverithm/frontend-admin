@@ -26,6 +26,8 @@ import DocumentViewerModal from './DocumentViewerModal';
 import { useConfirm } from './ConfirmDialog';
 import { useAlert } from './Alert';
 import MemberAvatar from './MemberAvatar';
+import { delegationForStep, joinNames, openSteps, roleText } from '@/lib/approvalFlow';
+import { useReceivedDelegations } from '@/lib/useReceivedDelegations';
 
 interface ApprovalDetailProps {
   approval: ApprovalRequest;
@@ -68,6 +70,7 @@ export default function ApprovalDetail({
   const [isAdmin, setIsAdmin] = useState(false);
   const [myApproverId, setMyApproverId] = useState('');
   const [companyName, setCompanyName] = useState('');
+  const receivedDelegations = useReceivedDelegations(myApproverId);
   const { confirm, ConfirmContainer } = useConfirm();
   const { showAlert, AlertContainer } = useAlert();
 
@@ -101,12 +104,17 @@ export default function ApprovalDetail({
   // 결재선 차례 판단: 결재선 없는 legacy 문서는 canManage(관리자 또는 APPROVAL_MANAGE 보유)일 때만 액션 가능
   // — 열람만 가능한 직원에게 승인/반려 버튼이 노출되던 문제 수정
   const hasLine = !!approval.approvalLine && approval.approvalLine.length > 0;
-  const currentStep = hasLine
-    ? approval.approvalLine!.find((step) => step.status === 'PENDING')
-    : undefined;
+  // 지금 열린 단계들 — 순차는 하나, 함께 결재(병렬) 묶음이면 대기 중인 묶음 전원
+  const openStepList = hasLine ? openSteps(approval.approvalLine) : [];
+  const currentStep = openStepList[0];
   const stepsWithComment = (approval.approvalLine ?? []).filter((step) => !!step.comment?.trim());
+  const myOpenStep = openStepList.find((step) => step.approverId === myApproverId);
+  // 대결 — 내가 받은 유효한 위임이 열린 단계의 결재자를 가리키면 대신 결재할 수 있다(서버가 다시 확인한다)
+  const delegatedStep = !myOpenStep
+    ? openStepList.find((step) => !!delegationForStep(step, approval.templateId, receivedDelegations, Date.now()))
+    : undefined;
   const isMyTurn = hasLine
-    ? (currentStep ? currentStep.approverId === myApproverId : false)
+    ? !!myOpenStep || !!delegatedStep
     : canManage;
   const canAct = approval.status === 'PENDING' && isMyTurn;
   // 관리자 직권 처리: 결재선이 있고 내 차례가 아닐 때, canManage 보유자만 강제 처리 가능 (백엔드가 재검증)
@@ -116,7 +124,7 @@ export default function ApprovalDetail({
   const confirmForceApprove = () => {
     const remaining = (approval.approvalLine || [])
       .filter((step) => step.status === 'PENDING' && step.approverId !== myApproverId)
-      .map((step) => `${step.roleLabel === 'FINAL' ? '결재' : '검토'} ${step.approverName}`);
+      .map((step) => `${roleText(step.roleLabel)} ${step.approverName}`);
     return confirm({
       title: '직권 승인',
       message: `아직 처리되지 않은 결재 단계가 남아 있습니다.\n남은 단계: ${remaining.join(' → ')}\n\n남은 단계를 건너뛰고 즉시 최종 승인합니다. 계속하시겠습니까?`,
@@ -211,8 +219,17 @@ export default function ApprovalDetail({
                   <Banner
                     status="info"
                     icon={<MemberAvatar name={currentStep.approverName} id={currentStep.approverId} type={currentStep.approverType} size={32} />}
-                    title={`현재 ${currentStep.approverName}님의 결재 차례입니다.`}
+                    title={`현재 ${joinNames(openStepList.map((step) => step.approverName))}님의 결재 차례입니다.`}
                     description="관리자는 직권 승인으로 남은 검토 단계를 건너뛰고 즉시 처리할 수 있습니다."
+                  />
+                )}
+
+                {/* 대결 안내 — 원래 결재자 대신 처리하는 것임을 먼저 알린다 */}
+                {approval.status === 'PENDING' && delegatedStep && (
+                  <Banner
+                    status="info"
+                    title={`${delegatedStep.approverName}님 대신 결재할 수 있어요 (대결)`}
+                    description="결재선에는 원래 결재자 이름이 남고, 처리한 사람은 대결로 함께 기록돼요."
                   />
                 )}
 
@@ -323,7 +340,7 @@ export default function ApprovalDetail({
                           <HStack gap={2} vAlign="center">
                             <MemberAvatar name={step.approverName} id={step.approverId} type={step.approverType} size={20} />
                             <Text type="supporting" color="secondary">
-                              {step.roleLabel === 'FINAL' ? '결재' : '검토'} · {step.approverName}
+                              {roleText(step.roleLabel)} · {step.approverName}
                             </Text>
                           </HStack>
                           <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{step.comment}</Text>

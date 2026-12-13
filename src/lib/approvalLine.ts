@@ -1,3 +1,5 @@
+import { normalizeFlowLine } from './approvalFlow.ts';
+
 /**
  * 결재선에서 기안자 본인을 뺀다.
  *
@@ -26,7 +28,8 @@ export function parseDefaultApprovalLine<T extends ApproverLike>(json: string | 
   if (!json) return [];
   try {
     const parsed: unknown = JSON.parse(json);
-    return Array.isArray(parsed) ? withoutDrafter(parsed as T[], requesterId) : [];
+    // 기안자를 빼면 함께 결재하는 묶음이 한 명이 될 수 있어 묶음·합의도 함께 바로잡는다(안 쓰는 결재선은 그대로)
+    return Array.isArray(parsed) ? normalizeFlowLine(withoutDrafter(parsed as T[], requesterId)) : [];
   } catch {
     return [];
   }

@@ -3,6 +3,7 @@
 import { Text } from '@astryxdesign/core/Text';
 import MemberAvatar from '@/components/MemberAvatar';
 import type { ApprovalStep, ApprovalStatus } from '@/types/approval';
+import { groupLine, joinNames } from '@/lib/approvalFlow';
 import '@/styles/staff.css';
 
 interface ApprovalTurnLineProps {
@@ -18,19 +19,22 @@ interface ApprovalTurnLineProps {
 export function ApprovalTurnLine({ status, approvalLine }: ApprovalTurnLineProps) {
   if (status !== 'PENDING' || !approvalLine || approvalLine.length === 0) return null;
   const steps = [...approvalLine].sort((a, b) => a.stepOrder - b.stepOrder);
-  const currentIndex = steps.findIndex((step) => step.status === 'PENDING');
+  // 함께 결재(병렬) 묶음은 한 단계로 센다 — 묶음이 없으면 단계 하나가 한 칸이라 예전과 같다
+  const groups = groupLine(steps);
+  const currentIndex = groups.findIndex((group) => group.members.some((step) => step.status === 'PENDING'));
   if (currentIndex < 0) return null;
-  const current = steps[currentIndex];
-  const text = `${current.approverName} 차례 · ${currentIndex + 1}/${steps.length}`;
+  const waiting = groups[currentIndex].members.filter((step) => step.status === 'PENDING');
+  const current = waiting[0];
+  const text = `${joinNames(waiting.map((step) => step.approverName))} 차례 · ${currentIndex + 1}/${groups.length}`;
 
   return (
     <span className="carev-turn" aria-label={text}>
       <span className="carev-turn-dots" aria-hidden>
-        {steps.map((step, index) => (
+        {groups.map((group, index) => (
           <span
-            key={step.id ?? index}
+            key={group.members[0].id ?? index}
             className="carev-turn-dot"
-            data-state={index === currentIndex ? 'current' : step.status === 'PENDING' ? 'todo' : 'done'}
+            data-state={index === currentIndex ? 'current' : group.members.some((step) => step.status === 'PENDING') ? 'todo' : 'done'}
           />
         ))}
       </span>
