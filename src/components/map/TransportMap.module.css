@@ -17,7 +17,8 @@
 
 /* 휴대폰에서는 지도를 낮게 두어 아래 목록이 바로 보이게 한다 */
 @media (max-width: 600px) {
-  .map {
+  /* 칸을 가득 채우는 지도(height 100%: 앱 지도·어르신 댁 탭)는 그대로 둔다 */
+  .map:not([data-fill='true']) {
     height: 300px !important;
   }
 }
@@ -55,11 +56,11 @@
 .swatch[data-kind='home'] {
   width: 10px;
   height: 10px;
-  background: var(--color-text-secondary);
+  background: var(--color-accent);
 }
 
 .swatch[data-kind='selectedHome'] {
-  background: var(--color-text-secondary);
+  background: var(--color-accent);
   border: 2px solid var(--color-text-primary);
 }
 
@@ -77,4 +78,166 @@
   height: 4px;
   border-radius: 2px;
   background: linear-gradient(90deg, var(--color-text-teal) 0 50%, var(--color-text-blue) 50% 100%);
+}
+
+/* 어르신 댁 점 — 점 + 이름 알약(겹치지 않는 것만) + 고른 댁 말풍선. 카카오·Leaflet이 같은 DOM을 쓴다 */
+.homePin {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.homePin[data-clickable='true'] {
+  cursor: pointer;
+}
+
+.homeDot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--color-accent);
+  border: 2px solid var(--color-background-card);
+  outline: 1px solid var(--color-accent);
+}
+
+.homePin[data-selected='true'] .homeDot {
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border: 3px solid var(--color-text-primary);
+  outline: 2px solid var(--color-background-card);
+}
+
+.homeTag {
+  display: none;
+  position: absolute;
+  left: 9px;
+  top: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 2px var(--spacing-2);
+  border: 1px solid var(--color-border-emphasized);
+  border-radius: var(--radius-full);
+  background: var(--color-background-card);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+}
+
+.homePin[data-label='on'] .homeTag {
+  display: block;
+}
+
+/* 점에 올리면 그 댁 이름은 늘 보인다 */
+.homePin:hover .homeTag {
+  display: block;
+  z-index: 2;
+}
+
+.homePin[data-selected='true'] .homeTag {
+  display: none;
+}
+
+.homeBubble {
+  position: absolute;
+  left: 0;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-0-5);
+  width: max-content;
+  max-width: 220px;
+  padding: var(--spacing-1-5) var(--spacing-3);
+  border: 1px solid var(--color-text-primary);
+  border-radius: var(--radius-inner);
+  background: var(--color-background-card);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.homeBubbleName {
+  color: var(--color-text-primary);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+}
+
+.homeBubbleSub {
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+/* 저장 전 임시 핀 — 점선 고리 + '여기로 정할까요?' */
+.pendingPin {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.pendingDot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px dashed var(--color-text-primary);
+  background: var(--color-background-yellow);
+}
+
+.pendingTag {
+  position: absolute;
+  left: 0;
+  bottom: 18px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px var(--spacing-2);
+  border: 1px solid var(--color-text-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-background-yellow);
+  color: var(--color-text-yellow);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+}
+
+/* 내 위치 */
+.mePin {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.meDot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--color-text-blue);
+  border: 3px solid var(--color-background-card);
+  outline: 1px solid var(--color-text-blue);
+}
+
+/* leaflet 기본 divIcon 상자(흰 바탕·테두리)를 없앤다 */
+.leafletPin {
+  background: none;
+  border: 0;
 }

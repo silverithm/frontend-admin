@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import styles from './TransportMap.module.css';
+import { applyHomeLabels, createHomePin, createMeDot, createPendingPin, type HomePin } from './homePin';
 import { type LatLng, type TransportMapProps } from './mapTypes';
 
 export type { LatLng, MapTrip, MapHome, MapCheck, TransportMapProps } from './mapTypes';
@@ -22,13 +23,18 @@ function token(el: HTMLElement, name: string, fallback: string): string {
   return v || fallback;
 }
 
-export default function LeafletMap({ center, homes, trips, checks, fitKey, onMapClick, focus, height = 360, ariaLabel }: TransportMapProps) {
+export default function LeafletMap({
+  center, homes, homeLabels, onHomeClick, areas, me, pending, fitPoints, trips, checks, fitKey, onMapClick, focus, height = 360, ariaLabel,
+}: TransportMapProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const clickRef = useRef(onMapClick);
   const lastFit = useRef<string | number | undefined>(undefined);
   const fitted = useRef(false);
+  const pinsRef = useRef<HomePin[]>([]);
+  const labelsOnRef = useRef(false);
+  const relabelRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     clickRef.current = onMapClick;
@@ -38,11 +44,21 @@ export default function LeafletMap({ center, homes, trips, checks, fitKey, onMap
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const map = L.map(host, { center: DEFAULT_VIEW, zoom: 7, zoomControl: true, attributionControl: true });
+    const map = L.map(host, { center: DEFAULT_VIEW, zoom: 7, zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
     L.tileLayer(OSM_URL, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     layerRef.current = L.layerGroup().addTo(map);
     map.on('click', (e: L.LeafletMouseEvent) => clickRef.current?.(e.latlng.lat, e.latlng.lng));
     mapRef.current = map;
+    // 확대·이동이 끝나면 이름 알약을 다시 고른다(같은 규칙 — 카카오와 같다)
+    const relabel = () => {
+      const size = map.getSize();
+      applyHomeLabels(pinsRef.current, (at) => {
+        const pt = map.latLngToContainerPoint(at);
+        return { x: pt.x, y: pt.y };
+      }, { w: size.x, h: size.y }, labelsOnRef.current);
+    };
+    map.on('moveend zoomend resize', relabel);
+    relabelRef.current = relabel;
     // 처음 그릴 때 칸 크기가 아직 0일 수 있다
     const raf = window.requestAnimationFrame(() => map.invalidateSize());
     const ro = new ResizeObserver(() => map.invalidateSize());
@@ -54,6 +70,7 @@ export default function LeafletMap({ center, homes, trips, checks, fitKey, onMap
       mapRef.current = null;
       layerRef.current = null;
       fitted.current = false;
+      pinsRef.current = [];
     };
   }, []);
 
@@ -64,12 +81,12 @@ export default function LeafletMap({ center, homes, trips, checks, fitKey, onMap
     const host = hostRef.current;
     if (!map || !layer || !host) return;
     layer.clearLayers();
+    pinsRef.current = [];
+    labelsOnRef.current = !!homeLabels;
 
     const accent = token(host, '--color-accent', '#0f766e');
     const danger = token(host, '--color-text-red', '#a50c25');
-    const muted = token(host, '--color-text-secondary', '#737373');
     const surface = token(host, '--color-background-card', '#ffffff');
-    const ink = token(host, '--color-text-primary', '#171717');
     const bounds: LatLng[] = [];
     const add = (p: LatLng) => bounds.push(p);
 
@@ -81,18 +98,33 @@ export default function LeafletMap({ center, homes, trips, checks, fitKey, onMap
       add(center.at);
     }
 
+    for (const a of areas ?? []) {
+      const col = token(host, a.colorToken, accent);
+      L.circle(a.at, { radius: a.radiusM, color: col, weight: 2, opacity: 0.8, fillColor: col, fillOpacity: 0.1, interactive: false }).addTo(layer);
+      add(a.at);
+    }
+
+    // 어르신 댁 — 점(+이름 알약·말풍선). 고른 댁이 위에 놓인다
     for (const h of homes ?? []) {
-      L.circleMarker(h.at, {
-        radius: h.selected ? 9 : 5,
-        color: h.selected ? ink : surface,
-        weight: h.selected ? 3 : 1.5,
-        fillColor: muted,
-        fillOpacity: h.selected ? 1 : 0.85,
+      const pin = createHomePin(h, !!homeLabels, onHomeClick);
+      pinsRef.current.push(pin);
+      L.marker(h.at, {
+        icon: L.divIcon({ html: pin.el, className: styles.leafletPin, iconSize: [0, 0] }),
+        keyboard: false,
+        interactive: !!onHomeClick,
         bubblingMouseEvents: false,
-      })
-        .bindTooltip(h.label)
-        .addTo(layer);
+        zIndexOffset: h.selected ? 1000 : 0,
+      }).addTo(layer);
       add(h.at);
+    }
+
+    if (me) {
+      L.marker(me.at, { icon: L.divIcon({ html: createMeDot(), className: styles.leafletPin, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: 1500 }).addTo(layer);
+      add(me.at);
+    }
+
+    if (pending) {
+      L.marker(pending.at, { icon: L.divIcon({ html: createPendingPin(pending.label), className: styles.leafletPin, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: 2000 }).addTo(layer);
     }
 
     for (const t of trips ?? []) {
@@ -140,18 +172,20 @@ export default function LeafletMap({ center, homes, trips, checks, fitKey, onMap
 
     // 처음 그릴 때와 fitKey가 바뀔 때만 화면을 맞춘다(댁을 눌러 저장할 때마다 지도가 튀지 않게)
     if (!fitted.current || lastFit.current !== fitKey) {
-      if (bounds.length > 0) {
-        map.fitBounds(L.latLngBounds(bounds), { padding: [32, 32], maxZoom: 16, animate: false });
+      const pts = fitPoints ?? bounds;
+      if (pts.length > 0) {
+        map.fitBounds(L.latLngBounds(pts), { padding: [32, 32], maxZoom: 16, animate: false });
         fitted.current = true;
       }
       lastFit.current = fitKey;
     }
-  }, [center, homes, trips, checks, fitKey]);
+    relabelRef.current();
+  }, [center, homes, homeLabels, onHomeClick, areas, me, pending, fitPoints, trips, checks, fitKey]);
 
   // 주소 찾기로 고른 자리로 옮긴다
   useEffect(() => {
     const map = mapRef.current;
-    if (map && focus) map.setView(focus.at, 17, { animate: false });
+    if (map && focus) map.setView(focus.at, 16, { animate: false });
   }, [focus]);
 
   return (
@@ -162,6 +196,7 @@ export default function LeafletMap({ center, homes, trips, checks, fitKey, onMap
       role="application"
       aria-label={ariaLabel}
       data-clickable={onMapClick ? 'true' : 'false'}
+      data-fill={height === '100%' ? 'true' : 'false'}
     />
   );
 }

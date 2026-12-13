@@ -17,8 +17,32 @@ export interface MapTrip {
 export interface MapHome {
   id: number;
   at: LatLng;
+  /** 점에 올려 둘 때 보이는 말(툴팁) */
   label: string;
+  /** 이름 알약·말풍선에 쓰는 이름(없으면 label) */
+  name?: string;
+  /** 고른 댁 말풍선의 주소 줄 */
+  address?: string | null;
   selected?: boolean;
+}
+
+/** 반경 원 — 색은 토큰 이름(--color-text-blue 등) */
+export interface MapArea {
+  id: string;
+  at: LatLng;
+  radiusM: number;
+  colorToken: string;
+}
+
+/** 내 위치 — 파란 점(+정확도 원은 areas로 따로) */
+export interface MapMe {
+  at: LatLng;
+}
+
+/** 아직 저장하지 않은 임시 핀 */
+export interface MapPending {
+  at: LatLng;
+  label: string;
 }
 
 export interface MapCheck {
@@ -31,6 +55,15 @@ export interface MapCheck {
 export interface TransportMapProps {
   center?: { at: LatLng; radiusM: number; label?: string | null } | null;
   homes?: MapHome[];
+  /** 켜면 댁마다 이름 알약(겹치지 않는 것만)과 고른 댁 말풍선을 그린다 */
+  homeLabels?: boolean;
+  /** 댁 점·알약을 눌렀을 때 */
+  onHomeClick?: (id: number) => void;
+  areas?: MapArea[];
+  me?: MapMe | null;
+  pending?: MapPending | null;
+  /** 주면 이 점들에 맞춰 화면을 맞춘다(빈 배열이면 맞추지 않는다). 안 주면 그린 모든 점 */
+  fitPoints?: LatLng[];
   trips?: MapTrip[];
   checks?: MapCheck[];
   /** 이 값이 바뀔 때만 내용에 맞춰 화면을 다시 맞춘다 */

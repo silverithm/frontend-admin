@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 import { toHexColor } from '@/lib/mapColor';
 import { loadKakaoSdk, kakaoKey, type Kakao } from './kakaoSdk';
 import styles from './TransportMap.module.css';
+import { applyHomeLabels, createHomePin, createMeDot, createPendingPin, type HomePin } from './homePin';
 import type { LatLng, TransportMapProps } from './mapTypes';
 
 const DEFAULT_VIEW: LatLng = [36.5, 127.8];
@@ -25,7 +26,8 @@ function resolveColor(host: HTMLElement, name: string, fallback: string): string
   return hex ?? fallback;
 }
 
-export default function KakaoMap({ center, homes, trips, checks, fitKey, onMapClick, focus, height = 360, ariaLabel, onFail }: TransportMapProps & { onFail: () => void }) {
+export default function KakaoMap(props: TransportMapProps & { onFail: () => void }) {
+  const { center, homes, trips, checks, fitKey, onMapClick, focus, height = 360, ariaLabel, onFail } = props;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const kakaoRef = useRef<Kakao | null>(null);
   const mapRef = useRef<Kakao | null>(null);
@@ -34,11 +36,32 @@ export default function KakaoMap({ center, homes, trips, checks, fitKey, onMapCl
   const failRef = useRef(onFail);
   const lastFit = useRef<string | number | undefined>(undefined);
   const fitted = useRef(false);
+  const pinsRef = useRef<HomePin[]>([]);
+  // draw는 SDK가 늦게 준비돼도 가장 최근 입력으로 그리도록 늘 ref에서 읽는다
+  const propsRef = useRef(props);
+  propsRef.current = props;
 
   useEffect(() => {
     clickRef.current = onMapClick;
     failRef.current = onFail;
   }, [onMapClick, onFail]);
+
+  // 보일 이름 알약만 켠다 — 카카오 좌표 → 지도 칸 px
+  function labels() {
+    const kakao = kakaoRef.current;
+    const map = mapRef.current;
+    const host = hostRef.current;
+    if (!kakao || !map || !host) return;
+    applyHomeLabels(
+      pinsRef.current,
+      (at) => {
+        const pt = map.getProjection().containerPointFromCoords(new kakao.maps.LatLng(at[0], at[1]));
+        return { x: pt.x, y: pt.y };
+      },
+      { w: host.clientWidth, h: host.clientHeight },
+      !!propsRef.current.homeLabels,
+    );
+  }
 
   // 지도는 한 번만 만든다 — SDK가 준비되면 draw를 한 번 더 돌린다
   useEffect(() => {
@@ -52,6 +75,8 @@ export default function KakaoMap({ center, homes, trips, checks, fitKey, onMapCl
         const map = new kakao.maps.Map(host, { center: new kakao.maps.LatLng(DEFAULT_VIEW[0], DEFAULT_VIEW[1]), level: 12 });
         map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
         kakao.maps.event.addListener(map, 'click', (e: Kakao) => clickRef.current?.(e.latLng.getLat(), e.latLng.getLng()));
+        // 확대·이동이 끝나면 이름 알약을 다시 고른다
+        kakao.maps.event.addListener(map, 'idle', labels);
         kakaoRef.current = kakao;
         mapRef.current = map;
         ro = new ResizeObserver(() => map.relayout());
@@ -76,6 +101,7 @@ export default function KakaoMap({ center, homes, trips, checks, fitKey, onMapCl
   function clear() {
     for (const s of shapesRef.current) s.setMap(null);
     shapesRef.current = [];
+    pinsRef.current = [];
   }
 
   function draw() {
@@ -84,12 +110,11 @@ export default function KakaoMap({ center, homes, trips, checks, fitKey, onMapCl
     const host = hostRef.current;
     if (!kakao || !map || !host) return;
     clear();
+    const { center, homes, trips, checks, fitKey, areas, me, pending, homeLabels, onHomeClick, fitPoints } = propsRef.current;
     const ll = (p: LatLng) => new kakao.maps.LatLng(p[0], p[1]);
     const accent = resolveColor(host, '--color-accent', '#0f766e');
     const danger = resolveColor(host, '--color-text-red', '#a50c25');
-    const muted = resolveColor(host, '--color-text-secondary', '#737373');
     const surface = resolveColor(host, '--color-background-card', '#ffffff');
-    const ink = resolveColor(host, '--color-text-primary', '#171717');
     const bounds: LatLng[] = [];
     const add = (p: LatLng) => bounds.push(p);
     const keep = (shape: Kakao) => {
@@ -111,9 +136,27 @@ export default function KakaoMap({ center, homes, trips, checks, fitKey, onMapCl
       add(center.at);
     }
 
+    for (const a of areas ?? []) {
+      const col = resolveColor(host, a.colorToken, accent);
+      keep(new kakao.maps.Circle({ center: ll(a.at), radius: a.radiusM, strokeWeight: 2, strokeColor: col, strokeOpacity: 0.8, fillColor: col, fillOpacity: 0.1 }));
+      add(a.at);
+    }
+
+    // 어르신 댁 — 점(+이름 알약·말풍선). 고른 댁이 위에 놓인다
     for (const h of homes ?? []) {
-      dot(h.at, { size: h.selected ? 9 : 5, fill: muted, border: h.selected ? ink : surface, borderW: h.selected ? 3 : 1.5, opacity: h.selected ? 1 : 0.85, title: h.label, z: h.selected ? 4 : 2 });
+      const pin = createHomePin(h, !!homeLabels, onHomeClick);
+      pinsRef.current.push(pin);
+      keep(new kakao.maps.CustomOverlay({ position: ll(h.at), content: pin.el, xAnchor: 0, yAnchor: 0, zIndex: h.selected ? 6 : 2, clickable: !!onHomeClick }));
       add(h.at);
+    }
+
+    if (me) {
+      keep(new kakao.maps.CustomOverlay({ position: ll(me.at), content: createMeDot(), xAnchor: 0, yAnchor: 0, zIndex: 7 }));
+      add(me.at);
+    }
+
+    if (pending) {
+      keep(new kakao.maps.CustomOverlay({ position: ll(pending.at), content: createPendingPin(pending.label), xAnchor: 0, yAnchor: 0, zIndex: 8 }));
     }
 
     for (const t of trips ?? []) {
@@ -146,26 +189,28 @@ export default function KakaoMap({ center, homes, trips, checks, fitKey, onMapCl
     }
 
     if (!fitted.current || lastFit.current !== fitKey) {
-      if (bounds.length > 1) {
+      const pts = fitPoints ?? bounds;
+      if (pts.length > 1) {
         const b = new kakao.maps.LatLngBounds();
-        bounds.forEach((p) => b.extend(ll(p)));
+        pts.forEach((p) => b.extend(ll(p)));
         map.setBounds(b, 32, 32, 32, 32);
         if (map.getLevel() < 3) map.setLevel(3);
         fitted.current = true;
-      } else if (bounds.length === 1) {
-        map.setCenter(ll(bounds[0]));
+      } else if (pts.length === 1) {
+        map.setCenter(ll(pts[0]));
         map.setLevel(4);
         fitted.current = true;
       }
       lastFit.current = fitKey;
     }
+    labels();
   }
 
   useEffect(() => {
     draw();
     // draw는 ref만 읽는다 — 입력이 바뀔 때만 다시 그린다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center, homes, trips, checks, fitKey]);
+  }, [center, homes, trips, checks, fitKey, props.areas, props.me, props.pending, props.homeLabels, props.onHomeClick, props.fitPoints]);
 
   // 주소 찾기로 고른 자리로 옮긴다
   useEffect(() => {
@@ -173,7 +218,7 @@ export default function KakaoMap({ center, homes, trips, checks, fitKey, onMapCl
     const map = mapRef.current;
     if (!kakao || !map || !focus) return;
     map.setCenter(new kakao.maps.LatLng(focus.at[0], focus.at[1]));
-    map.setLevel(3);
+    map.setLevel(4);
   }, [focus]);
 
   return (
@@ -184,6 +229,7 @@ export default function KakaoMap({ center, homes, trips, checks, fitKey, onMapCl
       role="application"
       aria-label={ariaLabel}
       data-clickable={onMapClick ? 'true' : 'false'}
+      data-fill={height === '100%' ? 'true' : 'false'}
     />
   );
 }

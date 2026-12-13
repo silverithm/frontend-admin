@@ -3611,6 +3611,8 @@ export interface HomeLocationRow {
     elderlyId: number;
     name: string;
     address?: string | null;
+    /** 지도에 찍힌 자리의 주소(서버가 좌표로 찾아 줌, 옛 자리는 뒤에서 채움) — 없으면 null */
+    placeAddress?: string | null;
     latitude?: number | null;
     longitude?: number | null;
     source?: HomeLocationSource | null;

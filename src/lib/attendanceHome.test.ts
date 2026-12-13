@@ -103,3 +103,40 @@ test('거절 배지 — 어르신 댁만 새 문구, 나머지는 기존 문구'
   assert.equal(rejectedBadgeLabel('HOME', 'LOW_ACCURACY', scanResultLabel), '위치가 부정확');
   assert.equal(rejectedBadgeLabel(undefined, 'BAD_QR', scanResultLabel), '옛 QR 또는 잘못된 QR');
 });
+
+import {
+  homeAddressPlain, homeAddressText, kakaoMapLink, homeSetLine, homeSettingsSummary, homeSettingsDefaultOpen, importMissedNames,
+} from './attendanceHome.ts';
+
+test('주소 문구: 어르신 주소 → 지도 위치 → 주소 없음 순', () => {
+  assert.equal(homeAddressText({ address: ' 진주시 동진로 1 ', placeAddress: '경남 진주시 주약동 1' }), '진주시 동진로 1');
+  assert.equal(homeAddressText({ address: '', placeAddress: '경남 진주시 주약동 1' }), '지도 위치: 경남 진주시 주약동 1');
+  assert.equal(homeAddressText({ address: null, placeAddress: null }), '주소 없음');
+  assert.equal(homeAddressPlain({ address: null, placeAddress: '경남 진주시 주약동 1' }), '경남 진주시 주약동 1');
+  assert.equal(homeAddressPlain({}), '');
+});
+
+test('찾기는 지도 위치 주소도 본다', () => {
+  const rows = [{ name: '김순자', placeAddress: '경남 진주시 주약동 1', latitude: 1, longitude: 2 }, { name: '박말순' }];
+  assert.deepEqual(filterHomes(rows, '주약동', 'ALL').map((r) => r.name), ['김순자']);
+});
+
+test('카카오맵 링크는 이름을 인코딩한다', () => {
+  assert.equal(kakaoMapLink('김순자 댁', 35.18, 128.1), 'https://map.kakao.com/link/map/%EA%B9%80%EC%88%9C%EC%9E%90%20%EB%8C%81,35.18,128.1');
+});
+
+test('정한 방법 줄·설정 요약·기본 펼침', () => {
+  assert.equal(homeSetLine({ source: 'MAP', setBy: '김원장' }, '12/12 09:30'), '지도에서 정함 · 김원장 · 12/12 09:30');
+  assert.equal(homeSetLine({ source: null, setBy: null }, ''), '위치 있음');
+  assert.equal(homeSettingsSummary({ homeCheckOn: true, homeRadiusM: 100, homeRegisterOn: false }), '어르신 댁 출퇴근 켜짐 · 반경 100m · 댁 앞 등록 꺼짐');
+  assert.equal(homeSettingsDefaultOpen(true, null), false);
+  assert.equal(homeSettingsDefaultOpen(false, null), true);
+  assert.equal(homeSettingsDefaultOpen(true, '1'), true);
+  assert.equal(homeSettingsDefaultOpen(false, '0'), false);
+});
+
+test('엑셀 못 찾은 줄 이름', () => {
+  assert.deepEqual(importMissedNames([
+    { name: '김순자', result: 'OK' }, { name: '박말순', result: 'GEOCODE_FAILED' }, { name: '', result: 'NO_ELDER' }, { name: '이영희', result: 'ALREADY' },
+  ]), ['박말순']);
+});

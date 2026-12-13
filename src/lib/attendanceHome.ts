@@ -32,6 +32,8 @@ export function homeSourceVariant(source: string | null | undefined, hasLocation
 export interface HomeRowLike {
   name: string;
   address?: string | null;
+  /** 지도에 찍힌 자리의 주소(서버가 좌표로 찾아 준다) */
+  placeAddress?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 }
@@ -55,7 +57,7 @@ export function filterHomes<T extends HomeRowLike>(rows: readonly T[], query: st
     if (filter === 'HAS' && !hasHomeLocation(r)) return false;
     if (filter === 'NONE' && hasHomeLocation(r)) return false;
     if (!q) return true;
-    return r.name.includes(q) || (r.address ?? '').includes(q);
+    return r.name.includes(q) || (r.address ?? '').includes(q) || (r.placeAddress ?? '').includes(q);
   });
 }
 
@@ -137,4 +139,49 @@ export function sameSettings(
 /** 거절 줄 배지 — 어르신 댁에서 장소 밖이면 '어르신 댁에서 멂', 그 밖에는 기존 문구 */
 export function rejectedBadgeLabel(method: string | null | undefined, result: string, base: (r: string) => string): string {
   return method === 'HOME' && result === 'OUT_OF_RANGE' ? '어르신 댁에서 멂' : base(result);
+}
+
+/** 어르신 주소 → 지도 위치의 주소 순으로 한 줄. 둘 다 없으면 빈 문자열 (지도 말풍선·앱 목록에 그대로 쓴다) */
+export function homeAddressPlain(r: Pick<HomeRowLike, 'address' | 'placeAddress'>): string {
+  return (r.address ?? '').trim() || (r.placeAddress ?? '').trim();
+}
+
+/** 목록·고른 어르신 줄의 주소 문구 — 어르신 주소 → '지도 위치: …' → '주소 없음' */
+export function homeAddressText(r: Pick<HomeRowLike, 'address' | 'placeAddress'>): string {
+  const own = (r.address ?? '').trim();
+  if (own) return own;
+  const place = (r.placeAddress ?? '').trim();
+  return place ? `지도 위치: ${place}` : '주소 없음';
+}
+
+/** 카카오맵 새 창 주소 — 이름·좌표만 담는다 */
+export function kakaoMapLink(name: string, lat: number, lng: number): string {
+  return `https://map.kakao.com/link/map/${encodeURIComponent(name)},${lat},${lng}`;
+}
+
+/** 위치를 정한 방법·사람·시각 한 줄 (시각은 화면에서 보기 좋게 바꿔 넘긴다) */
+export function homeSetLine(r: { source?: string | null; setBy?: string | null }, when: string): string {
+  return [homeSourceLabel(r.source, true), r.setBy, when].filter(Boolean).join(' · ');
+}
+
+/** 설정 카드를 접었을 때 한 줄 요약 */
+export function homeSettingsSummary(s: { homeCheckOn: boolean; homeRadiusM: number; homeRegisterOn: boolean }): string {
+  return [
+    `어르신 댁 출퇴근 ${s.homeCheckOn ? '켜짐' : '꺼짐'}`,
+    `반경 ${s.homeRadiusM}m`,
+    `댁 앞 등록 ${s.homeRegisterOn ? '켜짐' : '꺼짐'}`,
+  ].join(' · ');
+}
+
+/** 설정 카드를 펼칠지 — 사용자가 고른 값(localStorage '1'/'0')이 먼저, 없으면 켜져 있을 때 접고 꺼져 있을 때 펼친다 */
+export function homeSettingsDefaultOpen(homeCheckOn: boolean, stored: string | null | undefined): boolean {
+  if (stored === '1') return true;
+  if (stored === '0') return false;
+  return !homeCheckOn;
+}
+
+/** 엑셀로 주소 넣은 뒤 못 찾은 줄의 이름들 (확인 필요 줄 — 이름 없음 제외) */
+export function importMissedNames(rows: readonly { name: string; result: string }[]): string[] {
+  const skip = new Set(['OK', 'ALREADY', 'DUPLICATE_ROW']);
+  return rows.filter((r) => !skip.has(r.result) && r.name.trim()).map((r) => r.name.trim());
 }
