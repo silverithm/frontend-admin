@@ -290,13 +290,14 @@ export const FieldNode = Node.create<FieldNodeOptions>({
           // 마우스로 눌러 들어오면 누른 자리에 커서, Tab 으로 들어오면 전체 선택 —
           // 값을 원본 숫자로 바꾸면 브라우저의 전체 선택이 풀려서, 그대로 두면 새 숫자가 뒤에 이어 붙는다
           let byMouse = false;
-          input.onmousedown = () => { byMouse = true; };
+          input.onmousedown = () => { byMouse = document.activeElement !== input; };
           input.onfocus = () => {
             input.value = a.value;
             if (!byMouse) input.select();
             byMouse = false;
           };
           input.onblur = () => {
+            byMouse = false;
             const cleaned = input.value.replace(/[^0-9.\-]/g, '');
             if (cleaned !== a.value) commit({ value: cleaned });
             else input.value = cleaned ? formatNumberDisplay(cleaned) : '';
