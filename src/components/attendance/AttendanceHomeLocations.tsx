@@ -97,8 +97,11 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
     [rows, selected],
   );
 
+  // 기관 이름 — 로그인 때 저장된 값, 없으면 '센터'
+  const orgName = useMemo(() => { try { return window.localStorage.getItem('companyName') || '센터'; } catch { return '센터'; } }, []);
+
   const center = site?.configured && site.latitude != null && site.longitude != null
-    ? { at: [site.latitude, site.longitude] as [number, number], radiusM: site.radiusM, label: site.addressLabel }
+    ? { at: [site.latitude, site.longitude] as [number, number], radiusM: site.radiusM, label: orgName }
     : null;
 
   const choose = (r: HomeLocationRow) => {

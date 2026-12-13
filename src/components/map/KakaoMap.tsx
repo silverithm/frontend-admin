@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react';
 import { toHexColor } from '@/lib/mapColor';
 import { loadKakaoSdk, kakaoKey, type Kakao } from './kakaoSdk';
 import styles from './TransportMap.module.css';
-import { applyHomeLabels, createHomePin, createMeDot, createPendingPin, type HomePin } from './homePin';
+import { applyHomeLabels, createCenterPin, createHomePin, createMeDot, createPendingPin, type HomePin } from './homePin';
 import type { LatLng, TransportMapProps } from './mapTypes';
 
 const DEFAULT_VIEW: LatLng = [36.5, 127.8];
@@ -60,6 +60,8 @@ export default function KakaoMap(props: TransportMapProps & { onFail: () => void
       },
       { w: host.clientWidth, h: host.clientHeight },
       !!propsRef.current.homeLabels,
+      propsRef.current.center?.at,
+      propsRef.current.center?.label || '센터',
     );
   }
 
@@ -132,7 +134,7 @@ export default function KakaoMap(props: TransportMapProps & { onFail: () => void
 
     if (center) {
       keep(new kakao.maps.Circle({ center: ll(center.at), radius: center.radiusM, strokeWeight: 2, strokeColor: accent, strokeOpacity: 0.9, fillColor: accent, fillOpacity: 0.08 }));
-      dot(center.at, { size: 7, fill: accent, border: surface, borderW: 2, title: center.label ? `센터 · ${center.label}` : '센터', z: 3 });
+      keep(new kakao.maps.CustomOverlay({ position: ll(center.at), content: createCenterPin(center.label || '센터'), xAnchor: 0, yAnchor: 0, zIndex: 5 }));
       add(center.at);
     }
 

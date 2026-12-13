@@ -10,7 +10,7 @@ import styles from './TransportMap.module.css';
 export type LegendItem = 'center' | 'home' | 'checkOk' | 'checkFail' | 'trip' | 'selectedHome';
 
 const LABEL: Record<LegendItem, string> = {
-  center: '센터',
+  center: '센터(기관)',
   home: '어르신 댁',
   selectedHome: '고른 어르신 댁',
   checkOk: '출퇴근 찍은 곳',

@@ -50,6 +50,22 @@ export function createHomePin(h: MapHome, labels: boolean, onClick?: (id: number
   return { id: h.id, at: h.at, el, width: estimateLabelWidth(name), selected: !!h.selected };
 }
 
+const BUILDING_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/>'
+  + '<path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>';
+
+/** 센터(기관) 핀 — 틸 바탕 흰 건물 아이콘(lucide Building2 모양) + 늘 보이는 이름. 어르신 댁의 작은 점과 확실히 다르게 */
+export function createCenterPin(label: string): HTMLElement {
+  const el = document.createElement('div');
+  el.className = styles.centerPin;
+  el.title = label;
+  const badge = span(styles.centerBadge);
+  badge.innerHTML = BUILDING_SVG;
+  el.appendChild(badge);
+  el.appendChild(span(styles.centerTag, label));
+  return el;
+}
+
 /** 저장 전 임시 핀 */
 export function createPendingPin(label: string): HTMLElement {
   const el = document.createElement('div');
@@ -74,6 +90,9 @@ export function applyHomeLabels(
   project: (at: LatLng) => { x: number; y: number } | null,
   view: { w: number; h: number },
   enabled: boolean,
+  /** 센터 핀 자리 — 그 위에는 알약을 놓지 않는다 */
+  centerAt?: LatLng | null,
+  centerLabel?: string,
 ): void {
   if (!enabled) return;
   const cands = [];
@@ -82,6 +101,16 @@ export function applyHomeLabels(
     try { pt = project(p.at); } catch { pt = null; }
     if (pt) cands.push({ id: p.id, x: pt.x, y: pt.y, width: p.width, selected: p.selected });
   }
-  const on = pickLabelIds(cands, { view });
-  for (const p of pins) p.el.dataset.label = on.has(p.id) ? 'on' : 'off';
+  let blocked;
+  if (centerAt) {
+    try {
+      const c = project(centerAt);
+      if (c) {
+        const half = Math.max(20, estimateLabelWidth(centerLabel || '센터') / 2);
+        blocked = [{ x0: c.x - half, x1: c.x + half, y0: c.y - 16, y1: c.y + 40 }];
+      }
+    } catch { /* 센터 자리를 못 구하면 그냥 둔다 */ }
+  }
+  const on = pickLabelIds(cands, { view, blocked });
+  for (const p of pins) p.el.dataset.label = on.get(p.id) ?? 'off';
 }

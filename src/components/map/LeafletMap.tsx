@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import styles from './TransportMap.module.css';
-import { applyHomeLabels, createHomePin, createMeDot, createPendingPin, type HomePin } from './homePin';
+import { applyHomeLabels, createCenterPin, createHomePin, createMeDot, createPendingPin, type HomePin } from './homePin';
 import { type LatLng, type TransportMapProps } from './mapTypes';
 
 export type { LatLng, MapTrip, MapHome, MapCheck, TransportMapProps } from './mapTypes';
@@ -34,6 +34,7 @@ export default function LeafletMap({
   const fitted = useRef(false);
   const pinsRef = useRef<HomePin[]>([]);
   const labelsOnRef = useRef(false);
+  const centerRef = useRef(center);
   const relabelRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
@@ -55,7 +56,7 @@ export default function LeafletMap({
       applyHomeLabels(pinsRef.current, (at) => {
         const pt = map.latLngToContainerPoint(at);
         return { x: pt.x, y: pt.y };
-      }, { w: size.x, h: size.y }, labelsOnRef.current);
+      }, { w: size.x, h: size.y }, labelsOnRef.current, centerRef.current?.at, centerRef.current?.label || '센터');
     };
     map.on('moveend zoomend resize', relabel);
     relabelRef.current = relabel;
@@ -83,6 +84,7 @@ export default function LeafletMap({
     layer.clearLayers();
     pinsRef.current = [];
     labelsOnRef.current = !!homeLabels;
+    centerRef.current = center;
 
     const accent = token(host, '--color-accent', '#0f766e');
     const danger = token(host, '--color-text-red', '#a50c25');
@@ -92,9 +94,7 @@ export default function LeafletMap({
 
     if (center) {
       L.circle(center.at, { radius: center.radiusM, color: accent, weight: 2, fillColor: accent, fillOpacity: 0.08, interactive: false }).addTo(layer);
-      L.circleMarker(center.at, { radius: 7, color: surface, weight: 2, fillColor: accent, fillOpacity: 1, bubblingMouseEvents: false })
-        .bindTooltip(center.label ? `센터 · ${center.label}` : '센터')
-        .addTo(layer);
+      L.marker(center.at, { icon: L.divIcon({ html: createCenterPin(center.label || '센터'), className: styles.leafletPin, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: 800 }).addTo(layer);
       add(center.at);
     }
 
