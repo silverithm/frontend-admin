@@ -73,7 +73,8 @@ export function AttendanceEditDialog({ target, onClose, onSaved, onNotification 
         checkInTime: periods[0]?.checkInTime ?? null,
         checkOutTime: periods[periods.length - 1]?.checkOutTime ?? null,
         periods,
-        note: note.trim() || undefined,
+        // 메모: 그대로 두면 서버가 유지하고, 있던 메모를 다 지우면 빈 문자열로 지운다
+        note: note.trim() || ((target.note ?? '').trim() ? '' : undefined),
       });
       onNotification(`${target.name}님의 기록을 고쳤어요`, 'success');
       onSaved();

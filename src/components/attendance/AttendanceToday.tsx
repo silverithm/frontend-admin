@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { VStack, HStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
@@ -8,70 +8,73 @@ import { Button } from '@astryxdesign/core/Button';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Table } from '@astryxdesign/core/Table';
 import { Icon } from '@astryxdesign/core/Icon';
-import { FiChevronLeft, FiChevronRight, FiEdit2, FiClock } from 'react-icons/fi';
+import { FiChevronLeft, FiChevronRight, FiEdit2, FiClock, FiCalendar } from 'react-icons/fi';
 
-import styles from './AttendanceHome.module.css';
+import styles from './AttendanceView.module.css';
 import { Loading } from '@/components/Loading';
 import { RefreshButton } from '@/components/ui/RefreshButton';
-import { StatRow, StatTile } from '@/components/StatTile';
 import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/AttendanceEditDialog';
+import { FilterTiles, PersonFilters } from '@/components/attendance/AttendanceViewParts';
 import { getAttendanceDaily, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
+import { seoulToday, shiftDate, weekdayOf, toHm, isTransportMethod, methodLabel, formatWorked, periodsText } from '@/lib/attendanceDisplay';
+import { attendanceRowKey, recordWho } from '@/lib/attendanceHome';
 import {
-  seoulToday, shiftDate, weekdayOf, toHm, distanceVerdict, methodLabel, isTransportMethod, scanResultLabel,
-  formatWorked, periodsText,
-} from '@/lib/attendanceDisplay';
-import { attendanceRowKey, attendanceWhereText, recordWho, rejectedWhereText, rejectedBadgeLabel } from '@/lib/attendanceHome';
+  attemptCountFor, canFillTime, dayCounts, dayStateOf, filterByState, groupRejected, matchPerson, rejectedTitle,
+  rowOfGroup, shortWhere, stateLabel, teamOptions, type DayFilter, type DayState,
+} from '@/lib/attendanceView';
 
 interface Props {
   onNotification: (message: string, type: 'success' | 'error' | 'info') => void;
 }
 
-/** rowKey — 표가 줄을 가르는 키(관리자 줄은 memberId가 없어 personId) */
-interface Row extends AttendanceDailyRow, Record<string, unknown> { rowKey: string }
-
-function TimeCell({ time, method, distanceM, place, elderName, radiusM }: { time?: string | null; method?: string | null; distanceM?: number | null; place?: string | null; elderName?: string | null; radiusM: number }) {
-  if (!time) return <Text type="supporting" color="disabled">-</Text>;
-  const where = attendanceWhereText(method, distanceM, place, radiusM, distanceVerdict, elderName);
+/** 출근·퇴근 칸 — 시간 + 짧은 장소 한 줄. 지난 날 퇴근을 안 찍었으면 '퇴근 안 찍음' */
+function TimeCell({ time, method, distanceM, place, elderName, radiusM, missing }: {
+  time?: string | null; method?: string | null; distanceM?: number | null; place?: string | null; elderName?: string | null; radiusM: number; missing?: boolean;
+}) {
+  if (!time) return missing ? <span className={styles.missingText}>퇴근 안 찍음</span> : <span className={styles.dash}>-</span>;
+  const where = shortWhere(method, distanceM, place, radiusM, elderName);
   return (
-    <VStack gap={0}>
-      <HStack gap={1} vAlign="center">
-        <Text weight="semibold">{toHm(time)}</Text>
-        {method === 'MANUAL' && <Badge variant="yellow" label="직접 입력" />}
-      </HStack>
-      {where && <Text type="supporting" color="secondary">{where}</Text>}
-      {isTransportMethod(method) && (
-        <Text type="supporting" color="secondary">송영 · {methodLabel(method)}</Text>
-      )}
-    </VStack>
+    <span className={styles.timeLine}>
+      <span className={styles.timeMain}>{toHm(time)}</span>
+      {method === 'MANUAL' && <Badge variant="yellow" label="직접 입력" />}
+      {where && <span className={styles.timeWhere} title={where.title}>{where.text}</span>}
+      {isTransportMethod(method) && <span className={styles.timeWhere}>송영 · {methodLabel(method)}</span>}
+    </span>
   );
 }
 
-/** 근무 시간 칸 — 합계, 그리고 하루에 두 번 이상 출퇴근했으면 구간("08:00~10:00 · 16:00~") */
+/** 근무 시간 칸 — 합계, 하루에 두 번 이상이면 구간 한 줄 */
 function WorkedCell({ r }: { r: AttendanceDailyRow }) {
   const periods = r.periods ?? [];
   const total = formatWorked(r.workedMinutes);
-  if (!total && periods.length <= 1) return <Text type="supporting" color="disabled">-</Text>;
+  if (!total && periods.length <= 1) return <span className={styles.dash}>-</span>;
   return (
-    <VStack gap={0}>
-      {total && <Text weight="semibold">{total}</Text>}
-      {periods.length > 1 && (
-        <Text type="supporting" color="secondary">{periods.length}번 · {periodsText(periods)}</Text>
-      )}
-    </VStack>
+    <div>
+      {total && <div className={styles.workedTotal}>{total}</div>}
+      {periods.length > 1 && <div className={styles.sub}>{periods.length}번 · {periodsText(periods)}</div>}
+    </div>
   );
 }
 
-/** 오늘 현황 — 누가 출근·퇴근했고 누가 아직인지, 거절된 시도까지 */
+const STATE_BADGE: Record<DayState, 'neutral' | 'green' | 'blue' | 'yellow' | 'orange'> = {
+  done: 'neutral', working: 'green', vacation: 'blue', none: 'yellow', missing: 'orange',
+};
+
+/** 하루 현황 — 누가 출근·퇴근했고 누가 아직인지, 인정 안 된 시도까지. 날짜는 지난 날도 볼 수 있다 */
 export function AttendanceToday({ onNotification }: Props) {
   const [date, setDate] = useState(() => seoulToday());
   const [data, setData] = useState<AttendanceDaily | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<EditTarget | null>(null);
+  const [filter, setFilter] = useState<DayFilter>('all');
+  const [query, setQuery] = useState('');
+  const [team, setTeam] = useState('');
+  const dateInput = useRef<HTMLInputElement>(null);
   const today = seoulToday();
+  const isPast = date < today;
 
   const load = useCallback(async () => {
     try {
@@ -94,48 +97,94 @@ export function AttendanceToday({ onNotification }: Props) {
     if (date === today) void load();
   }, 60000);
 
-  const rows = (data?.rows ?? []).map((r) => ({ ...r, rowKey: attendanceRowKey(r) })) as Row[];
+  const goDate = (d: string) => { setDate(d); setFilter('all'); };
 
+  const allRows = useMemo(() => data?.rows ?? [], [data]);
+  const teams = useMemo(() => teamOptions(allRows), [allRows]);
+  // 숫자 칸은 이름·팀으로 좁힌 사람들 기준
+  const scoped = useMemo(() => allRows.filter((r) => matchPerson(r, query, team)), [allRows, query, team]);
+  const counts = useMemo(() => dayCounts(date, today, scoped), [date, today, scoped]);
+  const rows = useMemo(() => filterByState(date, today, scoped, filter), [date, today, scoped, filter]);
+  const groups = useMemo(() => groupRejected(data?.rejected ?? []), [data]);
 
-  const nameCell = (r: Row) => (
-                        <VStack gap={0}>
-                          <HStack gap={2} vAlign="center" wrap="wrap">
-                            <Text weight="semibold">{r.name}</Text>
-                            {r.admin && <Badge variant="neutral" label="관리자" />}
-                            {r.vacation && <Badge variant="blue" label={r.vacation} />}
-                          </HStack>
-                          <Text type="supporting" color="secondary">
-                            {[r.position, r.team].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
-                          </Text>
-                        </VStack>
+  const openEdit = (r: AttendanceDailyRow) =>
+    setEditing({ ...recordWho(r), name: r.name, date, checkIn: r.checkInTime ?? null, checkOut: r.checkOutTime ?? null, periods: r.periods, note: r.note });
+
+  const nameCell = (r: AttendanceDailyRow) => (
+    <div>
+      <div className={styles.nameLine}>
+        <span className={styles.nameMain}>{r.name}</span>
+        {r.admin && <Badge variant="neutral" label="관리자" />}
+        {r.vacation && <Badge variant="blue" label={r.vacation} />}
+      </div>
+      <div className={styles.sub}>{[r.position, ...(r.teams && r.teams.length ? r.teams : [r.team])].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</div>
+    </div>
   );
-  const stateBadge = (r: Row) =>
-    r.checkOutTime ? <Badge variant="neutral" label="퇴근" />
-      : r.checkInTime ? <Badge variant="green" label="근무 중" />
-        : r.vacation ? <Badge variant="blue" label="휴가" />
-          : <Badge variant="yellow" label="아직" />;
-  const editButton = (r: Row) => (
-                      <Button
-                        label={`${r.name} 출퇴근 시간 고치기`}
-                        isIconOnly
-                        variant="ghost"
-                        size="sm"
-                        icon={<Icon icon={FiEdit2} size="sm" />}
-                        onClick={() => setEditing({ ...recordWho(r), name: r.name, date, checkIn: r.checkInTime ?? null, checkOut: r.checkOutTime ?? null, periods: r.periods, note: r.note })}
-                      />
+  const stateBadge = (r: AttendanceDailyRow) => {
+    const st = dayStateOf(date, today, r);
+    return <Badge variant={STATE_BADGE[st]} label={stateLabel(st, isPast, r.vacation)} />;
+  };
+  const actionButton = (r: AttendanceDailyRow) => dayStateOf(date, today, r) === 'missing' ? (
+    <Button label="고치기" aria-label={`${r.name} 퇴근 시간 고치기`} variant="secondary" size="sm" onClick={() => openEdit(r)} />
+  ) : (
+    <Button
+      label={`${r.name} 출퇴근 시간 고치기`}
+      isIconOnly
+      variant="ghost"
+      size="sm"
+      icon={<Icon icon={FiEdit2} size="sm" />}
+      onClick={() => openEdit(r)}
+    />
   );
+  const noteCell = (r: AttendanceDailyRow) => {
+    if (r.note) return <div className={styles.cellNote}>{r.note}</div>;
+    const n = attemptCountFor(r, groups);
+    if (n > 0 && !r.checkInTime) return <div className={`${styles.cellNote} ${styles.attemptNote}`}>인정 안 된 시도 {n}번</div>;
+    return <span className={styles.dash}>-</span>;
+  };
+  const inCell = (r: AttendanceDailyRow) => (
+    <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} place={r.checkInPlace} elderName={r.checkInElderName} radiusM={data?.radiusM ?? 100} />
+  );
+  const outCell = (r: AttendanceDailyRow) => (
+    <TimeCell
+      time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} elderName={r.checkOutElderName} radiusM={data?.radiusM ?? 100}
+      missing={dayStateOf(date, today, r) === 'missing'}
+    />
+  );
+
+  const pickDate = () => {
+    const el = dateInput.current;
+    if (!el) return;
+    try { el.showPicker(); } catch { el.click(); }
+  };
 
   return (
     <VStack gap={3}>
-      <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
-        <HStack gap={1} vAlign="center">
-          <Button label="이전 날" isIconOnly variant="ghost" size="sm" icon={<Icon icon={FiChevronLeft} size="sm" />} onClick={() => setDate(shiftDate(date, -1))} />
-          <Text type="body" weight="semibold" style={{ minWidth: 140, textAlign: 'center' }}>{date} ({weekdayOf(date)})</Text>
-          <Button label="다음 날" isIconOnly variant="ghost" size="sm" icon={<Icon icon={FiChevronRight} size="sm" />} onClick={() => setDate(shiftDate(date, 1))} isDisabled={date >= today} />
-          {date !== today && <Button label="오늘" variant="secondary" size="sm" onClick={() => setDate(today)} />}
-        </HStack>
-        <RefreshButton onRefresh={load} />
-      </HStack>
+      <div className={styles.bar}>
+        <div className={styles.barGroup}>
+          <Button label="이전 날" isIconOnly variant="ghost" size="sm" icon={<Icon icon={FiChevronLeft} size="sm" />} onClick={() => goDate(shiftDate(date, -1))} />
+          <Text type="body" weight="semibold" className={styles.dateText}>{date} ({weekdayOf(date)})</Text>
+          <Button label="다음 날" isIconOnly variant="ghost" size="sm" icon={<Icon icon={FiChevronRight} size="sm" />} onClick={() => goDate(shiftDate(date, 1))} isDisabled={date >= today} />
+          {date !== today && <Button label="오늘" variant="secondary" size="sm" onClick={() => goDate(today)} />}
+          <span className={styles.dateWrap}>
+            <Button label="날짜 고르기" variant="secondary" size="sm" icon={<Icon icon={FiCalendar} size="sm" />} onClick={pickDate} />
+            <input
+              ref={dateInput}
+              type="date"
+              className={styles.hiddenDate}
+              tabIndex={-1}
+              aria-hidden="true"
+              max={today}
+              value={date}
+              onChange={(e) => { if (e.target.value && e.target.value <= today) goDate(e.target.value); }}
+            />
+          </span>
+        </div>
+        <div className={styles.barTools}>
+          <PersonFilters query={query} onQuery={setQuery} team={team} onTeam={setTeam} teams={teams} />
+          <RefreshButton onRefresh={load} />
+        </div>
+      </div>
 
       {error && <Banner status="error" title="현황을 불러오지 못했어요" description={error} container="section" />}
 
@@ -143,111 +192,87 @@ export function AttendanceToday({ onNotification }: Props) {
         <Loading size="section" />
       ) : data ? (
         <>
-          <StatRow>
-            <StatTile value={data.counts.total} label="전체" />
-            <StatTile value={data.counts.checkedIn} label="출근" tone="success" />
-            <StatTile value={data.counts.checkedOut} label="퇴근" />
-            <StatTile value={data.counts.notYet} label="아직" tone="warning" />
-            <StatTile value={data.counts.onVacation} label="휴가" />
-          </StatRow>
+          <FilterTiles counts={counts} value={filter} onChange={setFilter} isPast={isPast} />
 
-          {rows.length === 0 ? (
+          {allRows.length === 0 ? (
             <EmptyState isCompact icon={<Icon icon={FiClock} size="lg" />} title="표시할 직원이 없어요" />
+          ) : rows.length === 0 ? (
+            <Card padding={0}><div className={styles.emptyBox}>이 조건에 맞는 직원이 없어요</div></Card>
           ) : (
             <Card padding={0}>
-              <div className={styles.todayTable}>
-              <Table
-                data={rows}
-                idKey="rowKey"
-                hasHover
-                columns={[
-                  {
-                    key: 'name',
-                    header: '직원',
-                    renderCell: nameCell,
-                  },
-                  {
-                    key: 'in',
-                    header: '출근',
-                    renderCell: (r: Row) => <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} place={r.checkInPlace} elderName={r.checkInElderName} radiusM={data.radiusM} />,
-                  },
-                  {
-                    key: 'out',
-                    header: '퇴근',
-                    renderCell: (r: Row) => <TimeCell time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} elderName={r.checkOutElderName} radiusM={data.radiusM} />,
-                  },
-                  {
-                    key: 'worked',
-                    header: '근무 시간',
-                    renderCell: (r: Row) => <WorkedCell r={r} />,
-                  },
-                  {
-                    key: 'state',
-                    header: '상태',
-                    renderCell: stateBadge,
-                  },
-                  {
-                    key: 'note',
-                    header: '메모',
-                    renderCell: (r: Row) => r.note ? <Text type="supporting" color="secondary" maxLines={2}>{r.note}</Text> : <Text type="supporting" color="disabled">-</Text>,
-                  },
-                  {
-                    key: 'edit',
-                    header: '',
-                    renderCell: editButton,
-                  },
-                ]}
-              />
+              <div className={styles.dayTableWrap}>
+                <table className={styles.dayTable}>
+                  <thead>
+                    <tr>
+                      <th scope="col">직원</th>
+                      <th scope="col">출근</th>
+                      <th scope="col">퇴근</th>
+                      <th scope="col">근무 시간</th>
+                      <th scope="col">상태</th>
+                      <th scope="col">메모</th>
+                      <th scope="col" aria-label="고치기" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={attendanceRowKey(r)} className={dayStateOf(date, today, r) === 'missing' ? styles.rowMissing : undefined}>
+                        <td className={styles.cellName}>{nameCell(r)}</td>
+                        <td>{inCell(r)}</td>
+                        <td>{outCell(r)}</td>
+                        <td><WorkedCell r={r} /></td>
+                        <td>{stateBadge(r)}</td>
+                        <td>{noteCell(r)}</td>
+                        <td className={styles.cellAct}>{actionButton(r)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
               {/* 좁은 화면 — 줄마다 쌓는 카드(옆으로 밀지 않아도 다 보인다) */}
-              <div className={styles.todayCards}>
+              <div className={styles.dayCards}>
                 {rows.map((r) => (
-                  <div key={r.rowKey} className={styles.todayCard}>
-                    <div className={styles.todayCardHead}>
+                  <div key={attendanceRowKey(r)} className={`${styles.dayCard} ${dayStateOf(date, today, r) === 'missing' ? styles.dayCardMissing : ''}`}>
+                    <div className={styles.dayCardHead}>
                       <div style={{ flex: 1, minWidth: 0 }}>{nameCell(r)}</div>
                       {stateBadge(r)}
-                      {editButton(r)}
+                      {actionButton(r)}
                     </div>
-                    <div className={styles.todayCardTimes}>
-                      <VStack gap={0}>
-                        <Text type="supporting" color="secondary">출근</Text>
-                        <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} place={r.checkInPlace} elderName={r.checkInElderName} radiusM={data.radiusM} />
-                      </VStack>
-                      <VStack gap={0}>
-                        <Text type="supporting" color="secondary">퇴근</Text>
-                        <TimeCell time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} elderName={r.checkOutElderName} radiusM={data.radiusM} />
-                      </VStack>
+                    <div className={styles.dayCardTimes}>
+                      <div><div className={styles.sub}>출근</div>{inCell(r)}</div>
+                      <div><div className={styles.sub}>퇴근</div>{outCell(r)}</div>
                     </div>
                     {(r.workedMinutes != null || (r.periods?.length ?? 0) > 1) && (
-                      <VStack gap={0}>
-                        <Text type="supporting" color="secondary">근무 시간</Text>
-                        <WorkedCell r={r} />
-                      </VStack>
+                      <div className={styles.workedInline}><span className={styles.sub}>근무 시간</span><WorkedCell r={r} /></div>
                     )}
-                    {r.note && <Text type="supporting" color="secondary" maxLines={2}>{r.note}</Text>}
+                    {(r.note || (attemptCountFor(r, groups) > 0 && !r.checkInTime)) && noteCell(r)}
                   </div>
                 ))}
               </div>
             </Card>
           )}
 
-          {data.rejected.length > 0 && (
+          {groups.length > 0 && (
             <Card padding={4}>
               <VStack gap={2}>
-                <Text type="body" weight="semibold">기록되지 않은 시도 {data.rejected.length}건</Text>
-                <Text type="supporting" color="secondary">장소 밖이거나 위치가 부정확해서 거절된 시도예요. 필요하면 위에서 시간을 직접 고칠 수 있어요.</Text>
-                <VStack gap={1}>
-                  {data.rejected.map((r, i) => (
-                    <HStack key={`${r.memberName}-${r.time}-${i}`} gap={2} vAlign="center" wrap="wrap">
-                      <Text type="supporting" color="secondary" style={{ minWidth: 44 }}>{toHm(r.time)}</Text>
-                      <Text weight="semibold">{r.memberName}</Text>
-                      <Badge variant="red" label={rejectedBadgeLabel(r.method, r.result, scanResultLabel)} />
-                      {rejectedWhereText(r.method, r.place, r.distanceM, r.elderName) && (
-                        <Text type="supporting" color="secondary">{rejectedWhereText(r.method, r.place, r.distanceM, r.elderName)}</Text>
-                      )}
-                    </HStack>
-                  ))}
-                </VStack>
+                <div className={styles.cardTitle}>
+                  <Text type="body" weight="semibold">{rejectedTitle(groups)}</Text>
+                  <Text type="supporting" color="secondary">장소 밖이거나 위치가 부정확해서 거절된 시도예요. 사람마다 한 줄로 묶었어요.</Text>
+                </div>
+                <div className={styles.attempts}>
+                  {groups.map((g) => {
+                    const target = rowOfGroup(g, allRows);
+                    return (
+                      <div key={g.key} className={styles.attemptRow}>
+                        <span className={styles.attemptWho}>{g.name}</span>
+                        <Badge variant="red" label={`${g.count}번`} />
+                        <span className={styles.attemptWhat}>{[g.timeText, g.reasonText].filter(Boolean).join(' · ')}</span>
+                        {target && canFillTime(g, allRows) ? (
+                          <Button label="시간 넣기" aria-label={`${g.name} 출퇴근 시간 넣기`} variant="secondary" size="sm" onClick={() => openEdit(target)} />
+                        ) : <span />}
+                      </div>
+                    );
+                  })}
+                </div>
               </VStack>
             </Card>
           )}
