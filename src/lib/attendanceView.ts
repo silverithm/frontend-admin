@@ -96,7 +96,32 @@ export function isMissingCheckout(
   date: string, today: string,
   periods: PeriodLike[] | null | undefined, checkIn: string | null | undefined, checkOut: string | null | undefined,
 ): boolean {
-  return date < today && hasCheckIn(periods, checkIn) && lastOutMissing(periods, checkIn, checkOut);
+  if (date >= today) return false;
+  if (periods && periods.length > 0) return anyPeriodOpen(periods);
+  return hasCheckIn(periods, checkIn) && lastOutMissing(periods, checkIn, checkOut);
+}
+
+/** 구간 중 출근만 있고 퇴근이 없는 것이 하나라도 있나 — 지난 날은 마지막이 아니어도 퇴근 누락이다(직접 고치기로만 생길 수 있다) */
+export function anyPeriodOpen(periods: PeriodLike[] | null | undefined): boolean {
+  return (periods ?? []).some((p) => !!toHm(p.in) && !toHm(p.out));
+}
+
+/** 퇴근 기록이 하나라도 있나 */
+export function hasCheckOut(periods: PeriodLike[] | null | undefined, checkOut: string | null | undefined): boolean {
+  if (periods && periods.length > 0) return periods.some((p) => !!toHm(p.out));
+  return !!toHm(checkOut);
+}
+
+/** 하루 근무 분 — 서버 값, 없으면 구간 분 합, 그것도 없으면 출근~퇴근 */
+export function dayMinutes(d: { workedMinutes?: number | null; periods?: PeriodLike[]; in?: string | null; out?: string | null }): number | null {
+  if (d.workedMinutes != null) return d.workedMinutes;
+  const list = d.periods && d.periods.length > 0 ? d.periods.map((p) => ({ i: toHm(p.in), o: toHm(p.out), m: p.minutes })) : [{ i: toHm(d.in), o: toHm(d.out), m: null as number | null | undefined }];
+  let sum = 0; let any = false;
+  for (const p of list) {
+    const v = p.m ?? (p.i && p.o ? minutesBetween(p.i, p.o) : null);
+    if (v != null) { sum += v; any = true; }
+  }
+  return any ? sum : null;
 }
 
 /** 상태 — 휴가(출근 없을 때) > 퇴근 안 찍음 > 근무 중 > 퇴근 > 아직(오늘)·기록 없음(지난 날) */
@@ -104,7 +129,7 @@ export type DayState = 'vacation' | 'missing' | 'working' | 'done' | 'none';
 
 export function dayStateOf(date: string, today: string, r: DayRowLike): DayState {
   const hasIn = hasCheckIn(r.periods, r.checkInTime);
-  if (!hasIn) return r.vacation ? 'vacation' : 'none';
+  if (!hasIn) return hasCheckOut(r.periods, r.checkOutTime) ? 'done' : r.vacation ? 'vacation' : 'none';
   if (isMissingCheckout(date, today, r.periods, r.checkInTime, r.checkOutTime)) return 'missing';
   if (lastOutMissing(r.periods, r.checkInTime, r.checkOutTime)) return 'working';
   return 'done';
@@ -283,7 +308,7 @@ export function canFillTime(g: RejectedGroup, rows: readonly DayRowLike[]): bool
 
 /** 한 사람의 거절 횟수 — 표 메모 칸에 '인정 안 된 시도 9번' */
 export function attemptCountFor(r: DayRowLike, groups: readonly RejectedGroup[]): number {
-  const g = groups.find((x) => (x.personId && x.personId === r.personId) || (!x.personId && x.name === r.name));
+  const g = groups.find((x) => (x.personId && r.personId ? x.personId === r.personId : x.name === r.name));
   return g?.count ?? 0;
 }
 
@@ -317,6 +342,7 @@ export function monthCell(d: MonthDayLike | null | undefined, date: string, toda
   const multi = (d.periods?.length ?? 0) > 1 ? d.periods!.length : 0;
   const top = toHm(d.in) || toHm(d.periods?.[0]?.in);
   const open = lastOutMissing(d.periods, d.in, d.out);
+  if (date < today && isMissingCheckout(date, today, d.periods, d.in, d.out)) return { kind: 'missing', top, bottom: '퇴근?', multi };
   if (open) {
     if (date < today) return { kind: 'missing', top, bottom: '퇴근?', multi };
     if (date === today) return { kind: 'working', top, bottom: '근무 중', multi };
@@ -347,9 +373,10 @@ export interface MemberSummary {
 export function memberSummary(m: MonthMemberLike, today: string): MemberSummary {
   let worked = 0, minutes = 0, missing = 0, vacation = 0, manual = 0;
   for (const [date, d] of Object.entries(m.days ?? {})) {
+    if (!d) continue;
     const hasIn = hasCheckIn(d.periods, d.in);
     if (hasIn || toHm(d.out)) worked++;
-    if (d.workedMinutes != null) minutes += d.workedMinutes;
+    minutes += dayMinutes(d) ?? 0;
     if (isMissingCheckout(date, today, d.periods, d.in, d.out)) missing++;
     if (d.vacation) vacation++;
     if (hasManual(d)) manual++;
@@ -392,7 +419,7 @@ export function personDayLines(m: MonthMemberLike, month: string, today: string)
       dayLabel: `${Number(date.slice(8, 10))} (${weekdayOf(date)})`,
       cell,
       rangesText,
-      total: formatWorked(d.workedMinutes),
+      total: formatWorked(dayMinutes(d)),
       manual: hasManual(d),
       note: (d.note ?? '').trim(),
       vacation: d.vacation ?? '',
@@ -494,10 +521,9 @@ export function buildDayRecordRows(month: string, members: readonly MonthMemberL
       periods.forEach((p, i) => {
         const pin = toHm(p.in);
         const pout = toHm(p.out);
-        const isLast = i === periods.length - 1;
         const marks: string[] = [];
         if (p.inMethod === 'MANUAL' || p.outMethod === 'MANUAL') marks.push('직접 입력');
-        if (isLast && date < today && pin && !pout) marks.push('퇴근 안 찍음');
+        if (date < today && pin && !pout) marks.push('퇴근 안 찍음');
         if (i === 0 && d.vacation) marks.push(d.vacation);
         const minutes = p.minutes ?? (pin && pout ? minutesBetween(pin, pout) : null);
         out.push([

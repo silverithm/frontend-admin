@@ -1,7 +1,7 @@
 'use client';
 
 /** 어르신 댁 위치 — 목록(이름·주소·상태 배지)과 지도. 목록에서 고른 뒤 지도를 누르거나 주소를 찾아 위치를 정한다. */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { VStack, HStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
@@ -46,6 +46,10 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
   const [filter, setFilter] = useState<HomeFilter>('ALL');
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  // 탭을 바꿔 떠난 뒤에 끝난 저장이 상태·알림을 건드리지 않게
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const notify: Props['onNotification'] = useCallback((m, t) => { if (alive.current) onNotification(m, t); }, [onNotification]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [focus, setFocus] = useState<{ at: [number, number] } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -105,6 +109,7 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
     : null;
 
   const choose = (r: HomeLocationRow) => {
+    if (busy) return; // 저장 중에 다른 어르신을 고르면 끝난 저장이 새 임시 핀을 지운다
     setPending(null);
     setSelected((cur) => (cur === r.elderlyId ? null : r.elderlyId));
     if (hasHomeLocation(r) && selected !== r.elderlyId) setFocus({ at: [r.latitude as number, r.longitude as number] });
@@ -112,11 +117,12 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
 
   // 지도의 점을 눌러 그 어르신을 고른다 — 목록에서 거른 탓에 줄이 안 보이면 거르기를 푼다
   const chooseOnMap = useCallback((id: number) => {
+    if (busy) return;
     setPending(null);
     setSelected(id);
     setFilter('ALL');
     setQuery('');
-  }, []);
+  }, [busy]);
 
   const place = useCallback(async (lat: number, lng: number) => {
     if (selected === null || busy || !current) return;
@@ -124,16 +130,16 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
     setBusy(true);
     try {
       await setHomeLocation(selected, Number(lat.toFixed(7)), Number(lng.toFixed(7)));
-      setPending(null);
-      setLastChange({ elderlyId: selected, name: current.name, prev });
-      onNotification(`${current.name} 댁 위치를 저장했어요`, 'success');
+      if (alive.current) { setPending(null); }
+      if (alive.current) setLastChange({ elderlyId: selected, name: current.name, prev });
+      notify(`${current.name} 댁 위치를 저장했어요`, 'success');
       await load();
     } catch (e) {
-      onNotification(e instanceof Error ? e.message : '댁 위치를 저장하지 못했어요', 'error');
+      notify(e instanceof Error ? e.message : '댁 위치를 저장하지 못했어요', 'error');
     } finally {
-      setBusy(false);
+      if (alive.current) setBusy(false);
     }
-  }, [selected, busy, current, load, onNotification]);
+  }, [selected, busy, current, load, notify]);
 
   const undo = async () => {
     if (!lastChange || busy) return;
@@ -142,13 +148,13 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
     try {
       if (change.prev) await setHomeLocation(change.elderlyId, change.prev.lat, change.prev.lng);
       else await deleteHomeLocation(change.elderlyId);
-      setLastChange(null);
-      onNotification(`${change.name} 댁 위치를 되돌렸어요`, 'success');
+      if (alive.current) setLastChange(null);
+      notify(`${change.name} 댁 위치를 되돌렸어요`, 'success');
       await load();
     } catch (e) {
-      onNotification(e instanceof Error ? e.message : '되돌리지 못했어요', 'error');
+      notify(e instanceof Error ? e.message : '되돌리지 못했어요', 'error');
     } finally {
-      setBusy(false);
+      if (alive.current) setBusy(false);
     }
   };
 
@@ -164,13 +170,13 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
     setBusy(true);
     try {
       await deleteHomeLocation(selected);
-      setLastChange(null);
-      onNotification('댁 위치를 지웠어요', 'success');
+      if (alive.current) setLastChange(null);
+      notify('댁 위치를 지웠어요', 'success');
       await load();
     } catch (e) {
-      onNotification(e instanceof Error ? e.message : '댁 위치를 지우지 못했어요', 'error');
+      notify(e instanceof Error ? e.message : '댁 위치를 지우지 못했어요', 'error');
     } finally {
-      setBusy(false);
+      if (alive.current) setBusy(false);
     }
   };
 
@@ -275,7 +281,7 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
                 onHomeClick={chooseOnMap}
                 pending={pending && current ? { at: [pending.lat, pending.lng], label: '여기로 정할까요?' } : null}
                 fitKey={`homes:${fitTick}`}
-                onMapClick={selected !== null ? (lat, lng) => setPending({ lat, lng }) : undefined}
+                onMapClick={selected !== null && !busy ? (lat, lng) => setPending({ lat, lng }) : undefined}
                 ariaLabel="어르신 댁 지도"
                 height="100%"
               />

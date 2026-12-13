@@ -95,5 +95,6 @@ export async function downloadAttendanceExcel(month: string, members: readonly M
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // 사파리·파이어폭스는 내려받기를 비동기로 시작한다 — 바로 해제하면 실패할 수 있어 늦춘다
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

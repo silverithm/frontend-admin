@@ -18,6 +18,7 @@ import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/A
 import { FilterTiles, PersonFilters } from '@/components/attendance/AttendanceViewParts';
 import { getAttendanceDaily, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
+import { useSeoulToday } from '@/lib/useSeoulToday';
 import { seoulToday, shiftDate, weekdayOf, toHm, isTransportMethod, methodLabel, formatWorked, periodsText } from '@/lib/attendanceDisplay';
 import { attendanceRowKey, recordWho } from '@/lib/attendanceHome';
 import {
@@ -73,20 +74,32 @@ export function AttendanceToday({ onNotification }: Props) {
   const [query, setQuery] = useState('');
   const [team, setTeam] = useState('');
   const dateInput = useRef<HTMLInputElement>(null);
-  const today = seoulToday();
+  const today = useSeoulToday();
+  const seq = useRef(0);
   const isPast = date < today;
 
   const load = useCallback(async () => {
+    const mine = ++seq.current;
     try {
       const d = await getAttendanceDaily(date);
+      if (mine !== seq.current) return; // 그사이 날짜를 바꿨다 — 늦게 온 옛 응답은 버린다
       setData(d);
       setError(null);
     } catch (e) {
+      if (mine !== seq.current) return;
       setError(e instanceof Error ? e.message : '현황을 불러오지 못했어요');
     } finally {
-      setLoading(false);
+      if (mine === seq.current) setLoading(false);
     }
   }, [date]);
+
+  // 오늘을 보던 중 자정이 지나면 새 오늘로 따라간다
+  const prevToday = useRef(today);
+  useEffect(() => {
+    const was = prevToday.current;
+    prevToday.current = today;
+    if (was !== today) setDate((d) => (d === was ? today : d));
+  }, [today]);
 
   useEffect(() => { setLoading(true); void load(); }, [load]);
   // 오늘을 보고 있는 동안만 1분마다 새로 불러온다
@@ -97,15 +110,17 @@ export function AttendanceToday({ onNotification }: Props) {
     if (date === today) void load();
   }, 60000);
 
+  // 새 날짜의 응답이 오기 전에는 이전 날짜 자료를 보이지 않는다(섞이면 다른 날에 고쳐 저장될 수 있다)
+  const shown = data && data.date === date ? data : null;
   const goDate = (d: string) => { setDate(d); setFilter('all'); };
 
-  const allRows = useMemo(() => data?.rows ?? [], [data]);
+  const allRows = useMemo(() => shown?.rows ?? [], [shown]);
   const teams = useMemo(() => teamOptions(allRows), [allRows]);
   // 숫자 칸은 이름·팀으로 좁힌 사람들 기준
   const scoped = useMemo(() => allRows.filter((r) => matchPerson(r, query, team)), [allRows, query, team]);
   const counts = useMemo(() => dayCounts(date, today, scoped), [date, today, scoped]);
   const rows = useMemo(() => filterByState(date, today, scoped, filter), [date, today, scoped, filter]);
-  const groups = useMemo(() => groupRejected(data?.rejected ?? []), [data]);
+  const groups = useMemo(() => groupRejected(shown?.rejected ?? []), [shown]);
 
   const openEdit = (r: AttendanceDailyRow) =>
     setEditing({ ...recordWho(r), name: r.name, date, checkIn: r.checkInTime ?? null, checkOut: r.checkOutTime ?? null, periods: r.periods, note: r.note });
@@ -143,11 +158,11 @@ export function AttendanceToday({ onNotification }: Props) {
     return <span className={styles.dash}>-</span>;
   };
   const inCell = (r: AttendanceDailyRow) => (
-    <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} place={r.checkInPlace} elderName={r.checkInElderName} radiusM={data?.radiusM ?? 100} />
+    <TimeCell time={r.checkInTime} method={r.checkInMethod} distanceM={r.checkInDistanceM} place={r.checkInPlace} elderName={r.checkInElderName} radiusM={shown?.radiusM ?? 100} />
   );
   const outCell = (r: AttendanceDailyRow) => (
     <TimeCell
-      time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} elderName={r.checkOutElderName} radiusM={data?.radiusM ?? 100}
+      time={r.checkOutTime} method={r.checkOutMethod} distanceM={r.checkOutDistanceM} place={r.checkOutPlace} elderName={r.checkOutElderName} radiusM={shown?.radiusM ?? 100}
       missing={dayStateOf(date, today, r) === 'missing'}
     />
   );
@@ -172,9 +187,9 @@ export function AttendanceToday({ onNotification }: Props) {
               ref={dateInput}
               type="date"
               className={styles.hiddenDate}
-              tabIndex={-1}
-              aria-hidden="true"
+              aria-label="날짜 고르기"
               max={today}
+              onClick={pickDate}
               value={date}
               onChange={(e) => { if (e.target.value && e.target.value <= today) goDate(e.target.value); }}
             />
@@ -188,9 +203,9 @@ export function AttendanceToday({ onNotification }: Props) {
 
       {error && <Banner status="error" title="현황을 불러오지 못했어요" description={error} container="section" />}
 
-      {loading && !data ? (
-        <Loading size="section" />
-      ) : data ? (
+      {!shown ? (
+        error ? null : <Loading size="section" />
+      ) : (
         <>
           <FilterTiles counts={counts} value={filter} onChange={setFilter} isPast={isPast} />
 
@@ -277,7 +292,7 @@ export function AttendanceToday({ onNotification }: Props) {
             </Card>
           )}
         </>
-      ) : null}
+      )}
 
       <AttendanceEditDialog target={editing} onClose={() => setEditing(null)} onSaved={() => void load()} onNotification={onNotification} />
     </VStack>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { VStack, HStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
@@ -17,8 +17,9 @@ import { AttendancePersonPanel } from '@/components/attendance/AttendancePersonP
 import { AttendanceViewPrintHost, type ViewPrintMode } from '@/components/attendance/AttendanceViewPrint';
 import { PersonFilters } from '@/components/attendance/AttendanceViewParts';
 import { getAttendanceMonthly, type AttendanceMonthly as MonthlyData, type AttendanceMonthlyMember } from '@/lib/apiService';
+import { useSeoulToday } from '@/lib/useSeoulToday';
 import { attendanceRowKey, elderNameOf, recordWho } from '@/lib/attendanceHome';
-import { monthDayKeys, shiftMonth, seoulMonth, seoulToday, weekdayOf, dayNumber, toHm, formatWorked, periodsText } from '@/lib/attendanceDisplay';
+import { monthDayKeys, shiftMonth, seoulMonth, weekdayOf, dayNumber, toHm, formatWorked, periodsText } from '@/lib/attendanceDisplay';
 import {
   attendeeCount, excelFileName, matchPerson, memberSummary, monthCell, teamOptions, type MonthCell, type PersonDayLine,
 } from '@/lib/attendanceView';
@@ -48,18 +49,24 @@ export function AttendanceMonthly({ orgName, onNotification }: Props) {
   const [team, setTeam] = useState('');
   const [panelKey, setPanelKey] = useState<string | null>(null);
   const [printMode, setPrintMode] = useState<ViewPrintMode | null>(null);
-  const thisMonth = seoulMonth();
-  const today = seoulToday();
+  const today = useSeoulToday();
+  const thisMonth = today.slice(0, 7);
+  const seq = useRef(0);
+  const [exporting, setExporting] = useState(false);
   const days = useMemo(() => monthDayKeys(month), [month]);
 
   const load = useCallback(async () => {
+    const mine = ++seq.current;
     try {
-      setData(await getAttendanceMonthly(month));
+      const d = await getAttendanceMonthly(month);
+      if (mine !== seq.current) return; // 그사이 달을 바꿨다 — 늦게 온 옛 응답은 버린다
+      setData(d);
       setError(null);
     } catch (e) {
+      if (mine !== seq.current) return;
       setError(e instanceof Error ? e.message : '기록을 불러오지 못했어요');
     } finally {
-      setLoading(false);
+      if (mine === seq.current) setLoading(false);
     }
   }, [month]);
 
@@ -67,7 +74,9 @@ export function AttendanceMonthly({ orgName, onNotification }: Props) {
   // 달을 바꾸면 열려 있던 사람 창은 닫는다(다른 달 기록이라 헷갈린다)
   useEffect(() => { setPanelKey(null); }, [month]);
 
-  const all = useMemo(() => data?.members ?? [], [data]);
+  // 다른 달의 자료는 새 응답이 올 때까지 보이지 않는다(섞이면 잘못된 인쇄·엑셀·고치기가 된다)
+  const shown = data && data.month === month ? data : null;
+  const all = useMemo(() => shown?.members ?? [], [shown]);
   const teams = useMemo(() => teamOptions(all), [all]);
   const members = useMemo(() => all.filter((m) => matchPerson(m, query, team)), [all, query, team]);
   const panelMember = panelKey ? all.find((m) => attendanceRowKey(m) === panelKey) ?? null : null;
@@ -78,11 +87,15 @@ export function AttendanceMonthly({ orgName, onNotification }: Props) {
   };
 
   const exportExcel = async (list: AttendanceMonthlyMember[], personName?: string) => {
+    if (exporting || !shown) return;
+    setExporting(true);
     try {
       const { downloadAttendanceExcel } = await import('@/lib/attendanceExcel');
       await downloadAttendanceExcel(month, list, today, excelFileName(orgName, month, personName));
     } catch (e) {
       onNotification(e instanceof Error ? e.message : '엑셀을 만들지 못했어요', 'error');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -99,8 +112,8 @@ export function AttendanceMonthly({ orgName, onNotification }: Props) {
         </div>
         <div className={styles.barTools}>
           <PersonFilters query={query} onQuery={setQuery} team={team} onTeam={setTeam} teams={teams} />
-          <Button label="인쇄" variant="secondary" size="sm" isDisabled={members.length === 0} onClick={() => setPrintMode('month')} />
-          <Button label="엑셀 받기" variant="primary" size="sm" isDisabled={members.length === 0} onClick={() => void exportExcel(members)} />
+          <Button label="인쇄" variant="secondary" size="sm" isDisabled={!shown || members.length === 0} onClick={() => setPrintMode('month')} />
+          <Button label="엑셀 받기" variant="primary" size="sm" isDisabled={!shown || members.length === 0 || exporting} onClick={() => void exportExcel(members)} />
           <RefreshButton onRefresh={load} />
         </div>
       </div>
@@ -116,8 +129,8 @@ export function AttendanceMonthly({ orgName, onNotification }: Props) {
 
       {error && <Banner status="error" title="기록을 불러오지 못했어요" description={error} container="section" />}
 
-      {loading && !data ? (
-        <Loading size="section" />
+      {!shown ? (
+        error ? null : <Loading size="section" />
       ) : all.length === 0 ? (
         <EmptyState isCompact icon={<Icon icon={FiCalendar} size="lg" />} title="이 달 기록이 없어요" description="직원이 QR을 찍으면 여기에 쌓여요" />
       ) : members.length === 0 ? (

@@ -83,7 +83,7 @@ export default function KakaoMap(props: TransportMapProps & { onFail: () => void
         kakao.maps.event.addListener(map, 'idle', labels);
         kakaoRef.current = kakao;
         mapRef.current = map;
-        ro = new ResizeObserver(() => map.relayout());
+        ro = new ResizeObserver(() => { map.relayout(); labels(); });
         ro.observe(host);
         draw();
       })

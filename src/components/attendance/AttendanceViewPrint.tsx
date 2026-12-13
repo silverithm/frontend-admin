@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { monthDayKeys, weekdayOf, formatWorked } from '@/lib/attendanceDisplay';
+import { attendanceRowKey } from '@/lib/attendanceHome';
 import {
   memberSummary, monthCell, personDayLines, teamText,
   type MonthMemberLike,
@@ -48,7 +49,7 @@ function MonthSheet({ orgName, month, today, members }: Pick<HostProps, 'orgName
           {members.map((m) => {
             const s = memberSummary(m, today);
             return (
-              <tr key={m.personId ?? m.name}>
+              <tr key={attendanceRowKey(m)}>
                 <th className="atv-name">{m.name}<span>{m.admin ? '관리자' : m.position}</span></th>
                 <td className="atv-n">{s.workedDays}</td>
                 <td className="atv-h">{formatWorked(s.workedMinutes) || '-'}</td>
@@ -109,7 +110,7 @@ function printCss(mode: ViewPrintMode): string {
 .atv-sub, .atv-legend { font-size: 8pt; color: #333; margin: 0 0 2mm; }
 .atv-sum { font-size: 10pt; margin: 0 0 3mm; }
 .atv-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-.atv-table th, .atv-table td { border: 0.2mm solid #999; text-align: center; padding: 0.4mm 0.3mm; line-height: 1.15; overflow: hidden; }
+.atv-table th, .atv-table td { border: 0.2mm solid #999; text-align: center; padding: 0.4mm 0.3mm; line-height: 1.15; overflow-wrap: anywhere; word-break: keep-all; }
 .atv-table thead { display: table-header-group; }
 .atv-table tr { break-inside: avoid; page-break-inside: avoid; }
 .atv-table thead th { background: #eee; font-weight: 700; }
@@ -117,8 +118,8 @@ function printCss(mode: ViewPrintMode): string {
 .atv-month .atv-name { width: 20mm; text-align: left; padding-left: 1mm; font-size: 7pt; }
 .atv-month .atv-name span { display: block; font-weight: 400; font-size: 5.5pt; color: #444; }
 .atv-month .atv-n { width: 7mm; font-weight: 700; }
-.atv-month .atv-h { width: 12mm; }
-.atv-month td { height: 8mm; }
+.atv-month .atv-h { width: 17mm; }
+.atv-month td { min-height: 8mm; height: 8mm; }
 .atv-month td i { font-style: normal; color: #555; }
 .atv-we { color: #b00020; }
 .atv-person .atv-table { font-size: 9pt; }
@@ -146,21 +147,35 @@ export function AttendanceViewPrintHost({ mode, onDone, ...rest }: HostProps) {
 
   useEffect(() => { setHost(document.body); }, []);
 
+  // 부모가 인라인 함수를 넘겨도 효과가 다시 돌아 print가 두 번 불리지 않게 ref에 담는다
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  const ready = !!host && !!mode && (mode === 'month' || !!rest.person);
+
   useEffect(() => {
-    if (!mode) return;
-    const finish = () => onDone();
+    if (!ready) return;
+    const finish = () => doneRef.current();
     window.addEventListener('afterprint', finish);
+    // afterprint가 안 오는 브라우저를 위한 대비 — 인쇄 화면이 끝나면 닫는다
+    const mql = window.matchMedia?.('print');
+    const onMql = (e: MediaQueryListEvent) => { if (!e.matches) finish(); };
+    mql?.addEventListener?.('change', onMql);
     let cancelled = false;
-    const frame = window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      const ready = document.fonts?.ready ?? Promise.resolve();
-      void ready.then(() => { if (!cancelled) window.print(); });
-    }));
+    let frame2 = 0;
+    const frame1 = window.requestAnimationFrame(() => {
+      frame2 = window.requestAnimationFrame(() => {
+        const fonts = document.fonts?.ready ?? Promise.resolve();
+        void fonts.then(() => { if (!cancelled) window.print(); });
+      });
+    });
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(frame1);
+      window.cancelAnimationFrame(frame2);
       window.removeEventListener('afterprint', finish);
+      mql?.removeEventListener?.('change', onMql);
     };
-  }, [mode, onDone]);
+  }, [ready, mode]);
 
   if (!host || !mode) return null;
   return createPortal(

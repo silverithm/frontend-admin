@@ -40,8 +40,10 @@ export default function AppMapClient() {
     const queued = w.__carevMapQueue ?? [];
     w.__carevMapQueue = [];
     w.carevMapShow = show;
-    // 준비되기 전에 받아 둔 것은 마지막 하나만 그리면 된다
-    if (queued.length > 0) show(queued[queued.length - 1]);
+    // 준비되기 전에 받아 둔 것은 뒤에서부터 읽어 처음 나오는 올바른 것 하나만 그리면 된다
+    for (let i = queued.length - 1; i >= 0; i--) {
+      if (parseAppMapPayload(queued[i])) { show(queued[i]); break; }
+    }
     post({ type: 'ready' });
     return () => {
       if (w.carevMapShow === show) w.carevMapShow = (p) => { (w.__carevMapQueue ??= []).push(p); };

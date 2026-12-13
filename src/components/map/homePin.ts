@@ -95,7 +95,12 @@ export function applyHomeLabels(
   centerLabel?: string,
   host?: HTMLElement | null,
 ): void {
-  if (!enabled) return;
+  if (!enabled) {
+    // 이름 알약을 껐으면 남아 있던 알약 상태와 '확대하면 보여요' 안내도 걷는다
+    for (const p of pins) p.el.dataset.label = 'off';
+    host?.querySelector<HTMLElement>(`.${styles.hiddenNote}`)?.remove();
+    return;
+  }
   const cands = [];
   for (const p of pins) {
     let pt: { x: number; y: number } | null = null;

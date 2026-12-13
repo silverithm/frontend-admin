@@ -37,13 +37,14 @@
   width: 140px;
 }
 
-/* 보이지 않는 날짜 입력 — '날짜 고르기' 단추가 달력을 연다 */
+/* 보이지 않는 날짜 입력 — 단추 위에 투명하게 덮는다(showPicker가 없는 사파리는 탭이 입력에 직접 닿아야 달력이 열린다) */
 .hiddenDate {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
-  pointer-events: none;
+  cursor: pointer;
 }
 
 .dateWrap {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import {
-  isMissingCheckout, dayStateOf, dayCounts, filterByState, matchPerson, teamOptions, stateLabel, filterLabel,
+  isMissingCheckout, dayMinutes, dayStateOf, dayCounts, filterByState, matchPerson, teamOptions, stateLabel, filterLabel,
   shortWhere, groupRejected, rejectedTitle, canFillTime, attemptCountFor, monthCell, attendeeCount, memberSummary,
   personDayLines, excelFileName, buildMonthMatrix, buildDayRecordRows, buildPersonTotalRows,
   type DayRowLike, type RejectedLike, type MonthMemberLike,
@@ -256,4 +256,28 @@ test('엑셀 워크북 — 시트 3개, 머리 줄 고정, 채움색, 숫자 칸
   const back = new ExcelJS.Workbook();
   await back.xlsx.load(buf);
   assert.equal(back.getWorksheet('하루 기록')!.rowCount, 7);
+});
+
+test('지난 날은 마지막이 아니어도 퇴근 없는 구간이 있으면 퇴근 안 찍음', () => {
+  const periods = [{ in: '08:00', out: null }, { in: '16:00', out: '18:00' }];
+  assert.equal(isMissingCheckout(PAST, TODAY, periods, '08:00', '18:00'), true);
+  assert.equal(isMissingCheckout(TODAY, TODAY, periods, '08:00', '18:00'), false, '오늘은 아니다');
+  assert.equal(monthCell({ in: '08:00', out: '18:00', periods }, PAST, TODAY).kind, 'missing');
+  const rows = buildDayRecordRows('2026-12', [{ name: 'a', days: { '2026-12-02': { periods } } }], TODAY);
+  assert.equal(rows[0][10], '퇴근 안 찍음');
+  assert.equal(rows[1][10], '');
+});
+
+test('출근 없이 퇴근만 있는 행은 퇴근으로, 분이 없으면 구간에서 계산', () => {
+  assert.equal(dayStateOf(PAST, TODAY, { name: 'x', checkOutTime: '18:00' }), 'done');
+  assert.equal(dayMinutes({ periods: [{ in: '08:00', out: '10:00' }, { in: '15:00', out: '16:30' }] }), 210);
+  assert.equal(dayMinutes({ in: '08:00', out: null }), null);
+  const s = memberSummary({ name: 'x', days: { '2026-12-01': { in: '08:00', out: '09:00' }, '2026-12-02': null as never } }, TODAY);
+  assert.equal(s.workedMinutes, 60);
+});
+
+test('시도 횟수 — rows에 personId가 없어도 이름으로 맞춘다', () => {
+  const g = groupRejected([attempt({ personId: '4' })]);
+  assert.equal(attemptCountFor({ name: '이수아' }, g), 1);
+  assert.equal(attemptCountFor({ name: '이수아', personId: '9' }, g), 0);
 });
