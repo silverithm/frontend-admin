@@ -31,9 +31,13 @@
 .carev-doc.v1 table { border-collapse: collapse; width: 100%; table-layout: auto; margin: .5em 0; }
 .carev-doc.v1 table:has([colwidth]) { table-layout: fixed; }
 .carev-doc.v1 th, .carev-doc.v1 td {
+  /* 표 칸은 anywhere 가 아니라 break-word — anywhere 는 열의 최소 폭을 글자 하나로 만들어 금액·수량 열이 '1080/0'처럼 꺾인다 */
+  overflow-wrap: break-word;
   /* 긴 글이 있는 표에서 좁은 열이 한 글자 폭까지 줄어 '102'가 '10 / 2'로 꺾이지 않게 — 숫자 세 자리가 들어가는 폭 */
   border: 1px solid #6b6b6b; padding: 5px 9px; vertical-align: top; position: relative; min-width: 3em; box-sizing: border-box;
 }
+/* 자동 폭 표에서 공백 없는 아주 긴 글(주소 등)이 표를 종이 밖으로 밀어내지 않게 — 칸 폭 상한. 열 폭을 직접 정한 표(colwidth)는 제외 */
+.carev-doc.v1 table:not(:has([colwidth])) th, .carev-doc.v1 table:not(:has([colwidth])) td { max-width: 30em; }
 .carev-doc.v1 th { background: #f1f1f1; font-weight: 700; text-align: center; vertical-align: middle; }
 .carev-doc.v1 td > p, .carev-doc.v1 th > p { margin: 0; min-height: 1.6em; }
 .carev-doc.v1 table[data-fit="content"] { width: auto; }
@@ -173,6 +177,7 @@
 .carev-grid-row { display: flex; gap: 2px; }
 .carev-grid-row button { width: 20px; height: 20px; border: 1px solid var(--cd-line-strong); background: #fff; border-radius: 2px; padding: 0; cursor: pointer; }
 .carev-grid-row button.on { background: var(--cd-accent-pale); border-color: var(--cd-accent); }
+.carev-grid-row button:focus-visible { outline: 2px solid var(--cd-accent); outline-offset: 1px; position: relative; z-index: 1; }
 .carev-grid-opt { display: flex; gap: 6px; align-items: center; font-size: 12px; margin-top: 8px; }
 
 /* 찾기 바 */

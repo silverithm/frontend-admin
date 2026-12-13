@@ -5,6 +5,7 @@ import type { ElderCareProfileInput } from '@/types/elderly';
 import { ALL_ROLE_FILTER, getStoredUserRole } from '@/lib/roleUtils';
 import { getMyChatUserId } from '@/lib/chatIdentity';
 import { createChatReadQueue } from '@/lib/chatReadQueue';
+import { clearAllBackups as clearDocBackups } from '@/lib/approvalDoc/docBackup';
 import {
     SigninResponseDTO,
     MemberSigninResponseDTO,
@@ -1136,6 +1137,7 @@ export async function deleteAdminUser(): Promise<string> {
         });
 
         // 탈퇴 성공 시 로컬 스토리지 정리
+        clearDocBackups();   // 쓰던 문서 백업도 이 브라우저에 남기지 않는다
         localStorage.removeItem('authToken');
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
@@ -1177,7 +1179,8 @@ export async function logout() {
     } catch (error) {
         console.warn('로그아웃 API 호출 중 오류:', error);
     } finally {
-        // 로컬 스토리지 정리
+        // 로컬 스토리지 정리 — 직접 로그아웃이면 쓰던 문서 백업도 지운다(공용 PC). 세션 만료로 풀린 경우(handleLogout)는 되살리려고 남긴다
+        clearDocBackups();
         localStorage.removeItem('authToken');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('tokenExpirationTime');
