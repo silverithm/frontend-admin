@@ -37,6 +37,8 @@ export interface DocEditorProps {
   protectHeaders?: boolean;
   /** 앱 웹뷰 — 키보드 위 고정 도구줄, 열 폭·줄 높이 끌기 끔 */
   embedded?: boolean;
+  /** 전체 화면 작업 공간 안 — 도구줄을 위에 붙이고 종이를 회색 바탕 가운데 둔다 */
+  workspace?: boolean;
   placeholder?: string;
   minHeight?: number;
   onChange?: (html: string) => void;
@@ -58,7 +60,7 @@ function todayText(): string {
 }
 
 export default function DocEditorImpl({
-  html, mode, orientation = 'portrait', protectHeaders = false, embedded = false, placeholder, minHeight = 420,
+  html, mode, orientation = 'portrait', protectHeaders = false, embedded = false, workspace = false, placeholder, minHeight = 420,
   onChange, onReady, onPickDate, onNotice,
 }: DocEditorProps) {
   const readOnly = mode === 'view';
@@ -236,7 +238,7 @@ export default function DocEditorImpl({
   const pageWidth = orientation === 'landscape' ? A4.landscape.width : A4.portrait.width;
   return (
     <div
-      className={`carev-doc-editor is-${mode}${embedded ? ' is-embedded' : ''}`}
+      className={`carev-doc-editor is-${mode}${embedded ? ' is-embedded' : ''}${workspace ? ' is-workspace' : ''}`}
       style={{ ['--carev-kb' as string]: `${kb}px`, ['--carev-page-w' as string]: `${pageWidth}px` }}
     >
       {!readOnly && (
@@ -253,7 +255,7 @@ export default function DocEditorImpl({
       {readOnly && findOpen && <FindBar editor={editor} withReplace={false} onClose={() => setFindOpen(null)} />}
       {notice && <div className="carev-doc-notice" role="status">{notice}</div>}
       <div className="carev-doc-main">
-        <div className="carev-doc-paper" ref={hostRef} style={{ minHeight }}>
+        <div className="carev-doc-paper" ref={hostRef} style={{ minHeight: workspace ? Math.max(minHeight, A4[orientation].height) : minHeight }}>
           <EditorContent editor={editor} />
           {guides.map((top, i) => (
             <div key={top} className="carev-a4-guide" style={{ top: top + A4.margin * 0 }} aria-hidden>

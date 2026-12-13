@@ -19,6 +19,8 @@ interface Props {
   /** 백업 키를 만드는 재료. 임시저장본이면 요청 id, 새 기안이면 양식 id */
   target: string;
   onChange: (html: string) => void;
+  /** 전체 화면 작업 공간 안에서 쓰는가 */
+  workspace?: boolean;
 }
 
 function readIds(): { company: string; user: string } {
@@ -27,7 +29,7 @@ function readIds(): { company: string; user: string } {
 }
 
 /** 기안 쓰기 — 양식 본문 위에서 채울 칸을 쓰고, 쓰던 내용은 브라우저에 자동 백업해 둔다 */
-export default function DocComposer({ html, templateHtml, orientation, protectHeaders, target, onChange }: Props) {
+export default function DocComposer({ html, templateHtml, orientation, protectHeaders, target, onChange, workspace = false }: Props) {
   const key = useMemo(() => { const ids = readIds(); return backupKey(ids.company, ids.user, target); }, [target]);
   const [restorable, setRestorable] = useState<{ html: string; savedAt: number } | null>(null);
 
@@ -77,6 +79,7 @@ export default function DocComposer({ html, templateHtml, orientation, protectHe
         orientation={orientation}
         protectHeaders={protectHeaders}
         minHeight={360}
+        workspace={workspace}
         onChange={handleChange}
       />
     </div>

@@ -38,7 +38,8 @@ import { Table, TableRow, TableCell, TableHeaderCell } from '@astryxdesign/core/
 import { useAlert } from './Alert';
 import { useConfirm } from './ConfirmDialog';
 import ApprovalRetentionSettings from './approval/ApprovalRetentionSettings';
-import DocTemplateBuilder, { type DocTemplateDraft } from './approval/doc/DocTemplateBuilder';
+import DocTemplateBuilder, { DocTemplateOptions, type DocTemplateDraft } from './approval/doc/DocTemplateBuilder';
+import DocWorkspace from './approval/doc/DocWorkspace';
 import DocViewer from './approval/doc/DocViewer';
 import { parseDocSchema, serializeDocSchema } from '@/lib/approvalDoc/docModel';
 import FormSchemaBuilder, { ExistingFormTemplateOption } from './approval/FormSchemaBuilder';
@@ -700,6 +701,150 @@ export default function ApprovalTemplateManager({
 
   const isUploadDisabled = isUploading || !uploadForm.name.trim() || (templateType !== 'form' && templateType !== 'doc' && !uploadForm.file && !editingTemplate);
 
+  const uploadContent = (
+            <LayoutContent>
+              <VStack gap={4}>
+                {/* 양식 유형 선택 */}
+                {templateType !== 'doc' && <VStack gap={2}>
+                  <Text type="label">양식 유형</Text>
+                  <SegmentedControl
+                    value={templateType}
+                    onChange={(value) => setTemplateType(value as 'file' | 'form' | 'hybrid')}
+                    label="양식 유형"
+                    layout="fill"
+                  >
+                    <SegmentedControlItem value="file" label="파일" />
+                    <SegmentedControlItem value="form" label="온라인 폼" />
+                    <SegmentedControlItem value="hybrid" label="혼합" />
+                  </SegmentedControl>
+                </VStack>}
+
+                {/* 양식명 (문서형은 위쪽 바에서 쓴다) */}
+                {templateType !== 'doc' && <TextInput
+                  label="양식명"
+                  isRequired
+                  value={uploadForm.name}
+                  onChange={(value) => setUploadForm(prev => ({ ...prev, name: value }))}
+                  placeholder="양식명을 입력하세요"
+                />}
+
+                {/* 설명 */}
+                <TextInput
+                  label="설명"
+                  value={uploadForm.description}
+                  onChange={(value) => setUploadForm(prev => ({ ...prev, description: value }))}
+                  placeholder="양식 설명을 입력하세요"
+                />
+
+                {/* 기안 대분류 — 결재 내역·양식 목록에서 이 분류로 묶어 볼 수 있다 */}
+                <VStack gap={2}>
+                  <Selector
+                    label="기안 대분류"
+                    placeholder="대분류를 선택하세요 (선택 안 하면 미분류)"
+                    value={categoryValue}
+                    options={[
+                      ...knownCategories.map((category) => ({ value: category, label: category })),
+                      { value: NEW_CATEGORY_VALUE, label: '+ 새 대분류 직접 입력' },
+                    ]}
+                    hasClear
+                    onChange={(value) => {
+                      setCategoryValue(value || '');
+                      if (value !== NEW_CATEGORY_VALUE) setCustomCategory('');
+                    }}
+                  />
+                  {categoryValue === NEW_CATEGORY_VALUE && (
+                    <TextInput
+                      label="새 대분류 이름"
+                      value={customCategory}
+                      onChange={setCustomCategory}
+                      placeholder="예: 회계, 시설, 안전"
+                    />
+                  )}
+                  <Text type="supporting" color="secondary">
+                    공문 · 교육 · 인사처럼 기안의 종류를 묶는 이름입니다. 결재 신청과 결재 내역에서 이 분류로 골라 볼 수 있어요.
+                  </Text>
+                </VStack>
+
+                {/* 기본 결재선 — 이 양식으로 기안하면 자동으로 채워진다 */}
+                <VStack gap={1}>
+                  <ApprovalLineSelector value={defaultLine} onChange={setDefaultLine} />
+                  <Text type="supporting" color="secondary">
+                    기본 결재선을 정해두면 이 양식으로 기안할 때 자동으로 채워집니다. 기안자가 문서마다 수정할 수 있어요.
+                  </Text>
+                </VStack>
+
+                {/* 열람 대상 — 이 양식으로 기안한 문서를 볼 수 있는 사람 */}
+                <ViewerSelector
+                  value={defaultViewers}
+                  onChange={setDefaultViewers}
+                  description="이 양식으로 기안한 문서를 볼 수 있는 직책·직원입니다. 기안자가 문서마다 조정할 수 있어요."
+                />
+
+                {/* 온라인 폼 빌더 */}
+                {(templateType === 'form' || templateType === 'hybrid') && (
+                  <VStack gap={2}>
+                    <Text type="label">온라인 폼 구성</Text>
+                    <FormSchemaBuilder
+                      initialSchema={formSchema}
+                      onSchemaChange={(schema) => setFormSchema(schema)}
+                      templateName={uploadForm.name}
+                      defaultApprovalLine={defaultLine}
+                      existingTemplates={existingFormTemplateOptions}
+                      excludeTemplateId={editingTemplate?.id}
+                    />
+                  </VStack>
+                )}
+
+                {/* 파일 업로드 */}
+                {templateType !== 'form' && templateType !== 'doc' && (
+                  <VStack gap={2}>
+                    <Text type="label">
+                      {templateType === 'file' ? '양식 파일 *' : '양식 파일 (선택)'}
+                    </Text>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      onChange={handleFileSelect}
+                      accept=".hwp,.hwpx,.doc,.docx,.pdf,.xls,.xlsx"
+                      style={{ display: 'none' }}
+                    />
+                    <div
+                      className="carev-upload-dropzone"
+                      onClick={() => fileInputRef.current?.click()}
+                      style={{
+                        width: '100%',
+                        padding: 'var(--spacing-6)',
+                        border: '2px dashed var(--color-border, var(--color-border))',
+                        borderRadius: 'var(--radius-inner)',
+                        textAlign: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {uploadForm.file ? (
+                        <HStack gap={3} hAlign="center" vAlign="center">
+                          <Icon icon={FiFileText} size="lg" color="accent" />
+                          <VStack gap={0.5}>
+                            <Text weight="semibold">{uploadForm.file.name}</Text>
+                            <Text type="supporting">{formatFileSize(uploadForm.file.size)}</Text>
+                          </VStack>
+                        </HStack>
+                      ) : (
+                        <VStack gap={1} hAlign="center">
+                          <FiUploadCloud size={32} style={{ color: 'var(--color-icon-disabled)' }} />
+                          <Text color="secondary">클릭하여 파일 선택</Text>
+                          <Text type="supporting">지원 형식: .hwp, .docx, .pdf, .xlsx</Text>
+                        </VStack>
+                      )}
+                    </div>
+                    {editingTemplate && !uploadForm.file && editingTemplate.fileName && (
+                      <Text type="supporting">현재 파일: {editingTemplate.fileName}</Text>
+                    )}
+                  </VStack>
+                )}
+              </VStack>
+            </LayoutContent>
+  );
+
   return (
     <>
       <AlertContainer />
@@ -1067,12 +1212,42 @@ export default function ApprovalTemplateManager({
         </Card>
       </VStack>
 
+      {/* 문서형 양식 만들기 — 전체 화면 작업 공간 */}
+      {showUploadModal && templateType === 'doc' && (
+        <DocWorkspace
+          label="문서형 양식 만들기"
+          dirty={!!(uploadForm.name.trim() || docDraft.docHtml.replace(/<[^>]*>/g, '').trim())}
+          onClose={closeModal}
+          panelLabel="양식 정보"
+          panel={<Layout content={uploadContent} />}
+          left={
+            <>
+              <input
+                className="carev-ws-title" aria-label="양식명" placeholder="양식명을 입력하세요"
+                value={uploadForm.name} maxLength={60}
+                onChange={(e) => setUploadForm((prev) => ({ ...prev, name: e.target.value }))}
+              />
+              <DocTemplateOptions value={docDraft} onChange={setDocDraft} />
+              <Badge variant="orange" label="시험용" />
+            </>
+          }
+          right={
+            <Button
+              label={editingTemplate ? '저장' : '등록'} variant="primary"
+              onClick={handleUpload} isLoading={isUploading} isDisabled={isUploadDisabled}
+            />
+          }
+        >
+          <DocTemplateBuilder value={docDraft} onChange={setDocDraft} workspace />
+        </DocWorkspace>
+      )}
+
       {/* 업로드 모달 */}
       <Dialog
-        isOpen={showUploadModal}
+        isOpen={showUploadModal && templateType !== 'doc'}
         onOpenChange={(open) => { if (!open) closeModal(); }}
         purpose="form"
-        width={templateType === 'file' ? 440 : templateType === 'doc' ? 1040 : 900}
+        width={templateType === 'file' ? 440 : 900}
       >
         <Layout
           header={
@@ -1081,164 +1256,7 @@ export default function ApprovalTemplateManager({
               onOpenChange={(open) => { if (!open) closeModal(); }}
             />
           }
-          content={
-            <LayoutContent>
-              <VStack gap={4}>
-                {/* 양식 유형 선택 */}
-                <VStack gap={2}>
-                  <Text type="label">양식 유형</Text>
-                  {templateType === 'doc' ? (
-                    <HStack gap={2} vAlign="center">
-                      <Text>문서형 양식</Text>
-                      <Badge variant="orange" label="시험용" />
-                    </HStack>
-                  ) : (
-                  <SegmentedControl
-                    value={templateType}
-                    onChange={(value) => setTemplateType(value as 'file' | 'form' | 'hybrid')}
-                    label="양식 유형"
-                    layout="fill"
-                  >
-                    <SegmentedControlItem value="file" label="파일" />
-                    <SegmentedControlItem value="form" label="온라인 폼" />
-                    <SegmentedControlItem value="hybrid" label="혼합" />
-                  </SegmentedControl>
-                  )}
-                </VStack>
-
-                {/* 양식명 */}
-                <TextInput
-                  label="양식명"
-                  isRequired
-                  value={uploadForm.name}
-                  onChange={(value) => setUploadForm(prev => ({ ...prev, name: value }))}
-                  placeholder="양식명을 입력하세요"
-                />
-
-                {/* 설명 */}
-                <TextInput
-                  label="설명"
-                  value={uploadForm.description}
-                  onChange={(value) => setUploadForm(prev => ({ ...prev, description: value }))}
-                  placeholder="양식 설명을 입력하세요"
-                />
-
-                {/* 문서형 빌더 — 한글·워드처럼 표와 글을 쓰고 채울 칸을 넣는다 */}
-                {templateType === 'doc' && (
-                  <VStack gap={2}>
-                    <Text type="label">문서 본문</Text>
-                    <DocTemplateBuilder value={docDraft} onChange={setDocDraft} />
-                  </VStack>
-                )}
-
-                {/* 기안 대분류 — 결재 내역·양식 목록에서 이 분류로 묶어 볼 수 있다 */}
-                <VStack gap={2}>
-                  <Selector
-                    label="기안 대분류"
-                    placeholder="대분류를 선택하세요 (선택 안 하면 미분류)"
-                    value={categoryValue}
-                    options={[
-                      ...knownCategories.map((category) => ({ value: category, label: category })),
-                      { value: NEW_CATEGORY_VALUE, label: '+ 새 대분류 직접 입력' },
-                    ]}
-                    hasClear
-                    onChange={(value) => {
-                      setCategoryValue(value || '');
-                      if (value !== NEW_CATEGORY_VALUE) setCustomCategory('');
-                    }}
-                  />
-                  {categoryValue === NEW_CATEGORY_VALUE && (
-                    <TextInput
-                      label="새 대분류 이름"
-                      value={customCategory}
-                      onChange={setCustomCategory}
-                      placeholder="예: 회계, 시설, 안전"
-                    />
-                  )}
-                  <Text type="supporting" color="secondary">
-                    공문 · 교육 · 인사처럼 기안의 종류를 묶는 이름입니다. 결재 신청과 결재 내역에서 이 분류로 골라 볼 수 있어요.
-                  </Text>
-                </VStack>
-
-                {/* 기본 결재선 — 이 양식으로 기안하면 자동으로 채워진다 */}
-                <VStack gap={1}>
-                  <ApprovalLineSelector value={defaultLine} onChange={setDefaultLine} />
-                  <Text type="supporting" color="secondary">
-                    기본 결재선을 정해두면 이 양식으로 기안할 때 자동으로 채워집니다. 기안자가 문서마다 수정할 수 있어요.
-                  </Text>
-                </VStack>
-
-                {/* 열람 대상 — 이 양식으로 기안한 문서를 볼 수 있는 사람 */}
-                <ViewerSelector
-                  value={defaultViewers}
-                  onChange={setDefaultViewers}
-                  description="이 양식으로 기안한 문서를 볼 수 있는 직책·직원입니다. 기안자가 문서마다 조정할 수 있어요."
-                />
-
-                {/* 온라인 폼 빌더 */}
-                {(templateType === 'form' || templateType === 'hybrid') && (
-                  <VStack gap={2}>
-                    <Text type="label">온라인 폼 구성</Text>
-                    <FormSchemaBuilder
-                      initialSchema={formSchema}
-                      onSchemaChange={(schema) => setFormSchema(schema)}
-                      templateName={uploadForm.name}
-                      defaultApprovalLine={defaultLine}
-                      existingTemplates={existingFormTemplateOptions}
-                      excludeTemplateId={editingTemplate?.id}
-                    />
-                  </VStack>
-                )}
-
-                {/* 파일 업로드 */}
-                {templateType !== 'form' && templateType !== 'doc' && (
-                  <VStack gap={2}>
-                    <Text type="label">
-                      {templateType === 'file' ? '양식 파일 *' : '양식 파일 (선택)'}
-                    </Text>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      onChange={handleFileSelect}
-                      accept=".hwp,.hwpx,.doc,.docx,.pdf,.xls,.xlsx"
-                      style={{ display: 'none' }}
-                    />
-                    <div
-                      className="carev-upload-dropzone"
-                      onClick={() => fileInputRef.current?.click()}
-                      style={{
-                        width: '100%',
-                        padding: 'var(--spacing-6)',
-                        border: '2px dashed var(--color-border, var(--color-border))',
-                        borderRadius: 'var(--radius-inner)',
-                        textAlign: 'center',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {uploadForm.file ? (
-                        <HStack gap={3} hAlign="center" vAlign="center">
-                          <Icon icon={FiFileText} size="lg" color="accent" />
-                          <VStack gap={0.5}>
-                            <Text weight="semibold">{uploadForm.file.name}</Text>
-                            <Text type="supporting">{formatFileSize(uploadForm.file.size)}</Text>
-                          </VStack>
-                        </HStack>
-                      ) : (
-                        <VStack gap={1} hAlign="center">
-                          <FiUploadCloud size={32} style={{ color: 'var(--color-icon-disabled)' }} />
-                          <Text color="secondary">클릭하여 파일 선택</Text>
-                          <Text type="supporting">지원 형식: .hwp, .docx, .pdf, .xlsx</Text>
-                        </VStack>
-                      )}
-                    </div>
-                    {editingTemplate && !uploadForm.file && editingTemplate.fileName && (
-                      <Text type="supporting">현재 파일: {editingTemplate.fileName}</Text>
-                    )}
-                  </VStack>
-                )}
-              </VStack>
-            </LayoutContent>
-          }
+          content={uploadContent}
           footer={
             <LayoutFooter hasDivider>
               <HStack gap={2} hAlign="between" vAlign="center">

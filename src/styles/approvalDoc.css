@@ -215,3 +215,52 @@
   .carev-doc.v1 { font-size: 11pt; }
   .carev-doc.v1 th, .carev-doc.v1 td { padding: 4px 8px; }
 }
+
+/* ───────────── 전체 화면 작업 공간 ───────────── */
+.carev-ws { font-family: var(--font-sans, 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif); position: fixed; inset: 0; z-index: 1200; display: flex; flex-direction: column; background: #e6e8ea; color: var(--cd-text); }
+.carev-ws-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: var(--cd-bg); border-bottom: 1px solid var(--cd-line); flex: 0 0 auto; }
+.carev-ws-left { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
+.carev-ws-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.carev-ws-title { font: inherit; font-size: 16px; font-weight: 600; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; min-width: 200px; flex: 1 1 260px; max-width: 420px; background: transparent; color: inherit; }
+.carev-ws-title:hover { border-color: var(--cd-line); }
+.carev-ws-title:focus { border-color: var(--cd-accent); outline: none; background: #fff; }
+.carev-ws-chip { font-size: 12px; color: var(--cd-mute); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.carev-ws-chip .carev-chip-btn { padding: 2px 8px; }
+.carev-ws-btn { height: 34px; padding: 0 14px; border: 1px solid var(--cd-line-strong); background: var(--cd-bg); border-radius: 8px; font-size: 13px; cursor: pointer; white-space: nowrap; color: var(--cd-text); }
+.carev-ws-btn:hover:not(:disabled) { background: var(--cd-muted-bg); }
+.carev-ws-btn:disabled { opacity: .45; cursor: default; }
+.carev-ws-btn.is-primary { background: var(--cd-accent); border-color: var(--cd-accent); color: #fff; }
+.carev-ws-btn.is-primary:hover:not(:disabled) { background: #0b5f58; }
+.carev-ws-btn.is-danger { color: var(--cd-danger); }
+.carev-ws-ask { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: #fdf3d9; border-bottom: 1px solid #ecd9a0; font-size: 13px; }
+.carev-ws-main { display: flex; flex: 1 1 auto; min-height: 0; }
+.carev-ws-scroll { flex: 1 1 auto; overflow: auto; min-width: 0; }
+.carev-ws-panel { flex: 0 0 340px; background: var(--cd-bg); border-left: 1px solid var(--cd-line); display: flex; flex-direction: column; min-height: 0; }
+.carev-ws-panel-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--cd-line); }
+.carev-ws-panel-body { overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+
+.carev-doc-editor.is-workspace .carev-toolbar-sticky { border: 0; border-bottom: 1px solid var(--cd-line); border-radius: 0; margin: 0; }
+.carev-doc-editor.is-workspace .carev-doc-main { justify-content: center; padding: 24px 16px 64px; }
+.carev-doc-editor.is-workspace .carev-doc-paper { flex: 0 1 var(--carev-page-w, 794px); border-radius: 2px; border-color: #d0d3d6; box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.08); padding: 57px 57px 80px; margin: 0; }
+.carev-doc-editor.is-workspace .carev-doc-notice { margin: 8px auto 0; max-width: var(--carev-page-w, 794px); }
+@media (max-width: 760px) {
+  .carev-ws-bar { padding: 6px 8px; gap: 6px; flex-wrap: wrap; }
+  .carev-ws-panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(340px, 100%); z-index: 3; box-shadow: -8px 0 24px rgba(0,0,0,.15); }
+  .carev-ws-main { position: relative; }
+  .carev-doc-editor.is-workspace .carev-doc-main { padding: 8px 6px 48px; }
+  .carev-doc-editor.is-workspace .carev-doc-paper { padding: 14px 12px; }
+}
+.carev-tb-lbl { font-size: 12px; margin-left: 4px; white-space: nowrap; }
+
+/* 채울 칸 — 쓰는 화면에서는 칸 폭을 채우는 입력처럼 */
+.carev-doc-editor.is-fill td > p > .carev-field:first-child:last-of-type { display: block; }
+.carev-doc-editor.is-fill td > p > .carev-field:first-child:last-of-type input[type="text"],
+.carev-doc-editor.is-fill td > p > .carev-field:first-child:last-of-type input[type="date"],
+.carev-doc-editor.is-fill td > p > .carev-field:first-child:last-of-type select { width: 100%; max-width: none; box-sizing: border-box; font-size: 14px; padding: 5px 8px; min-height: 30px; }
+.carev-field.is-calc[data-empty="true"]::after { content: '0'; color: var(--cd-mute); }
+.carev-field.is-calc { min-width: 4em; text-align: right; display: inline-block; font-variant-numeric: tabular-nums; }
+
+.carev-ws .carev-chip-btn { border: 1px solid var(--cd-line-strong); background: var(--cd-bg); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; color: var(--cd-text); }
+.carev-ws .carev-chip-btn.is-on { background: var(--cd-accent-pale); border-color: #A9CFCB; color: #005348; font-weight: 600; }
+.carev-ws .carev-doc-composer, .carev-ws .carev-doc-builder { min-height: 100%; }
+.carev-ws-btn.is-primary:disabled { background: #d9dde0; border-color: #d9dde0; color: #6b7280; opacity: 1; }

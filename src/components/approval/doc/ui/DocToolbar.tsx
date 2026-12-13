@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import {
   IconAlignCenter, IconAlignJustified, IconAlignLeft, IconAlignRight, IconArrowBackUp, IconArrowForwardUp,
-  IconBold, IconCalendarEvent, IconClearFormatting, IconForms, IconHighlight, IconIndentDecrease, IconIndentIncrease,
-  IconItalic, IconLineHeight, IconList, IconListNumbers, IconPageBreak, IconPalette, IconPhoto, IconSearch,
-  IconSeparatorHorizontal, IconStrikethrough, IconTable, IconUnderline,
+  IconBold, IconForms, IconHighlight, 
+  IconItalic, IconLineHeight, IconList, IconListNumbers, IconPalette, IconPhoto, 
+  IconStrikethrough, IconTable, IconUnderline,
 } from '@tabler/icons-react';
 import {
   FIELD_KEYS, FIELD_TYPE_LABEL, FONT_SIZES, HIGHLIGHT_COLORS, LINE_HEIGHTS, SYMBOLS, TEXT_COLORS, type FieldType,
@@ -26,7 +26,7 @@ export interface ToolbarProps {
   onToday: () => string;
 }
 
-type Pop = null | 'color' | 'hl' | 'table' | 'symbol' | 'field' | 'lh' | 'border' | 'cellcolor' | 'link';
+type Pop = null | 'more' | 'color' | 'hl' | 'table' | 'symbol' | 'field' | 'lh' | 'border' | 'cellcolor' | 'link';
 
 const newKey = () => `f_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -45,12 +45,12 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
   }, [editor]);
 
   const A = (name: string, attrs?: Record<string, unknown>) => editor.isActive(name, attrs);
-  const btn = (label: string, icon: React.ReactNode, run: () => unknown, active?: boolean, extra?: { disabled?: boolean; trigger?: boolean }) => (
+  const btn = (label: string, icon: React.ReactNode, run: () => unknown, active?: boolean, extra?: { disabled?: boolean; trigger?: boolean; text?: string }) => (
     <button
       type="button" className={`carev-tb${active ? ' is-on' : ''}`} title={label} aria-label={label} aria-pressed={active}
       disabled={extra?.disabled} data-popover-trigger={extra?.trigger ? '' : undefined}
       onMouseDown={(e) => e.preventDefault()} onClick={() => run()}
-    >{icon}</button>
+    >{icon}{extra?.text && <span className="carev-tb-lbl">{extra.text}</span>}</button>
   );
   const sep = <span className="carev-tb-sep" aria-hidden />;
   const sizeNow = parseInt(String(editor.getAttributes('textStyle').fontSize || '').replace('pt', ''), 10);
@@ -112,36 +112,42 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
         {sep}
         {btn('글머리 기호', <IconList size={sz} />, () => c().toggleBulletList().run(), A('bulletList'))}
         {btn('번호 목록', <IconListNumbers size={sz} />, () => c().toggleOrderedList().run(), A('orderedList'))}
-        {btn('내어쓰기 (Shift+Tab)', <IconIndentDecrease size={sz} />, () => c().indentLess().run())}
-        {btn('들여쓰기 (Tab)', <IconIndentIncrease size={sz} />, () => c().indentMore().run())}
         {sep}
         <span className="carev-tb-pos">
-          {btn('표 넣기', <IconTable size={sz} />, () => toggle('table'), tableOn, { trigger: true })}
+          {btn('표 넣기', <IconTable size={sz} />, () => toggle('table'), tableOn, { trigger: true, text: '표' })}
           <Popover open={pop === 'table'} onClose={close}>
             <TableGridPicker onPick={(r, cc, h) => { c().insertTable({ rows: r, cols: cc, withHeaderRow: h }).run(); close(); }} />
           </Popover>
         </span>
-        {btn('사진 넣기', <IconPhoto size={sz} />, onPickImage)}
+        {btn('사진 넣기', <IconPhoto size={sz} />, onPickImage, false, { text: '사진' })}
+        {sep}
         <span className="carev-tb-pos">
-          {btn('기호 넣기', <span className="carev-tb-text">※</span>, () => toggle('symbol'), false, { trigger: true })}
-          <Popover open={pop === 'symbol'} onClose={close}>
+          {btn('더 보기', <span className="carev-tb-text" aria-hidden>⋯</span>, () => toggle('more'), false, { trigger: true, text: '더 보기' })}
+          <Popover open={pop === 'more'} onClose={close} align="right">
+            <div className="carev-menu-title">넣기</div>
+            <button type="button" className="carev-menu-item" onClick={() => { c().insertContent(onToday()).run(); close(); }}>오늘 날짜</button>
+            <button type="button" className="carev-menu-item" onClick={() => { c().setHorizontalRule().run(); close(); }}>구분선</button>
+            <button type="button" className="carev-menu-item" onClick={() => { c().setPageBreak().run(); close(); }}>쪽 나누기</button>
+            <button type="button" className="carev-menu-item" onClick={() => setPop('symbol')}>기호 ※ …</button>
+            <div className="carev-menu-title">글 모양</div>
+            <button type="button" className="carev-menu-item" onClick={() => { c().indentLess().run(); close(); }}>내어쓰기 (Shift+Tab)</button>
+            <button type="button" className="carev-menu-item" onClick={() => { c().indentMore().run(); close(); }}>들여쓰기 (Tab)</button>
+            <button type="button" className="carev-menu-item" onClick={() => { c().unsetAllMarks().clearNodes().run(); close(); }}>서식 지우기</button>
+            <div className="carev-menu-title">찾기</div>
+            <button type="button" className="carev-menu-item" onClick={() => { onFind(false); close(); }}>찾기·바꾸기 (Ctrl+F)</button>
+          </Popover>
+          <Popover open={pop === 'symbol'} onClose={close} align="right">
             <div className="carev-menu-title">기호</div>
             <div className="carev-menu-swatches">
-              {SYMBOLS.map((s) => <button key={s} type="button" className="carev-sym" onClick={() => { c().insertContent(s).run(); close(); }}>{s}</button>)}
+              {SYMBOLS.map((sy) => <button key={sy} type="button" className="carev-sym" onClick={() => { c().insertContent(sy).run(); close(); }}>{sy}</button>)}
             </div>
           </Popover>
         </span>
-        {btn('오늘 날짜 넣기', <IconCalendarEvent size={sz} />, () => c().insertContent(onToday()).run())}
-        {btn('구분선', <IconSeparatorHorizontal size={sz} />, () => c().setHorizontalRule().run())}
-        {btn('쪽 나누기', <IconPageBreak size={sz} />, () => c().setPageBreak().run())}
-        {sep}
-        {btn('찾기·바꾸기 (Ctrl+F)', <IconSearch size={sz} />, () => onFind(false))}
-        {btn('서식 지우기', <IconClearFormatting size={sz} />, () => c().unsetAllMarks().clearNodes().run())}
         {mode === 'builder' && (
           <>
             {sep}
             <span className="carev-tb-pos">
-              {btn('채울 칸 넣기', <IconForms size={sz} />, () => toggle('field'), false, { trigger: true })}
+              {btn('채울 칸 넣기', <IconForms size={sz} />, () => toggle('field'), false, { trigger: true, text: '채울 칸' })}
               <Popover open={pop === 'field'} onClose={close}>
                 <div className="carev-menu-title">채울 칸 넣기</div>
                 {(Object.keys(FIELD_TYPE_LABEL) as FieldType[]).map((t) => (

@@ -40,6 +40,7 @@ import { ApprovalTemplate } from '@/types/approvalTemplate';
 import { useAlert } from './Alert';
 import { useConfirm } from './ConfirmDialog';
 import DocComposer, { clearDocBackup } from './approval/doc/DocComposer';
+import DocWorkspace from './approval/doc/DocWorkspace';
 import DocRevisionCompare from './approval/doc/DocRevisionCompare';
 import { buildDocFormData, extractFieldInfos, isDocFormData, parseDocSchema } from '@/lib/approvalDoc/docModel';
 import { firstMissingRequired } from '@/lib/approvalDoc/docCalc';
@@ -1403,9 +1404,108 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         )}
       </div>
 
+      {/* 문서형 작성 — 전체 화면 작업 공간 (양식을 고르면 작은 창 대신 이 화면이 열린다) */}
+      {showNewApproval && isDocTemplate && selectedDocSchema && (
+        <DocWorkspace
+          label={revisedFrom ? '반려 기안 고쳐 올리기' : editingDraftId ? '임시저장 이어쓰기' : '새 기안 작성'}
+          dirty={
+            (currentDocHtml !== selectedDocSchema.docHtml && currentDocHtml !== lastSavedDocHtml.current)
+            || (!editingDraftId && approvalForm.title.trim() !== '')
+          }
+          onClose={closeNewApprovalModal}
+          panelLabel="기안 정보"
+          left={
+            <>
+              <input
+                className="carev-ws-title" aria-label="제목" placeholder="제목을 입력하세요 (필수)"
+                value={approvalForm.title} maxLength={100}
+                onChange={(e) => setApprovalForm((prev) => ({ ...prev, title: e.target.value }))}
+              />
+              <span className="carev-ws-chip">{selectedTemplateInfo?.name}</span>
+              <Badge variant="orange" label="시험용" />
+            </>
+          }
+          right={
+            <>
+              <button type="button" className="carev-ws-btn" disabled={!approvalForm.templateId} onClick={() => setShowPreview(true)}>미리보기</button>
+              <button
+                type="button" className="carev-ws-btn"
+                disabled={isSavingDraft || isSubmitting || !approvalForm.templateId || !approvalForm.title.trim()}
+                onClick={handleSaveDraft}
+              >{isSavingDraft ? '저장 중…' : '임시저장'}</button>
+              <button
+                type="button" className="carev-ws-btn is-primary"
+                disabled={isSubmitting || !approvalForm.templateId || !approvalForm.title.trim() || approvalLine.length === 0}
+                title={approvalLine.length === 0 ? '양식에 결재선이 지정돼 있지 않아요' : undefined}
+                onClick={handleSubmitApproval}
+              >{isSubmitting ? '제출 중…' : '제출'}</button>
+            </>
+          }
+          panel={
+            <>
+              <div>
+                <Text type="label" weight="medium" color="primary">양식</Text>
+                <Text type="supporting" color="secondary">{selectedTemplateInfo?.name}</Text>
+                <button
+                  type="button" className="carev-ws-btn" style={{ marginTop: 6 }}
+                  onClick={() => { setApprovalForm((prev) => ({ ...prev, templateId: '' })); setFormData(null); setApprovalLine([]); }}
+                >다른 양식 고르기</button>
+              </div>
+              <div>
+                <Text type="label" weight="medium" color="primary">결재선 (양식에 지정됨)</Text>
+                {approvalLine.length === 0 ? (
+                  <Text type="supporting" color="secondary">지정된 결재선이 없어요. 관리자에게 양식의 결재선을 요청해 주세요.</Text>
+                ) : (
+                  <VStack gap={1}>
+                    {approvalLine.map((a, i) => (
+                      <HStack key={`${a.approverType}:${a.approverId}`} gap={1} vAlign="center">
+                        <MemberAvatar name={a.name} id={a.approverId} type={a.approverType} imageUrl={a.profileImageUrl} size={20} />
+                        <Text type="supporting" color="secondary">{`${i + 1}. ${a.name}${a.position ? ` (${a.position})` : ''}`}</Text>
+                      </HStack>
+                    ))}
+                  </VStack>
+                )}
+              </div>
+              {(selectedTemplateInfo?.defaultViewers?.length ?? 0) > 0 && (
+                <div>
+                  <Text type="label" weight="medium" color="primary">열람 대상 (양식에 지정됨)</Text>
+                  <Text type="supporting" color="secondary">
+                    {selectedTemplateInfo!.defaultViewers!.map((v) => (v.viewerType === 'POSITION' ? `${v.viewerName} 직책 전원` : v.viewerName)).join(', ')}
+                  </Text>
+                </div>
+              )}
+            </>
+          }
+        >
+          {revisedFrom && (
+            <div className="carev-doc-notice" role="status" style={{ margin: '8px auto', maxWidth: 794 }}>
+              <strong>반려된 기안을 고쳐 새로 올려요.</strong>{' '}
+              {revisedFrom.rejectReason
+                || revisedFrom.approvalLine?.find((step) => step.status === 'REJECTED')?.rejectReason
+                || '반려 사유가 기록되지 않았어요. 결재자에게 확인해 주세요.'}
+            </div>
+          )}
+          {docConflict && (
+            <div className="carev-doc-notice" role="alert" style={{ margin: '8px auto', maxWidth: 794 }}>
+              <strong>다른 곳에서 먼저 고쳤어요.</strong> 앱이나 다른 창에서 이 문서를 먼저 저장했어요. 지금 쓴 내용은 그대로 두었으니 복사해 둔 뒤, 문서를 다시 열어 주세요.
+            </div>
+          )}
+          <DocComposer
+            key={`doc:${approvalForm.templateId}`}
+            html={currentDocHtml}
+            templateHtml={selectedDocSchema.docHtml}
+            orientation={selectedDocSchema.orientation}
+            protectHeaders={selectedDocSchema.protectHeaders}
+            target={docBackupTarget}
+            onChange={(html) => setFormData(buildDocFormData(html))}
+            workspace
+          />
+        </DocWorkspace>
+      )}
+
       {/* 새 기안 작성 모달 */}
       <Dialog
-        isOpen={showNewApproval}
+        isOpen={showNewApproval && !(isDocTemplate && !!selectedDocSchema)}
         onOpenChange={(open) => { if (!open) closeNewApprovalModal(); }}
         purpose="form"
         width={isWideModal ? 'min(1180px, 92vw)' : 460}
@@ -1577,28 +1677,6 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                       approvalLine,
                     }}
                   />
-                )}
-
-                {isDocTemplate && selectedDocSchema && (
-                  /* 문서형(시험용): 표·글 위에서 채울 칸을 쓴다. 쓰던 내용은 브라우저에 자동 백업된다 */
-                  <VStack gap={2}>
-                    {docConflict && (
-                      <Banner
-                        status="warning"
-                        title="다른 곳에서 먼저 고쳤어요"
-                        description="앱이나 다른 창에서 이 문서를 먼저 저장했어요. 지금 쓴 내용은 그대로 두었으니 복사해 둔 뒤, 문서를 다시 열어 주세요."
-                      />
-                    )}
-                    <DocComposer
-                      key={`doc:${approvalForm.templateId}`}
-                      html={currentDocHtml}
-                      templateHtml={selectedDocSchema.docHtml}
-                      orientation={selectedDocSchema.orientation}
-                      protectHeaders={selectedDocSchema.protectHeaders}
-                      target={docBackupTarget}
-                      onChange={(html) => setFormData(buildDocFormData(html))}
-                    />
-                  </VStack>
                 )}
 
                 {selectedTemplateInfo?.templateType === 'hybrid' && selectedTemplateSchema && (
