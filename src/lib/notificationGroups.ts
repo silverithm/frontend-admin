@@ -7,13 +7,19 @@
 import type { MyNotification } from '@/lib/apiService';
 
 /** 카드의 '열기'가 가는 곳 — 셸(관리자·직원)마다 갈 수 있는 곳이 다르다 */
-export type NotificationTarget = 'chat' | 'work_task' | 'approval' | 'notice' | 'vacation' | 'schedule' | 'members' | 'meeting_minutes';
+/** approval_settings = 결재 설정 탭(대결 알림이 데려가는 곳) */
+export type NotificationTarget = 'chat' | 'work_task' | 'approval' | 'approval_settings' | 'notice' | 'vacation' | 'schedule' | 'members' | 'meeting_minutes';
 
 export function notificationTarget(n: Pick<MyNotification, 'type' | 'relatedEntityType'>): NotificationTarget | null {
   const type = n.type ?? '';
   if (type === 'CHAT') return 'chat';
   if (type === 'WORK_TASK') return 'work_task';
   if (type === 'APPROVAL') return 'approval';
+  // 결재 흐름 알림 — 미결재(approval_reminder)·공람(approval_circulation)은 결재 화면으로, 대결(approval_delegation)은 결재 설정으로.
+  // 서버가 소문자·대문자 어느 쪽으로 저장해도 같게 읽는다
+  const flowType = type.toLowerCase();
+  if (flowType === 'approval_delegation') return 'approval_settings';
+  if (flowType === 'approval_reminder' || flowType === 'approval_circulation') return 'approval';
   if (type === 'NOTICE') return 'notice';
   if (type.startsWith('VACATION')) return 'vacation';
   if (type.startsWith('MEMBER_JOIN')) return 'members';

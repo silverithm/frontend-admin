@@ -37,7 +37,8 @@ function iconOf(target: NotificationTarget | null): IconType {
   switch (target) {
     case 'chat': return FiMessageCircle;
     case 'work_task': return FiCheckSquare;
-    case 'approval': return FiFileText;
+    case 'approval':
+    case 'approval_settings': return FiFileText;
     case 'vacation':
     case 'schedule': return FiCalendar;
     case 'members': return FiUserPlus;

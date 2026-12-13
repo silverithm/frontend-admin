@@ -137,7 +137,7 @@ import { formatListDate, formatListDateTime } from "@/lib/formatDate";
 type MainTab = "dashboard" | "notice" | "chat" | "schedule" | "approval" | "work" | "attendance" | "members" | "plaza" | "voice" | "tools" | "library" | "lab";
 
 /** 알림 카드의 '열기'로 이 화면에서 갈 수 있는 곳 (업무진행도·채팅은 늘 열 수 있다) */
-const ADMIN_NOTIFICATION_TARGETS: NotificationTarget[] = ["approval", "notice", "vacation", "schedule", "members"];
+const ADMIN_NOTIFICATION_TARGETS: NotificationTarget[] = ["approval", "approval_settings", "notice", "vacation", "schedule", "members"];
 type ApprovalSubTab = "management" | "templates" | "submit" | "settings";
 // 배차관리는 편의기능 탭으로 옮겨져 더 이상 일정 서브탭이 아니다.
 type ScheduleMode = "schedule" | "annual";
@@ -169,6 +169,7 @@ export default function AdminPage() {
                 if (activeMainTab === "chat" && n.relatedEntityId != null) openChatRoom(n.relatedEntityId);
                 return;
             case "approval": setActiveMainTab("approval"); return;
+            case "approval_settings": setApprovalSubTab("settings"); setActiveMainTab("approval"); return;
             case "notice": setActiveMainTab("notice"); return;
             case "vacation": setActiveMainTab("work"); return;
             case "schedule": setActiveMainTab("schedule"); return;

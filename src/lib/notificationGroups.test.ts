@@ -34,6 +34,11 @@ test('지금 보고 있는 방의 채팅은 띄우지 않는다', () => {
 
 test('열기가 가는 곳 — 일정은 GENERAL + relatedEntityType schedule', () => {
   assert.equal(notificationTarget({ type: 'CHAT', relatedEntityType: 'chatRoom' }), 'chat');
+  // 결재 흐름 알림 — 대소문자 어느 쪽으로 와도 같다. 대결은 결재 설정, 나머지는 결재 화면
+  assert.equal(notificationTarget({ type: 'approval_reminder', relatedEntityType: null }), 'approval');
+  assert.equal(notificationTarget({ type: 'APPROVAL_CIRCULATION', relatedEntityType: null }), 'approval');
+  assert.equal(notificationTarget({ type: 'approval_delegation', relatedEntityType: null }), 'approval_settings');
+  assert.equal(notificationTarget({ type: 'APPROVAL', relatedEntityType: null }), 'approval');
   assert.equal(notificationTarget({ type: 'WORK_TASK', relatedEntityType: 'work_task' }), 'work_task');
   assert.equal(notificationTarget({ type: 'VACATION_SUBMITTED', relatedEntityType: 'vacation_request' }), 'vacation');
   assert.equal(notificationTarget({ type: 'MEMBER_JOIN_REQUESTED', relatedEntityType: null }), 'members');
