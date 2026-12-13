@@ -30,7 +30,6 @@ import { Text } from '@astryxdesign/core/Text';
 import PageHeader from './PageHeader';
 import { parseDefaultApprovalLine } from '@/lib/approvalLine';
 import { groupLine, roleText, toLinePayload } from '@/lib/approvalFlow';
-import ApprovalLineSelector from './approval/ApprovalLineSelector';
 import ApprovalFlowExtras from './approval/flow/ApprovalFlowExtras';
 import { ComposeLinksDialog } from './approval/flow/FlowDialogs';
 import { linkTitle } from '@/lib/approvalLinks';
@@ -111,8 +110,6 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   });
   const [formData, setFormData] = useState<Record<string, any> | null>(null);
   const [approvalLine, setApprovalLine] = useState<ApproverCandidate[]>([]);
-  /** 기안자가 이 문서의 결재선(합의·함께 결재)을 고치는 중인지 — 열지 않으면 지금과 똑같은 화면 */
-  const [editingLine, setEditingLine] = useState(false);
   const [showSignatureManager, setShowSignatureManager] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
@@ -692,7 +689,6 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     setApprovalForm({ templateId: '', title: '', file: null });
     setFormData(null);
     setApprovalLine([]);
-    setEditingLine(false);
     setEditingDraftId(null);
     setRevisedFrom(null);
     setComposeLinks([]);
@@ -1694,24 +1690,6 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                         </React.Fragment>
                       ))}
                     </HStack>
-                  </VStack>
-                )}
-
-                {/* 이 문서만 결재선 고치기 — 합의로 바꾸기·함께 결재. 쓰지 않으면 양식의 기본 결재선 그대로 */}
-                {approvalLine.length > 0 && (
-                  <VStack gap={2}>
-                    <HStack gap={2} vAlign="center" hAlign="between">
-                      <Text type="supporting" color="secondary">합의가 필요하거나 함께 결재할 사람이 있으면 이 문서만 고칠 수 있어요.</Text>
-                      <Button
-                        label={editingLine ? '결재선 접기' : '결재선 고치기'}
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setEditingLine((open) => !open)}
-                      />
-                    </HStack>
-                    {editingLine && (
-                      <ApprovalLineSelector value={approvalLine} onChange={setApprovalLine} isRequired />
-                    )}
                   </VStack>
                 )}
 
