@@ -17,10 +17,11 @@ const HEAD_FILL = 'FFE9F3F2';
 const THIN = { style: 'thin' as const, color: { argb: 'FFD4D4D4' } };
 const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN };
 
-type ExcelModule = typeof import('exceljs');
+/** exceljs 모듈에서 쓰는 것만 — 브라우저는 동적 import, 시험은 정적 import로 넘긴다 */
+interface ExcelLib { Workbook: new () => import('exceljs').Workbook }
 
 /** 워크북 만들기 — 노드(시험)·브라우저 모두 같은 코드 */
-export function buildAttendanceWorkbook(ExcelJS: ExcelModule['default'], month: string, members: readonly MonthMemberLike[], today: string) {
+export function buildAttendanceWorkbook(ExcelJS: ExcelLib, month: string, members: readonly MonthMemberLike[], today: string) {
   const wb = new ExcelJS.Workbook();
 
   // 1) 월별 표

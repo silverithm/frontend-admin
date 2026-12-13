@@ -207,7 +207,7 @@ test('엑셀 월별 표 — 머리·칸 글자·칸 종류', () => {
   assert.equal(r0.cells[9], '');
   assert.deepEqual(r0.kinds.slice(0, 4), ['normal', 'missing', 'vacation', 'empty']);
   const r1 = mx.rows[1];
-  assert.equal(r1.cells[1], '관리자');
+  assert.equal(r1.cells[1], '시설장', '직책이 있으면 직책');
   assert.equal(r1.cells[2], '사무팀, 요양팀');
   assert.equal(r1.kinds[0], 'manual');
   assert.equal(r1.cells[6 + 10], '08:02\n근무 중');
@@ -236,7 +236,7 @@ test('엑셀 하루 기록 — 구간마다 한 줄, 휴가만 있는 날도 한
 test('엑셀 사람별 합계', () => {
   assert.deepEqual(buildPersonTotalRows(members, TODAY), [
     ['권지우', '운전원', '지원팀', '3', '1000', '16시간 40분', '1', '1', '0'],
-    ['김도형', '관리자', '사무팀, 요양팀', '1', '678', '11시간 18분', '0', '0', '1'],
+    ['김도형', '시설장', '사무팀, 요양팀', '1', '678', '11시간 18분', '0', '0', '1'],
   ]);
 });
 

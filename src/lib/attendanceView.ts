@@ -412,6 +412,11 @@ export function excelFileName(orgName: string | null | undefined, month: string,
   return `${org}_${who}출퇴근_${month}.xlsx`;
 }
 
+/** 엑셀 직책 칸 — 직책이 있으면 그것, 직책 없는 관리자 계정은 '관리자' */
+export function positionText(m: { admin?: boolean; position?: string | null }): string {
+  return (m.position ?? '').trim() || (m.admin ? '관리자' : '');
+}
+
 export function teamText(x: { team?: string | null; teams?: string[] | null }): string {
   return teamsOf(x).join(', ');
 }
@@ -447,7 +452,7 @@ export function buildMonthMatrix(month: string, members: readonly MonthMemberLik
       kinds: cells.map((c) => c.kind),
       cells: [
         m.name,
-        m.admin ? '관리자' : (m.position ?? ''),
+        positionText(m),
         teamText(m),
         String(s.workedDays),
         formatWorked(s.workedMinutes),
@@ -477,7 +482,7 @@ export function buildDayRecordRows(month: string, members: readonly MonthMemberL
       const d = m.days?.[date];
       if (!d) continue;
       const dateText = `${date.slice(5)} (${weekdayOf(date)})`;
-      const who = [m.name, m.admin ? '관리자' : (m.position ?? ''), teamText(m)];
+      const who = [m.name, positionText(m), teamText(m)];
       const hasIn = hasCheckIn(d.periods, d.in);
       if (!hasIn && !toHm(d.out)) {
         if (d.vacation || (d.note ?? '').trim()) out.push([dateText, ...who, '', '', '', '', '', '', d.vacation ?? '', (d.note ?? '').trim()]);
@@ -512,6 +517,6 @@ export const PERSON_TOTAL_HEADER = ['직원', '직책', '팀', '일한 날', '�
 export function buildPersonTotalRows(members: readonly MonthMemberLike[], today: string): string[][] {
   return members.map((m) => {
     const s = memberSummary(m, today);
-    return [m.name, m.admin ? '관리자' : (m.position ?? ''), teamText(m), String(s.workedDays), String(s.workedMinutes), formatWorked(s.workedMinutes), String(s.missingDays), String(s.vacationDays), String(s.manualDays)];
+    return [m.name, positionText(m), teamText(m), String(s.workedDays), String(s.workedMinutes), formatWorked(s.workedMinutes), String(s.missingDays), String(s.vacationDays), String(s.manualDays)];
   });
 }
