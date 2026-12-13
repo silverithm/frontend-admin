@@ -22,6 +22,8 @@ declare global {
     __carevDocGetHtml?: () => string;
     __carevDocSetField?: (key: string, value: string) => void;
     __carevDocFind?: (text: string) => void;
+    /** 페이지가 준비되기 전에 앱이 보낸 init 들 */
+    __carevDocQueue?: InitPayload[];
   }
 }
 
@@ -34,13 +36,41 @@ export default function DocEditorEmbed() {
   const editorRef = useRef<Editor | null>(null);
   const changeTimer = useRef<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const lastInit = useRef<string>('');
+  /** 사용자가 실제로 고쳤는가 — 불러온 직후 정규화로 생기는 change 는 dirty:false */
+  const dirtyRef = useRef(false);
+  const loadedAt = useRef(0);
+
+  // 페이지 안 링크가 메인 프레임을 다른 주소로 옮기지 않게 — 바깥 링크는 새 창으로
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!a) return;
+      e.preventDefault();
+      if (/^https?:/i.test(a.href)) window.open(a.href, '_blank', 'noopener,noreferrer');
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
 
   const post = useCallback((msg: Record<string, unknown>) => {
     try { window.CarevDoc?.postMessage(JSON.stringify(msg)); } catch { /* 앱 밖에서 열었을 때 */ }
   }, []);
 
   useEffect(() => {
-    window.__carevDocInit = (p) => setInit(p);
+    const apply = (p: InitPayload) => {
+      // 같은 내용이 다시 오면(앱이 ready 뒤에 다시 보낸다) 편집 중인 내용을 덮지 않는다
+      const key = JSON.stringify(p);
+      if (key === lastInit.current) return;
+      lastInit.current = key;
+      dirtyRef.current = false;
+      setInit(p);
+    };
+    window.__carevDocInit = apply;
+    // 준비 전에 쌓인 대기열의 마지막 올바른 payload 를 적용
+    const queued = (window.__carevDocQueue ?? []).filter((q) => q && typeof q.html === 'string');
+    if (queued.length) apply(queued[queued.length - 1]);
+    window.__carevDocQueue = [];
     window.__carevDocGetHtml = () => editorRef.current?.getHTML() ?? '';
     window.__carevDocSetField = (key, value) => { editorRef.current?.commands.setFieldValue(key, value); };
     window.__carevDocFind = (text) => { editorRef.current?.commands.setFind(text); editorRef.current?.commands.findNext(); };
@@ -51,7 +81,7 @@ export default function DocEditorEmbed() {
   // 문서 높이를 앱에 알린다 (보기 모드에서 앱이 웹뷰 높이를 맞춘다)
   useEffect(() => {
     const el = wrapRef.current;
-    if (!el) return;
+    if (!el || !init || (init.mode !== 'view' && !init.readOnly)) return;
     let last = 0;
     const send = () => {
       const px = Math.ceil(el.getBoundingClientRect().height);
@@ -74,10 +104,12 @@ export default function DocEditorEmbed() {
         protectHeaders={!!init.protectHeaders}
         embedded={embedded}
         minHeight={readOnly ? 0 : 320}
-        onReady={(ed) => { editorRef.current = ed; }}
+        onReady={(ed) => { editorRef.current = ed; loadedAt.current = Date.now(); }}
         onChange={(html) => {
           if (changeTimer.current) window.clearTimeout(changeTimer.current);
-          changeTimer.current = window.setTimeout(() => post({ type: 'change', html, dirty: true }), 300);
+          // 불러온 직후 0.8초 안의 change 는 편집기가 본문을 다듬어 생긴 것 — 사용자가 고친 게 아니다
+          if (Date.now() - loadedAt.current > 800) dirtyRef.current = true;
+          changeTimer.current = window.setTimeout(() => post({ type: 'change', html, dirty: dirtyRef.current }), 300);
         }}
         onPickDate={(key, value) => {
           if (!window.CarevDoc) return false;
