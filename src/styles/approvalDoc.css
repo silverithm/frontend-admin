@@ -99,7 +99,7 @@
 
 /* 채울 칸 — 편집기 안 */
 .carev-field { display: inline-block; vertical-align: baseline; }
-.carev-field.is-chip { background: var(--cd-accent-pale); color: #005348; border: 1px solid #A9CFCB; border-radius: 999px; padding: 0 10px; font-size: 13px; cursor: pointer; }
+.carev-field.is-chip { background: var(--cd-accent-pale); color: #005348; border: 1px solid #A9CFCB; border-radius: 12px; line-height: 1.5; padding: 0 10px; font-size: 13px; cursor: pointer; }
 .carev-field.is-chip small { margin-left: 6px; opacity: .7; font-size: 11px; }
 .ProseMirror-selectednode.carev-field.is-chip { outline: 2px solid var(--cd-accent); }
 .carev-field input[type="text"], .carev-field input[type="date"], .carev-field select {
