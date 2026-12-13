@@ -16,7 +16,7 @@ export interface ApprovalTemplate {
   createdAt: string;
   updatedAt: string;
   formSchema?: FormSchema;
-  templateType: 'file' | 'form' | 'hybrid';
+  templateType: 'file' | 'form' | 'hybrid' | 'doc';
   /** 기본 결재선(JSON 문자열) — 이 양식으로 기안하면 자동으로 채워진다 */
   defaultApprovalLine?: string | null;
   /** 기본 열람 대상 — 이 양식으로 기안한 문서를 볼 수 있는 직책·개인 */

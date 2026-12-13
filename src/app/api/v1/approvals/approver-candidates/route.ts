@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendResponse = await fetch(
       `${BACKEND_URL}/api/v1/approvals/approver-candidates?companyId=${companyId}`,

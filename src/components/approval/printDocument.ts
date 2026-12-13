@@ -1,3 +1,52 @@
+import { pageRule, scaleColumnWidths } from '@/lib/approvalDoc/docPrintRules';
+
+/**
+ * 문서형(.carev-doc.v1) 본문의 인쇄 준비 — 시안 QA 에서 시험한 규칙.
+ * - 맨 윗줄이 전부 머리칸(th)인 표는 thead 로 올려 쪽이 넘어가도 머리줄이 다시 찍히게
+ * - 열 폭 합이 쪽보다 넓으면 비율(%)로 바꿔 오른쪽이 잘리지 않게
+ * - 용지 방향에 맞는 @page
+ */
+function prepareDocPrint(doc: Document) {
+  const body = doc.querySelector('.carev-doc.v1');
+  if (!body) return;
+  const landscape = doc.querySelector('[data-orientation="landscape"]') !== null;
+  body.querySelectorAll('table').forEach((table) => {
+    // 맨 위에서 이어지는 머리칸(th)만 있는 줄들을 thead 로 — 병합(rowspan)이 그 줄 밖으로 나가면 건너뛴다
+    if (!table.tHead) {
+      const lead: HTMLTableRowElement[] = [];
+      for (const r of Array.from(table.rows)) {
+        const cells = Array.from(r.cells);
+        if (cells.length && cells.every((c) => c.tagName === 'TH')) lead.push(r);
+        else break;
+      }
+      const spills = lead.some((r, i) => Array.from(r.cells).some((c) => (c as HTMLTableCellElement).rowSpan > lead.length - i));
+      if (lead.length && !spills) {
+        const head = doc.createElement('thead');
+        lead.forEach((r) => head.appendChild(r));
+        const anchor = table.tBodies[0] ?? null;
+        if (anchor) table.insertBefore(head, anchor);
+        else table.appendChild(head);
+      }
+    }
+    const cols = Array.from(table.querySelectorAll(':scope > colgroup > col, :scope > col')) as HTMLTableColElement[];
+    const rawW = (c: HTMLTableColElement) => c.style.width || c.getAttribute('width') || '';
+    if (cols.length && !cols.some((c) => rawW(c).includes('%'))) {
+      const widths = cols.map((c) => parseInt(rawW(c) || '0', 10) || 0);
+      const scaled = scaleColumnWidths(widths);
+      if (scaled) {
+        scaled.forEach((w, i) => { cols[i].style.width = w; });
+        (table as HTMLElement).style.tableLayout = 'fixed';
+        (table as HTMLElement).style.minWidth = '0';
+        cols.forEach((c) => { c.style.minWidth = ''; });
+        (table as HTMLElement).style.width = '100%';
+      }
+    }
+  });
+  const style = doc.createElement('style');
+  style.textContent = pageRule(landscape ? 'landscape' : 'portrait');
+  doc.head.appendChild(style);
+}
+
 /** 복제한 문서에 스타일시트가 붙기를 기다리는 시간 */
 const STYLE_WAIT_MS = 350;
 /** 그림(직인·서명)을 기다리는 한도 — 끝내 안 오면 그림 없이 찍는다 */
@@ -40,6 +89,7 @@ export function printDocumentElement(element: HTMLElement, title = '전자결재
     `<body style="background:#fff">${element.outerHTML}</body></html>`,
   );
   doc.close();
+  prepareDocPrint(doc);
 
   // 스타일시트 로드 대기 후 인쇄
   const print = () => {

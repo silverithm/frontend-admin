@@ -11,6 +11,7 @@ import { jsPDF } from 'jspdf';
 import * as htmlToImage from 'html-to-image';
 import { ApprovalRequest } from '@/types/approval';
 import { MAX_CHAT_FILE_SIZE } from '@/lib/chatAttachments';
+import { planSlices, type Band, type TableGeom } from '@/lib/approvalDoc/docPdfSlices';
 
 const OFFICIAL_DOC_SELECTOR = '.carev-doc-page';
 
@@ -92,6 +93,11 @@ export async function generateOfficialDocumentPdf(approval: ApprovalRequest, tar
   // 인쇄 버튼 등 화면 전용 요소는 문서에 포함하지 않는다 (carev-doc-noprint)
   // PNG는 A4 한 장에 수 MB가 나와 업로드 프록시(Vercel)의 요청 본문 한도(4.5MB)에
   // 걸린다 — 흰 배경 문서는 JPEG 고품질이면 수백 KB로 충분하다.
+  // 문서형 결재(표가 든 본문)는 줄이 쪽 사이에서 반으로 갈리지 않게 줄 경계에서 자른다
+  if (element.querySelector('.carev-doc.v1')) {
+    return generateDocTypePdf(approval, element);
+  }
+
   const restoreImages = await inlineCrossOriginImages(element);
   let dataUrl: string;
   try {
@@ -124,6 +130,97 @@ export async function generateOfficialDocumentPdf(approval: ApprovalRequest, tar
     pdf.addImage(dataUrl, 'JPEG', 0, position, imgWidth, imgHeight);
     heightLeft -= pageHeight;
   }
+
+  const blob = pdf.output('blob');
+  return new File([blob], buildDocumentFileName(approval, 'pdf'), { type: 'application/pdf' });
+}
+
+/** 문서형 결재 PDF — 화면 캡처를 줄 경계에서 자르고, 표가 이어지는 쪽에는 머리줄을 다시 그린다 */
+async function generateDocTypePdf(approval: ApprovalRequest, element: HTMLElement): Promise<File> {
+  const restoreImages = await inlineCrossOriginImages(element);
+  // 화면 전용 단추는 캡처에서 빠지므로, 줄 위치를 재는 동안에도 같이 접어 둬야 좌표가 어긋나지 않는다
+  const hidden = Array.from(element.querySelectorAll<HTMLElement>('.carev-doc-noprint')).map((el) => {
+    const prev = el.style.display;
+    el.style.display = 'none';
+    return () => { el.style.display = prev; };
+  });
+  let canvas: HTMLCanvasElement;
+  const landscape = element.querySelector('[data-orientation="landscape"]') !== null;
+  const wPx = element.scrollWidth;
+  const hPx = element.scrollHeight;
+  // 긴 문서에서 캔버스 한계를 넘으면 통째로 흰 쪽이 나온다 — 한계 안으로 해상도를 낮춘다
+  const ratio = Math.max(0.25, Math.min(2, MAX_CANVAS_SIDE / Math.max(wPx, hPx), Math.sqrt(MAX_CANVAS_AREA / (wPx * hPx))));
+  let measured: { rows: Band[]; tables: TableGeom[] } | null = null;
+  try {
+    const top0 = element.getBoundingClientRect().top;
+    const band = (el: Element): Band => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top - top0, bottom: r.bottom - top0 };
+    };
+    measured = {
+      rows: Array.from(element.querySelectorAll('.carev-doc.v1 tr')).map(band),
+      tables: Array.from(element.querySelectorAll('.carev-doc.v1 table')).map((t) => {
+        const tb = band(t);
+        // thead 가 없는 표(편집기 표)는 맨 위에서 이어지는 머리칸(th)만 있는 줄을 머리줄로 본다
+        const trs = Array.from((t as HTMLTableElement).rows);
+        const headRows: HTMLTableRowElement[] = [];
+        for (const r of trs) {
+          if (Array.from(r.cells).length && Array.from(r.cells).every((c) => c.tagName === 'TH')) headRows.push(r);
+          else break;
+        }
+        const spills = headRows.some((r, i) => Array.from(r.cells).some((c) => c.rowSpan === 0 || c.rowSpan > headRows.length - i));
+        const header = headRows.length && !spills && headRows.length < trs.length
+          ? { top: band(headRows[0]).top, bottom: band(headRows[headRows.length - 1]).bottom }
+          : null;
+        return { top: tb.top, bottom: tb.bottom, header };
+      }),
+    };
+    canvas = await htmlToImage.toCanvas(element, {
+      backgroundColor: '#ffffff',
+      pixelRatio: ratio,
+      width: element.scrollWidth,
+      height: element.scrollHeight,
+      filter: (node) => !(node instanceof HTMLElement && node.classList.contains('carev-doc-noprint')),
+    });
+  } finally {
+    hidden.forEach((f) => f());
+    restoreImages();
+  }
+
+  const pdf = new jsPDF(landscape ? 'l' : 'p', 'mm', 'a4');
+  const pageWmm = pdf.internal.pageSize.getWidth();
+  const pageHmm = pdf.internal.pageSize.getHeight();
+  const width = wPx;
+  const total = hPx;
+  const pageH = (width * pageHmm) / pageWmm;
+  const { rows, tables } = measured!;
+  const slices = planSlices(total, pageH, rows, tables);
+  const scale = canvas.width / width;
+
+  slices.forEach((slice, index) => {
+    const page = document.createElement('canvas');
+    page.width = canvas.width;
+    page.height = Math.round(pageH * scale);
+    const ctx = page.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, page.width, page.height);
+    let y = 0;
+    if (slice.header) {
+      const hy = Math.max(0, slice.header.top * scale);
+      const hh = Math.min((slice.header.bottom - slice.header.top) * scale, canvas.height - hy);
+      if (hh > 0) {
+        ctx.drawImage(canvas, 0, hy, canvas.width, hh, 0, 0, canvas.width, hh);
+        y = hh;
+      }
+    }
+    const sh = (slice.to - slice.from) * scale;
+    const sy = slice.from * scale;
+    const sHeight = Math.min(sh, canvas.height - sy);
+    if (sHeight > 0) ctx.drawImage(canvas, 0, sy, canvas.width, sHeight, 0, y, canvas.width, sHeight);
+    if (index > 0) pdf.addPage();
+    pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pageWmm, pageHmm);
+  });
 
   const blob = pdf.output('blob');
   return new File([blob], buildDocumentFileName(approval, 'pdf'), { type: 'application/pdf' });

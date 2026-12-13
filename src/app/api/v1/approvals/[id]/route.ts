@@ -32,6 +32,8 @@ export async function GET(
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
     forwardFlowHeader(request, backendHeaders);
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approvals/${id}`, {
       method: 'GET',
@@ -82,6 +84,8 @@ export async function PUT(
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
     forwardFlowHeader(request, backendHeaders);
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     // force=true: 관리자 직권 승인/반려 — 백엔드가 관리자 여부를 재검증한다
     const force = url.searchParams.get('force') === 'true';
@@ -139,6 +143,8 @@ export async function DELETE(
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
     forwardFlowHeader(request, backendHeaders);
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approvals/${id}`, {
       method: 'DELETE',
