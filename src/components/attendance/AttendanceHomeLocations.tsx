@@ -7,18 +7,14 @@ import { VStack, HStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Button } from '@astryxdesign/core/Button';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { SegmentedControl } from '@/components/ui/SlidingSegmentedControl';
 
 import { Loading } from '@/components/Loading';
 import { useConfirm } from '@/components/ConfirmDialog';
 import MapLegend from '@/components/map/MapLegend';
 import TransportMapLazy from '@/components/map/TransportMapLazy';
 import type { MapHome } from '@/components/map/mapTypes';
+import { HomeLocationList } from '@/components/attendance/HomeLocationList';
 import { AddressSearchBox } from '@/components/attendance/AddressSearchBox';
 import { ElderAddressImportDialog } from '@/components/attendance/ElderAddressImportDialog';
 import {
@@ -26,7 +22,8 @@ import {
   type HomeLocations, type HomeLocationRow, type AttendanceSite,
 } from '@/lib/apiService';
 import {
-  homeCountText, homeSourceLabel, homeSourceVariant, hasHomeLocation, filterHomes, geocodeResultText, type HomeFilter,
+  homeCountText, hasHomeLocation, filterHomes, geocodeResultText, homeAddressText, homeAddressPlain, homeSetLine, kakaoMapLink,
+  type HomeFilter,
 } from '@/lib/attendanceHome';
 import { formatListDateTime } from '@/lib/formatDate';
 import styles from './AttendanceHome.module.css';
@@ -35,11 +32,10 @@ interface Props {
   onNotification: (message: string, type: 'success' | 'error' | 'info') => void;
 }
 
-function whenText(r: HomeLocationRow): string {
-  if (!hasHomeLocation(r)) return r.address ? r.address : '주소도 위치도 없어요';
-  const by = [r.setBy, r.setAt ? formatListDateTime(r.setAt) : ''].filter(Boolean).join(' · ');
-  return [r.address, by].filter(Boolean).join(' · ') || '위치가 있어요';
-}
+/** 저장 뒤 '되돌리기'에 쓰는 이전 자리 */
+interface LastChange { elderlyId: number; name: string; prev: { lat: number; lng: number } | null }
+
+const UNDO_MS = 20_000;
 
 export function AttendanceHomeLocations({ onNotification }: Props) {
   const { confirm, ConfirmContainer } = useConfirm();
@@ -53,6 +49,10 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [focus, setFocus] = useState<{ at: [number, number] } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // 지도를 눌러 고른 자리 — '이 자리로 저장'을 눌러야 저장된다
+  const [pending, setPending] = useState<{ lat: number; lng: number } | null>(null);
+  const [fitTick, setFitTick] = useState(0);
+  const [lastChange, setLastChange] = useState<LastChange | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -71,6 +71,13 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
     return () => { alive = false; };
   }, []);
 
+  // '되돌리기'는 잠깐만 보인다
+  useEffect(() => {
+    if (!lastChange) return;
+    const t = window.setTimeout(() => setLastChange(null), UNDO_MS);
+    return () => window.clearTimeout(t);
+  }, [lastChange]);
+
   const rows = useMemo(() => data?.rows ?? [], [data]);
   const current = rows.find((r) => r.elderlyId === selected) ?? null;
   const shown = useMemo(() => filterHomes(rows, query, filter), [rows, query, filter]);
@@ -83,6 +90,8 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
       id: r.elderlyId,
       at: [r.latitude as number, r.longitude as number] as [number, number],
       label: `${r.name} 댁`,
+      name: r.name,
+      address: homeAddressPlain(r) || null,
       selected: r.elderlyId === selected,
     })),
     [rows, selected],
@@ -93,16 +102,28 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
     : null;
 
   const choose = (r: HomeLocationRow) => {
+    setPending(null);
     setSelected((cur) => (cur === r.elderlyId ? null : r.elderlyId));
     if (hasHomeLocation(r) && selected !== r.elderlyId) setFocus({ at: [r.latitude as number, r.longitude as number] });
   };
 
+  // 지도의 점을 눌러 그 어르신을 고른다 — 목록에서 거른 탓에 줄이 안 보이면 거르기를 푼다
+  const chooseOnMap = useCallback((id: number) => {
+    setPending(null);
+    setSelected(id);
+    setFilter('ALL');
+    setQuery('');
+  }, []);
+
   const place = useCallback(async (lat: number, lng: number) => {
-    if (selected === null || busy) return;
+    if (selected === null || busy || !current) return;
+    const prev = hasHomeLocation(current) ? { lat: current.latitude as number, lng: current.longitude as number } : null;
     setBusy(true);
     try {
       await setHomeLocation(selected, Number(lat.toFixed(7)), Number(lng.toFixed(7)));
-      onNotification(`${current?.name ?? '어르신'} 댁 위치를 저장했어요`, 'success');
+      setPending(null);
+      setLastChange({ elderlyId: selected, name: current.name, prev });
+      onNotification(`${current.name} 댁 위치를 저장했어요`, 'success');
       await load();
     } catch (e) {
       onNotification(e instanceof Error ? e.message : '댁 위치를 저장하지 못했어요', 'error');
@@ -110,6 +131,23 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
       setBusy(false);
     }
   }, [selected, busy, current, load, onNotification]);
+
+  const undo = async () => {
+    if (!lastChange || busy) return;
+    const change = lastChange;
+    setBusy(true);
+    try {
+      if (change.prev) await setHomeLocation(change.elderlyId, change.prev.lat, change.prev.lng);
+      else await deleteHomeLocation(change.elderlyId);
+      setLastChange(null);
+      onNotification(`${change.name} 댁 위치를 되돌렸어요`, 'success');
+      await load();
+    } catch (e) {
+      onNotification(e instanceof Error ? e.message : '되돌리지 못했어요', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const remove = async () => {
     if (selected === null || busy || !current) return;
@@ -123,6 +161,7 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
     setBusy(true);
     try {
       await deleteHomeLocation(selected);
+      setLastChange(null);
       onNotification('댁 위치를 지웠어요', 'success');
       await load();
     } catch (e) {
@@ -164,81 +203,102 @@ export function AttendanceHomeLocations({ onNotification }: Props) {
       </HStack>
 
       <div className={styles.homesGrid}>
-        <Card padding={0} height="100%">
-          <div className={styles.listCol}>
-            <div className={styles.listHead}>
-              {/* 찾기 칸은 줄을 꽉 채운다 */}
-              <TextInput
-                label="어르신 찾기"
-                isLabelHidden
-                placeholder="이름이나 주소로 찾기"
-                value={query}
-                onChange={setQuery}
-                
-              />
-              <SegmentedControl label="위치 상태" value={filter} onChange={(v) => v && setFilter(v as HomeFilter)}>
-                <SegmentedControlItem value="ALL" label="전체" />
-                <SegmentedControlItem value="NONE" label={`위치 없음 ${total - located}`} />
-                <SegmentedControlItem value="HAS" label={`위치 있음 ${located}`} />
-              </SegmentedControl>
-            </div>
-            {shown.length === 0 ? (
-              <div style={{ padding: 'var(--spacing-4)' }}>
-                <EmptyState isCompact title="맞는 어르신이 없어요" description="이름이나 위치 상태를 바꿔 보세요." />
-              </div>
-            ) : (
-              <div className={styles.listScroll}>
-                {shown.map((r) => {
-                  const has = hasHomeLocation(r);
-                  return (
-                    <button key={r.elderlyId} type="button" className={styles.homeRow} aria-pressed={selected === r.elderlyId} onClick={() => choose(r)}>
-                      <span className={styles.homeMain}>
-                        <Text type="label">{r.name}</Text>
-                        <Text type="supporting" color="secondary" maxLines={1}>{whenText(r)}</Text>
-                      </span>
-                      <Badge variant={homeSourceVariant(r.source, has)} label={homeSourceLabel(r.source, has)} />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </Card>
+        <HomeLocationList
+          rows={shown}
+          total={total}
+          located={located}
+          query={query}
+          onQuery={setQuery}
+          filter={filter}
+          onFilter={setFilter}
+          selected={selected}
+          onChoose={choose}
+        />
 
-        <Card padding={4}>
-          <VStack gap={3}>
-            <HStack hAlign="between" vAlign="center" gap={2}>
-              <Heading level={3}>{current ? `${current.name} 댁` : '지도'}</Heading>
-              {current && hasHomeLocation(current) && (
-                <Button label="위치 지우기" size="sm" variant="secondary" isDisabled={busy} onClick={remove} />
+        <Card padding={0} height="100%">
+          <div className={styles.mapCol}>
+            <div className={styles.mapHead}>
+              <HStack hAlign="between" vAlign="start" gap={2} wrap="wrap">
+                <VStack gap={0}>
+                  <Heading level={3}>{current ? `${current.name} 댁` : '지도'}</Heading>
+                  {current ? (
+                    <>
+                      <Text type="supporting" color="secondary">{homeAddressText(current)}</Text>
+                      {hasHomeLocation(current) && (
+                        <Text type="supporting" color="secondary">
+                          {homeSetLine(current, current.setAt ? formatListDateTime(current.setAt) : '')}
+                        </Text>
+                      )}
+                    </>
+                  ) : (
+                    <Text type="supporting" color="secondary">목록이나 지도의 점을 눌러 어르신을 골라 주세요.</Text>
+                  )}
+                </VStack>
+                {current && hasHomeLocation(current) && (
+                  <HStack gap={2} wrap="wrap">
+                    <Button
+                      label="카카오맵에서 보기"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => window.open(kakaoMapLink(current.name, current.latitude as number, current.longitude as number), '_blank', 'noopener,noreferrer')}
+                    />
+                    <Button label="위치 지우기" size="sm" variant="secondary" isDisabled={busy} onClick={remove} />
+                  </HStack>
+                )}
+              </HStack>
+              {current && (
+                <>
+                  <Text type="supporting" color="secondary">
+                    {hasHomeLocation(current) ? '지도를 누르면 다른 자리로 옮길 수 있어요.' : '지도를 누르거나 주소를 찾아 위치를 정해요.'}
+                  </Text>
+                  <AddressSearchBox
+                    key={selected}
+                    isDisabled={busy}
+                    onPick={(r) => {
+                      setFocus({ at: [r.latitude, r.longitude] });
+                      setPending({ lat: r.latitude, lng: r.longitude });
+                    }}
+                  />
+                </>
               )}
-            </HStack>
-            <Text type="supporting" color="secondary">
-              {current
-                ? hasHomeLocation(current) ? '지도에서 다른 자리를 누르면 위치가 바뀌어요.' : '지도에서 댁 자리를 누르거나 아래에서 주소를 찾아 주세요.'
-                : '목록에서 어르신을 먼저 골라 주세요.'}
-            </Text>
-            {current && (
-              <AddressSearchBox
-                key={selected}
-                isDisabled={busy}
-                onPick={(r) => {
-                  setFocus({ at: [r.latitude, r.longitude] });
-                  void place(r.latitude, r.longitude);
-                }}
+            </div>
+
+            <div className={styles.mapWrap}>
+              <TransportMapLazy
+                center={center}
+                focus={focus}
+                homes={mapHomes}
+                homeLabels
+                onHomeClick={chooseOnMap}
+                pending={pending && current ? { at: [pending.lat, pending.lng], label: '여기로 정할까요?' } : null}
+                fitKey={`homes:${fitTick}`}
+                onMapClick={selected !== null ? (lat, lng) => setPending({ lat, lng }) : undefined}
+                ariaLabel="어르신 댁 지도"
+                height="100%"
               />
-            )}
-            <TransportMapLazy
-              center={center}
-              focus={focus}
-              homes={mapHomes}
-              fitKey={`homes:${selected ?? 'none'}:${mapHomes.length}`}
-              onMapClick={selected !== null ? (lat, lng) => void place(lat, lng) : undefined}
-              ariaLabel="어르신 댁 지도"
-              height={420}
-            />
-            <MapLegend items={center ? ['center', 'home', 'selectedHome'] : ['home', 'selectedHome']} />
-          </VStack>
+              <div className={styles.mapTools}>
+                <Button label="전체 보기" size="sm" variant="secondary" onClick={() => setFitTick((n) => n + 1)} />
+              </div>
+              {lastChange && !pending && (
+                <div className={styles.undoBar} role="status">
+                  <Text type="label">{lastChange.name} 댁 위치를 저장했어요</Text>
+                  <Button label="되돌리기" size="sm" variant="secondary" isDisabled={busy} onClick={undo} />
+                </div>
+              )}
+              {pending && current && (
+                <div className={styles.pendingBar} role="group" aria-label="위치 저장 확인">
+                  <Text type="label">{current.name} 댁을 이 자리로 정할까요?</Text>
+                  <HStack gap={2}>
+                    <Button label="취소" size="sm" variant="secondary" isDisabled={busy} onClick={() => setPending(null)} />
+                    <Button label="이 자리로 저장" size="sm" variant="primary" isLoading={busy} onClick={() => void place(pending.lat, pending.lng)} />
+                  </HStack>
+                </div>
+              )}
+            </div>
+            <div className={styles.mapFoot}>
+              <MapLegend items={center ? ['center', 'home', 'selectedHome'] : ['home', 'selectedHome']} />
+            </div>
+          </div>
         </Card>
       </div>
       <ConfirmContainer />

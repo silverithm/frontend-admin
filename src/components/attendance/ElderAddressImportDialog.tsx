@@ -17,6 +17,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { FiDownload, FiUpload, FiFileText } from 'react-icons/fi';
 
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
+import { importMissedNames } from '@/lib/attendanceHome';
 import { importHomeAddresses, type HomeImportResultRow } from '@/lib/apiService';
 import {
   readImportFile, readImportRows, downloadImportTemplate, chunkRows, mergeImportResults, applySaved,
@@ -63,6 +64,8 @@ export function ElderAddressImportDialog({ isOpen, onClose, missingNames, onSave
 
   const close = () => {
     if (step === 'checking' || step === 'saving') return;
+    // 저장했으면 닫을 때 목록·지도를 한 번 더 새로 받는다(주소·지도 위치가 바로 보이게)
+    if (step === 'done') void onSaved();
     reset();
     onClose();
   };
@@ -138,6 +141,7 @@ export function ElderAddressImportDialog({ isOpen, onClose, missingNames, onSave
   // 확인 필요 = 저장도 건너뜀도 아닌 줄(이름 없음·동명이인·주소 없음·못 찾음·센터 주소)
   const needsLook = (r: HomeImportResultRow) => r.result !== 'OK' && r.result !== 'ALREADY' && r.result !== 'DUPLICATE_ROW';
   const shown = result ? (onlyProblems ? result.rows.filter(needsLook) : result.rows) : [];
+  const missed = result ? importMissedNames(result.rows) : [];
   const problems = result ? result.rows.filter(needsLook).length : 0;
 
   const dropZone = (
@@ -243,6 +247,14 @@ export function ElderAddressImportDialog({ isOpen, onClose, missingNames, onSave
                   }
                   container="section"
                 />
+                {step === 'done' && missed.length > 0 && (
+                  <Banner
+                    status="warning"
+                    title={`찾음 ${result.saved} · 못 찾음 ${missed.length}`}
+                    description={`못 찾은 분: ${missed.join(', ')}`}
+                    container="section"
+                  />
+                )}
                 <div className={styles.importOptions}>
                   {step !== 'done' && (
                     <CheckboxInput

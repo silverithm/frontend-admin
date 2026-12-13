@@ -47,12 +47,119 @@
   grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
   gap: var(--spacing-4);
   align-items: stretch;
+  /* 목록과 지도가 한 화면에 들어오게 — 화면 높이에 맞추되 너무 작거나 크지 않게 */
+  height: clamp(440px, calc(100dvh - 340px), 760px);
 }
 
 @media (max-width: 900px) {
   .homesGrid {
     grid-template-columns: minmax(0, 1fr);
+    height: auto;
   }
+}
+
+/* 지도 칸: 위 정보 + 지도(남는 높이를 다 차지) + 범례 */
+.mapCol {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.mapHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) var(--spacing-4);
+}
+
+.mapWrap {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0 var(--spacing-4);
+}
+
+@media (max-width: 900px) {
+  .mapWrap {
+    flex: none;
+    height: 360px;
+  }
+}
+
+.mapFoot {
+  padding: var(--spacing-2) var(--spacing-4) var(--spacing-3);
+}
+
+/* 지도 위 단추들 — 오른쪽 위(카카오 확대 단추는 오른쪽 가운데, Leaflet은 왼쪽 위) */
+.mapTools {
+  position: absolute;
+  top: var(--spacing-2);
+  right: var(--spacing-2);
+  z-index: 500;
+}
+
+/* 저장 확인 — 지도 아래쪽에 뜬다 */
+.pendingBar {
+  position: absolute;
+  left: var(--spacing-2);
+  right: var(--spacing-2);
+  bottom: var(--spacing-2);
+  z-index: 500;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-border-emphasized);
+  border-radius: var(--radius-inner);
+  background: var(--color-background-card);
+}
+
+.undoBar {
+  position: absolute;
+  left: var(--spacing-2);
+  right: var(--spacing-2);
+  bottom: var(--spacing-2);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-border-green);
+  border-radius: var(--radius-inner);
+  background: var(--color-background-green);
+}
+
+/* 위치 없는 어르신 알림 줄 — 누르면 그 분들만 */
+.missingNote {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1-5) var(--spacing-3);
+  border: 1px solid var(--color-border-yellow);
+  border-radius: var(--radius-inner);
+  background: var(--color-background-yellow);
+  color: var(--color-text-yellow);
+  cursor: pointer;
+}
+
+.missingNote:hover {
+  border-color: var(--color-text-yellow);
+}
+
+.missingNote:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.missingNote[aria-pressed='true'] {
+  border-color: var(--color-text-yellow);
 }
 
 .listCol {
@@ -65,7 +172,7 @@
 .listHead {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-3);
+  gap: var(--spacing-2);
   padding: var(--spacing-3) var(--spacing-4);
 }
 

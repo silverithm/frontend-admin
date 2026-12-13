@@ -14,7 +14,7 @@ import { SegmentedControl } from '@/components/ui/SlidingSegmentedControl';
 
 import { Loading } from '@/components/Loading';
 import { getHomeSettings, saveHomeSettings, type HomeSettings } from '@/lib/apiService';
-import { HOME_RADIUS_OPTIONS, DEFAULT_HOME_RADIUS_M, sameSettings } from '@/lib/attendanceHome';
+import { HOME_RADIUS_OPTIONS, DEFAULT_HOME_RADIUS_M, sameSettings, homeSettingsSummary, homeSettingsDefaultOpen } from '@/lib/attendanceHome';
 import styles from './AttendanceHome.module.css';
 
 interface Props {
@@ -27,12 +27,23 @@ const toDraft = (s: HomeSettings): HomeSettings => ({
   homeRegisterOn: !!s.homeRegisterOn,
 });
 
+const OPEN_KEY = 'attend-home-settings-open';
+
+function readStored(): string | null {
+  try { return window.localStorage.getItem(OPEN_KEY); } catch { return null; }
+}
+function writeStored(open: boolean) {
+  try { window.localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch { /* 저장소를 못 써도 화면은 그대로 동작 */ }
+}
+
 /** 어르신 댁 출퇴근 설정 — 켜기·허용 거리·댁 앞 위치 등록 허용. 켜면 모든 직원 앱에 '어르신 댁에서'가 생긴다 */
 export function AttendanceHomeSettings({ onNotification }: Props) {
   const [saved, setSaved] = useState<HomeSettings | null>(null);
   const [draft, setDraft] = useState<HomeSettings | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // 사용자가 직접 고른 값(없으면 켜져 있을 때 접고 꺼져 있을 때 펼침)
+  const [chosen, setChosen] = useState<boolean | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -45,6 +56,11 @@ export function AttendanceHomeSettings({ onNotification }: Props) {
   if (loadError) return <Banner status="error" title="어르신 댁 출퇴근 설정을 불러오지 못했어요" description={loadError} container="section" />;
   if (!saved || !draft) return <Loading size="section" label="설정을 불러오는 중…" />;
 
+  const open = chosen ?? homeSettingsDefaultOpen(saved.homeCheckOn, readStored());
+  const toggle = () => {
+    writeStored(!open);
+    setChosen(!open);
+  };
   const dirty = !sameSettings(draft, saved);
   const patch = (p: Partial<HomeSettings>) => setDraft((d) => (d ? { ...d, ...p } : d));
 
@@ -62,6 +78,21 @@ export function AttendanceHomeSettings({ onNotification }: Props) {
     }
   };
 
+  if (!open) {
+    return (
+      <Card padding={3}>
+        <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Badge variant={saved.homeCheckOn ? 'green' : 'neutral'} label={saved.homeCheckOn ? '켜짐' : '꺼짐'} />
+            <Text type="label">{homeSettingsSummary(saved)}</Text>
+            {dirty && <Text type="supporting" color="secondary">저장하지 않은 변경이 있어요</Text>}
+          </HStack>
+          <Button label="설정 바꾸기" variant="secondary" size="sm" onClick={toggle} aria-expanded={false} />
+        </HStack>
+      </Card>
+    );
+  }
+
   return (
     <Card padding={4}>
       <VStack gap={4}>
@@ -72,7 +103,10 @@ export function AttendanceHomeSettings({ onNotification }: Props) {
               켜면 직원이 앱에서 어르신 댁 근처 휴대폰 위치로 출퇴근을 찍어요. 결석 때문에 날마다 첫 집이 달라지는 송영에 맞춘 방법이에요.
             </Text>
           </VStack>
-          <Badge variant={draft.homeCheckOn ? 'green' : 'neutral'} label={draft.homeCheckOn ? '켜짐' : '꺼짐'} />
+          <HStack gap={2} vAlign="center">
+            <Badge variant={draft.homeCheckOn ? 'green' : 'neutral'} label={draft.homeCheckOn ? '켜짐' : '꺼짐'} />
+            <Button label="접기" variant="secondary" size="sm" onClick={toggle} aria-expanded />
+          </HStack>
         </HStack>
 
         <div className={styles.settingsRow}>
