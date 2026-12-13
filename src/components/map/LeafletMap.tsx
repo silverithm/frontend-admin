@@ -56,7 +56,7 @@ export default function LeafletMap({
       applyHomeLabels(pinsRef.current, (at) => {
         const pt = map.latLngToContainerPoint(at);
         return { x: pt.x, y: pt.y };
-      }, { w: size.x, h: size.y }, labelsOnRef.current, centerRef.current?.at, centerRef.current?.label || '센터');
+      }, { w: size.x, h: size.y }, labelsOnRef.current, centerRef.current?.at, centerRef.current?.label || '센터', host);
     };
     map.on('moveend zoomend resize', relabel);
     relabelRef.current = relabel;
@@ -174,7 +174,7 @@ export default function LeafletMap({
     if (!fitted.current || lastFit.current !== fitKey) {
       const pts = fitPoints ?? bounds;
       if (pts.length > 0) {
-        map.fitBounds(L.latLngBounds(pts), { padding: [32, 32], maxZoom: 16, animate: false });
+        map.fitBounds(L.latLngBounds(pts), { padding: [20, 20], maxZoom: 16, animate: false });
         fitted.current = true;
       }
       lastFit.current = fitKey;

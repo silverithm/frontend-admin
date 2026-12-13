@@ -98,13 +98,13 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 12px;
-  height: 12px;
-  margin: -6px 0 0 -6px;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
   box-sizing: border-box;
   border-radius: 50%;
   background: var(--color-accent);
-  border: 2px solid var(--color-background-card);
+  border: 1.5px solid var(--color-background-card);
   outline: 1px solid var(--color-accent);
 }
 
@@ -119,11 +119,11 @@
 .homeTag {
   display: none;
   position: absolute;
-  left: 9px;
+  left: 7px;
   top: 0;
   transform: translateY(-50%);
   white-space: nowrap;
-  padding: 1px var(--spacing-1-5);
+  padding: 0 var(--spacing-1);
   border: 1px solid var(--color-border-emphasized);
   border-radius: var(--radius-full);
   background: var(--color-background-card);
@@ -143,19 +143,19 @@
 
 .homePin[data-label='l'] .homeTag {
   left: auto;
-  right: 9px;
+  right: 7px;
 }
 
 .homePin[data-label='t'] .homeTag {
   left: 0;
   top: auto;
-  bottom: 8px;
+  bottom: 6px;
   transform: translateX(-50%);
 }
 
 .homePin[data-label='b'] .homeTag {
   left: 0;
-  top: 8px;
+  top: 6px;
   transform: translateX(-50%);
 }
 
@@ -305,4 +305,21 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   line-height: 1.4;
+}
+
+/* 이름을 다 못 보일 때 알리는 작은 안내 */
+.hiddenNote {
+  position: absolute;
+  left: var(--spacing-2);
+  bottom: var(--spacing-2);
+  z-index: 450;
+  padding: 1px var(--spacing-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-background-card);
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  pointer-events: none;
 }

@@ -93,6 +93,7 @@ export function applyHomeLabels(
   /** 센터 핀 자리 — 그 위에는 알약을 놓지 않는다 */
   centerAt?: LatLng | null,
   centerLabel?: string,
+  host?: HTMLElement | null,
 ): void {
   if (!enabled) return;
   const cands = [];
@@ -113,4 +114,15 @@ export function applyHomeLabels(
   }
   const on = pickLabelIds(cands, { view, blocked });
   for (const p of pins) p.el.dataset.label = on.get(p.id) ?? 'off';
+  if (host) {
+    const hidden = pins.filter((p) => !p.selected && !on.has(p.id)).length;
+    let note = host.querySelector<HTMLElement>(`.${styles.hiddenNote}`);
+    if (hidden === 0) { note?.remove(); return; }
+    if (!note) {
+      note = document.createElement('div');
+      note.className = styles.hiddenNote;
+      host.appendChild(note);
+    }
+    note.textContent = `이름 ${hidden}개는 확대하면 보여요`;
+  }
 }

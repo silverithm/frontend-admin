@@ -62,6 +62,7 @@ export default function KakaoMap(props: TransportMapProps & { onFail: () => void
       !!propsRef.current.homeLabels,
       propsRef.current.center?.at,
       propsRef.current.center?.label || '센터',
+      host,
     );
   }
 
@@ -195,7 +196,7 @@ export default function KakaoMap(props: TransportMapProps & { onFail: () => void
       if (pts.length > 1) {
         const b = new kakao.maps.LatLngBounds();
         pts.forEach((p) => b.extend(ll(p)));
-        map.setBounds(b, 32, 32, 32, 32);
+        map.setBounds(b, 20, 20, 20, 20);
         if (map.getLevel() < 3) map.setLevel(3);
         fitted.current = true;
       } else if (pts.length === 1) {

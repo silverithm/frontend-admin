@@ -42,8 +42,8 @@ const overlap = (a: Rect, b: Rect, gap: number) =>
 
 /** 이름 알약 너비 추정 — 한글은 넓고 숫자·영문은 좁다. 안쪽 여백 포함 */
 export function estimateLabelWidth(name: string): number {
-  let w = 14;
-  for (const ch of name) w += /[\u3131-\u318e\uac00-\ud7a3]/.test(ch) ? 11.5 : 6.5;
+  let w = 11;
+  for (const ch of name) w += /[\u3131-\u318e\uac00-\ud7a3]/.test(ch) ? 11 : 6;
   return w;
 }
 
@@ -62,7 +62,7 @@ function rectFor(c: LabelCandidate, pos: LabelPos, height: number, offset: numbe
  * 이미 놓인 알약·말풍선과 겹치거나 지도 칸 밖이면 건너뛴다. 못 놓은 댁은 점만 보인다.
  */
 export function pickLabelIds(cands: readonly LabelCandidate[], opts: LabelOptions = {}): Map<number, LabelPos> {
-  const { height = 20, gap = 2, offset = 8, dot = 14, view, bubble = { w: 200, h: 64 }, blocked = [] } = opts;
+  const { height = 18, gap = 1, offset = 7, dot = 10, view, bubble = { w: 200, h: 64 }, blocked = [] } = opts;
   const shown = new Map<number, LabelPos>();
   const taken: Rect[] = [...blocked];
   for (const c of cands) {

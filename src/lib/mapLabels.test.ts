@@ -6,7 +6,7 @@ const w = (n: string) => estimateLabelWidth(n);
 
 test('라벨 너비: 한글이 영문보다 넓다', () => {
   assert.ok(w('김순자') > w('abc'));
-  assert.equal(w('김순자'), 14 + 34.5);
+  assert.equal(w('김순자'), 11 + 33);
 });
 
 test('멀리 있어 서로 안 겹치면 모두 오른쪽에 보인다', () => {
