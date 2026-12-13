@@ -18,6 +18,7 @@ import ApprovalImageValue from './ApprovalImageValue';
 import SignatureImage from './SignatureImage';
 import { printDocumentElement } from './printDocument';
 import { groupLine, openSteps, roleText } from '@/lib/approvalFlow';
+import { logApprovalAudit } from '@/lib/apiService';
 
 interface OfficialDocumentProps {
   approval: ApprovalRequest;
@@ -368,6 +369,8 @@ export default function OfficialDocument({
   const handlePrint = () => {
     if (pageRef.current) {
       printDocumentElement(pageRef.current);
+      // 인쇄는 서버가 볼 수 없어 웹이 알린다 — 미리보기·양식 예시(숫자 id가 아닌 문서)는 남기지 않는다
+      if (/^\d+$/.test(String(approval.id))) void logApprovalAudit(approval.id, 'PRINT');
     }
   };
 

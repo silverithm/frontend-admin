@@ -17,7 +17,7 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Icon } from '@astryxdesign/core/Icon';
 import { TextArea } from '@astryxdesign/core/TextArea';
-import { getApprovalRequesterId } from '@/lib/apiService';
+import { getApprovalRequesterId, logApprovalAudit } from '@/lib/apiService';
 import { isAdminSession } from '@/lib/chatIdentity';
 import OfficialDocument from './approval/OfficialDocument';
 import SignatureConfirmDialog from './approval/SignatureConfirmDialog';
@@ -28,6 +28,7 @@ import { useAlert } from './Alert';
 import MemberAvatar from './MemberAvatar';
 import { delegationForStep, joinNames, openSteps, roleText } from '@/lib/approvalFlow';
 import { useReceivedDelegations } from '@/lib/useReceivedDelegations';
+import ApprovalAuditDialog from './approval/settings/ApprovalAuditDialog';
 
 interface ApprovalDetailProps {
   approval: ApprovalRequest;
@@ -66,6 +67,8 @@ export default function ApprovalDetail({
   /** 승인된 공문을 채팅방 공지로 올리는 창 */
   const [showAnnounceDialog, setShowAnnounceDialog] = useState(false);
   const [announceResult, setAnnounceResult] = useState('');
+  /** 관리자용 열람·처리 기록 창 */
+  const [showAudit, setShowAudit] = useState(false);
   /** 관리자 여부는 localStorage를 보므로 마운트 후에 정한다 (SSR 불일치 방지) */
   const [isAdmin, setIsAdmin] = useState(false);
   const [myApproverId, setMyApproverId] = useState('');
@@ -172,6 +175,7 @@ export default function ApprovalDetail({
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
+      void logApprovalAudit(approval.id, 'DOWNLOAD', fileName);
     } catch (error) {
       console.error('파일 다운로드 실패:', error);
       // 네이티브 alert 대신 앱 공용 알림(Banner 기반)을 사용해 다른 알림과 모양을 맞춘다
@@ -410,7 +414,11 @@ export default function ApprovalDetail({
           footer={
             <LayoutFooter hasDivider>
               {approval.status === 'PENDING' && !showRejectForm ? (
-                <HStack gap={2} hAlign="end">
+                <HStack gap={2} hAlign={isAdmin ? 'between' : 'end'}>
+                  {isAdmin && (
+                    <Button label="기록 보기" variant="ghost" onClick={() => setShowAudit(true)} />
+                  )}
+                  <HStack gap={2}>
                   <Button
                     label={isForceMode ? '직권 반려' : '반려'}
                     variant="secondary"
@@ -428,6 +436,7 @@ export default function ApprovalDetail({
                       setShowSignatureConfirm(true);
                     }}
                   />
+                  </HStack>
                 </HStack>
               ) : (
                 !showRejectForm && (
@@ -447,6 +456,13 @@ export default function ApprovalDetail({
                         - 반려·진행중 문서가 방 공지로 붙으면 곤란하고
                         - 이 화면은 직원 탭에서도 쓰이는데 방 공지를 바꾸는 건 관리자 몫이다
                       */}
+                      {isAdmin && (
+                        <Button
+                          label="기록 보기"
+                          variant="ghost"
+                          onClick={() => setShowAudit(true)}
+                        />
+                      )}
                       {approval.status === 'APPROVED' && isAdmin && (
                         <Button
                           label="채팅방에 공지 등록"
@@ -468,6 +484,10 @@ export default function ApprovalDetail({
           }
         />
       </Dialog>
+
+      {showAudit && (
+        <ApprovalAuditDialog requestId={approval.id} title={approval.title} onClose={() => setShowAudit(false)} />
+      )}
 
       {/* 승인된 공문 → 채팅방 공지 */}
       {showAnnounceDialog && (

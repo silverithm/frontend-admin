@@ -34,7 +34,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { Loading } from '@/components/Loading';
 import MemberAvatar from '@/components/MemberAvatar';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { getActiveApprovalTemplates, getMyApprovalRequests, createApprovalRequest, updateApprovalDraft, submitApprovalDraft, cancelApprovalRequest, updateApprovalAttachment, getApprovalRequesterId, uploadFileToServer, type ApprovalRequestPayload } from '@/lib/apiService';
+import { logApprovalAudit, getActiveApprovalTemplates, getMyApprovalRequests, createApprovalRequest, updateApprovalDraft, submitApprovalDraft, cancelApprovalRequest, updateApprovalAttachment, getApprovalRequesterId, uploadFileToServer, type ApprovalRequestPayload } from '@/lib/apiService';
 import { ApprovalLineEntry, ApprovalRequest, ApprovalStatus, ApproverCandidate } from '@/types/approval';
 import { approvalStatusBadge } from '@/lib/approvalStatus';
 import { ApprovalTemplate } from '@/types/approvalTemplate';
@@ -356,6 +356,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
+      if (selectedApproval) void logApprovalAudit(selectedApproval.id, 'DOWNLOAD', fileName);
     } catch (error) {
       console.error('파일 다운로드 실패:', error);
       showAlert({
