@@ -46,7 +46,7 @@ export function FieldPanel({
             <span>합계 묶음에 넣기</span>
             <input
               list="carev-groups" value={attrs.group ?? ''} maxLength={20}
-              onChange={(e) => onChange(e.target.value ? { group: e.target.value.toLowerCase(), calc: null } : { group: null })}
+              onChange={(e) => onChange((() => { const v = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); return v ? { group: v, calc: null } : { group: null }; })())}
               placeholder="예: amount (영문 소문자·숫자)"
               aria-invalid={groupBad}
             />

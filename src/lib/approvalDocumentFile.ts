@@ -93,7 +93,7 @@ export async function generateOfficialDocumentPdf(approval: ApprovalRequest): Pr
   // PNG는 A4 한 장에 수 MB가 나와 업로드 프록시(Vercel)의 요청 본문 한도(4.5MB)에
   // 걸린다 — 흰 배경 문서는 JPEG 고품질이면 수백 KB로 충분하다.
   // 문서형 결재(표가 든 본문)는 줄이 쪽 사이에서 반으로 갈리지 않게 줄 경계에서 자른다
-  if (element.querySelector('.carev-doc.v1 tr')) {
+  if (element.querySelector('.carev-doc.v1')) {
     return generateDocTypePdf(approval, element);
   }
 
@@ -148,7 +148,7 @@ async function generateDocTypePdf(approval: ApprovalRequest, element: HTMLElemen
   const wPx = element.scrollWidth;
   const hPx = element.scrollHeight;
   // 긴 문서에서 캔버스 한계를 넘으면 통째로 흰 쪽이 나온다 — 한계 안으로 해상도를 낮춘다
-  const ratio = Math.max(1, Math.min(2, MAX_CANVAS_SIDE / Math.max(wPx, hPx), Math.sqrt(MAX_CANVAS_AREA / (wPx * hPx))));
+  const ratio = Math.max(0.25, Math.min(2, MAX_CANVAS_SIDE / Math.max(wPx, hPx), Math.sqrt(MAX_CANVAS_AREA / (wPx * hPx))));
   let measured: { rows: Band[]; tables: TableGeom[] } | null = null;
   try {
     const top0 = element.getBoundingClientRect().top;
@@ -167,7 +167,8 @@ async function generateDocTypePdf(approval: ApprovalRequest, element: HTMLElemen
           if (Array.from(r.cells).length && Array.from(r.cells).every((c) => c.tagName === 'TH')) headRows.push(r);
           else break;
         }
-        const header = headRows.length
+        const spills = headRows.some((r, i) => Array.from(r.cells).some((c) => c.rowSpan === 0 || c.rowSpan > headRows.length - i));
+        const header = headRows.length && !spills && headRows.length < trs.length
           ? { top: band(headRows[0]).top, bottom: band(headRows[headRows.length - 1]).bottom }
           : null;
         return { top: tb.top, bottom: tb.bottom, header };
@@ -205,9 +206,12 @@ async function generateDocTypePdf(approval: ApprovalRequest, element: HTMLElemen
     ctx.fillRect(0, 0, page.width, page.height);
     let y = 0;
     if (slice.header) {
-      const hh = (slice.header.bottom - slice.header.top) * scale;
-      ctx.drawImage(canvas, 0, slice.header.top * scale, canvas.width, hh, 0, 0, canvas.width, hh);
-      y = hh;
+      const hy = Math.max(0, slice.header.top * scale);
+      const hh = Math.min((slice.header.bottom - slice.header.top) * scale, canvas.height - hy);
+      if (hh > 0) {
+        ctx.drawImage(canvas, 0, hy, canvas.width, hh, 0, 0, canvas.width, hh);
+        y = hh;
+      }
     }
     const sh = (slice.to - slice.from) * scale;
     const sy = slice.from * scale;

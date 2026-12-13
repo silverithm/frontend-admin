@@ -27,10 +27,10 @@ export function Popover({
       }
     };
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('mousedown', down);
+    document.addEventListener('pointerdown', down);
     document.addEventListener('keydown', key);
     return () => {
-      document.removeEventListener('mousedown', down);
+      document.removeEventListener('pointerdown', down);
       document.removeEventListener('keydown', key);
     };
   }, [open, onClose]);

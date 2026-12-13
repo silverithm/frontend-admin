@@ -12,6 +12,7 @@ export function cleanPastedHtml(html: string): string {
       const sheet = (st as HTMLStyleElement).sheet;
       if (!sheet) return;
       for (const rule of Array.from(sheet.cssRules) as CSSStyleRule[]) {
+        if (!('style' in rule)) continue;
         const sel = rule.selectorText;
         if (!sel || (!sel.startsWith('.') && !/^(td|th|p|span)\b/.test(sel))) continue;
         doc.querySelectorAll(sel).forEach((el) => {

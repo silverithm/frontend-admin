@@ -122,8 +122,10 @@ export default function DocEditorImpl({
       attributes: { class: 'carev-doc v1 carev-doc-body', 'aria-label': '문서 본문', spellcheck: 'false' },
       transformPastedHTML: cleanPastedHtml,
       handlePaste: (_view, event) => {
+        // 엑셀·워드의 표 복사는 표 그림이 함께 오므로, 글(html)이 있으면 그림 대신 글 붙여넣기에 맡긴다
+        if ((event.clipboardData?.getData('text/html') ?? '').trim()) return false;
         const files = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
-        if (files.length === 0 || !editorRef.current) return false;
+        if (files.length === 0 || !editorRef.current || !editorRef.current.isEditable) return false;
         void insertImageFiles(editorRef.current, files);
         return true;
       },
@@ -131,6 +133,7 @@ export default function DocEditorImpl({
         const files = Array.from((event as DragEvent).dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
         if (files.length === 0 || !editorRef.current) return false;
         event.preventDefault();
+        if (!editorRef.current.isEditable) return true;
         void insertImageFiles(editorRef.current, files);
         return true;
       },

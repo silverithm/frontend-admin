@@ -728,7 +728,8 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       if (isDocTemplate) {
         lastSavedDocHtml.current = currentDocHtml;
         setDocConflict(false);
-        clearDocBackup(docBackupTarget);
+        // 저장하는 동안 더 쓴 내용이 있으면 그 브라우저 백업은 남긴다
+        if (autoLatest.current.html === currentDocHtml) clearDocBackup(docBackupTarget);
       }
 
       showAlert({
@@ -951,6 +952,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     if (!showNewApproval || !isDocTemplate || !editingDraftId || docConflict) return;
     // 이어쓰기를 연 시점의 본문을 '저장된 상태'로 본다
     lastSavedDocHtml.current = autoLatest.current.html;
+    let cancelled = false; // 모달을 닫고 다른 문서를 연 뒤 늦게 온 응답은 버린다
     const timer = window.setInterval(() => {
       const cur = autoLatest.current;
       if (cur.busy || autoSaveP.current) return;
@@ -964,18 +966,19 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
             approvalLine: buildLineRef.current(),
             ...(docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
           });
+          if (cancelled) return;
           syncDocRev(saved);
           lastSavedDocHtml.current = cur.html;
           if (autoLatest.current.html === cur.html) clearDocBackup(docBackupTarget);
         } catch (error) {
-          if ((error as { code?: string }).code === 'DOC_CONFLICT') setDocConflict(true);
+          if (!cancelled && (error as { code?: string }).code === 'DOC_CONFLICT') setDocConflict(true);
           // 그 밖의 실패는 브라우저 백업이 받쳐 주니 조용히 다음 주기에 다시 한다
         } finally {
           autoSaveP.current = null;
         }
       })();
     }, 30_000);
-    return () => window.clearInterval(timer);
+    return () => { cancelled = true; window.clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showNewApproval, isDocTemplate, editingDraftId, docConflict]);
 

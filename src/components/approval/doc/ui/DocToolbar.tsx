@@ -56,6 +56,7 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
   const sizeNow = parseInt(String(editor.getAttributes('textStyle').fontSize || '').replace('pt', ''), 10);
   const lhNow = String(editor.getAttributes('paragraph').lineHeight || editor.getAttributes('textStyle').lineHeight || '');
   const tableOn = inTable(editor);
+  useEffect(() => { if (!tableOn && (pop === 'border' || pop === 'cellcolor')) setPop(null); }, [tableOn, pop]);
   const sz = 18;
 
   return (

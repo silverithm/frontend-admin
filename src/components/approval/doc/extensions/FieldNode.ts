@@ -165,7 +165,7 @@ export const FieldNode = Node.create<FieldNodeOptions>({
           if (!trs.some((t) => t.docChanged)) return null;
           const fields = collectFields(state.doc);
           const calcFields: CalcField[] = fields.map(({ attrs, pos }) => ({
-            key: attrs.key || `#${attrs.label}@${pos}`,
+            key: `@${pos}`,
             type: attrs.type,
             value: attrs.value,
             group: attrs.group,
@@ -176,7 +176,7 @@ export const FieldNode = Node.create<FieldNodeOptions>({
           if (keys.length === 0) return null;
           const tr = state.tr;
           fields.forEach(({ pos, attrs }) => {
-            const k = attrs.key || `#${attrs.label}@${pos}`;
+            const k = `@${pos}`;
             if (attrs.calc && k in changes) tr.setNodeMarkup(pos, undefined, { ...attrs, value: changes[k] });
           });
           tr.setMeta('addToHistory', false);
@@ -280,7 +280,7 @@ export const FieldNode = Node.create<FieldNodeOptions>({
           input.value = a.value;
           input.onclick = (e) => {
             // 앱 웹뷰에서는 앱의 달력을 쓴다
-            if (options.onPickDate?.(a.key, a.value)) e.preventDefault();
+            if (a.key && options.onPickDate?.(a.key, a.value)) e.preventDefault();
           };
           input.onchange = () => commit({ value: input.value });
         } else if (a.type === 'number') {
@@ -321,9 +321,15 @@ export const FieldNode = Node.create<FieldNodeOptions>({
           // 입력 중인 칸을 다시 그려 커서가 튀지 않게 — 값 말고 다른 것이 바뀌었을 때만 다시 그린다
           const same = (Object.keys(cur) as Array<keyof FieldAttrs>).every((k) => cur[k] === prev[k]);
           if (!same) {
+            const onlyValue = (Object.keys(cur) as Array<keyof FieldAttrs>).every((k) => k === 'value' || cur[k] === prev[k]);
             const focused = dom.contains(document.activeElement) && cur.value === prev.value;
-            if (!focused) render();
-            else dom.dataset.empty = cur.value ? 'false' : 'true';
+            if (focused) dom.dataset.empty = cur.value ? 'false' : 'true';
+            else if (onlyValue && cur.type === 'checkbox' && dom.querySelector('input[type=checkbox]')) {
+              // 체크칸은 다시 그리지 않고 제자리에서 바꾼다 — 키보드 포커스를 잃지 않게
+              (dom.querySelector('input[type=checkbox]') as HTMLInputElement).checked = cur.value === 'true';
+            } else if (onlyValue && cur.type === 'select' && dom.querySelector('select')) {
+              (dom.querySelector('select') as HTMLSelectElement).value = cur.value;
+            } else render();
           }
           return true;
         },

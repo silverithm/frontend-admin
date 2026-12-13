@@ -202,6 +202,8 @@
   .carev-toolbar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .carev-toolbar > *, .carev-toolbar .carev-tb-btn { flex-shrink: 0; }
   .carev-tb-hint { display: none; }
+  /* 도구줄이 가로로 밀리는 좁은 화면에서는 팝업이 도구줄 안에서 잘리지 않게 화면에 띄운다 */
+  .carev-doc-editor:not(.is-embedded) .carev-pop { position: fixed; left: 8px; right: 8px; top: auto; margin-top: 4px; max-height: 60vh; overflow: auto; }
 }
 
 /* ───────────── 읽기 화면·인쇄 ───────────── */

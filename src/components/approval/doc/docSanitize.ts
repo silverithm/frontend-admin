@@ -48,11 +48,12 @@ function validAttr(name: string, value: string): boolean {
   }
 }
 
-let installed = false;
-function install() {
-  if (installed) return;
-  installed = true;
-  DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
+let purify: ReturnType<typeof DOMPurify> | null = null;
+/** 이 앱의 다른 DOMPurify 호출(광장·리치텍스트)에 훅이 번지지 않게 전용 인스턴스를 쓴다 */
+function install(): ReturnType<typeof DOMPurify> {
+  if (purify) return purify;
+  purify = DOMPurify(window);
+  purify.addHook('uponSanitizeAttribute', (node, data) => {
     const name = data.attrName;
     if (name === 'style') {
       const next = filterStyle(data.attrValue);
@@ -70,12 +71,13 @@ function install() {
     // 우리 허용 목록 속성은 위에서 값까지 검사했으므로 그 검사를 건너뛰게 한다. (목록 밖 속성은 건드리지 않는다)
     if (ATTRS.includes(name)) data.forceKeepAttr = true;
   });
+  return purify;
 }
 
 /** 문서형 결재 본문 소독(보여 주기·붙여넣기·불러오기 공통) */
 export function sanitizeDocHtml(html: string): string {
-  install();
-  return DOMPurify.sanitize(html || '', {
+  if (typeof window === 'undefined') return ''; // 서버 렌더에서는 원본을 돌려주지 않는다
+  return install().sanitize(html || '', {
     ALLOWED_TAGS: TAGS,
     ALLOWED_ATTR: ATTRS,
     ALLOW_DATA_ATTR: false,

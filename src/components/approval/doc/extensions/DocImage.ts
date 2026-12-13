@@ -1,4 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { dataUriBytes } from '@/lib/approvalDoc/docStyle';
+import { DOC_LIMITS } from '@/lib/approvalDoc/docConfig';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -33,7 +35,7 @@ export const DocImage = Node.create({
         tag: 'img[src]',
         getAttrs: (el) => {
           const src = (el as HTMLElement).getAttribute('src') || '';
-          if (!DATA_URI.test(src)) return false; // 다른 주소의 그림은 받지 않는다
+          if (!DATA_URI.test(src) || dataUriBytes(src) > DOC_LIMITS.imageBytes) return false; // 다른 주소·너무 큰 그림은 받지 않는다
           const w = parseInt((el as HTMLElement).getAttribute('data-w') || '', 10);
           return {
             src,

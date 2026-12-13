@@ -36,6 +36,8 @@ function prepareDocPrint(doc: Document) {
       if (scaled) {
         scaled.forEach((w, i) => { cols[i].style.width = w; });
         (table as HTMLElement).style.tableLayout = 'fixed';
+        (table as HTMLElement).style.minWidth = '0';
+        cols.forEach((c) => { c.style.minWidth = ''; });
         (table as HTMLElement).style.width = '100%';
       }
     }

@@ -226,6 +226,7 @@ export function TableSelectionBubble({ editor }: { editor: Editor }) {
       const { from } = editor.state.selection;
       try {
         const c = editor.view.coordsAtPos(from);
+        if (c.bottom < 0 || c.top > window.innerHeight) { setPos(null); return; }
         setPos({ x: c.left, y: c.top });
       } catch { setPos(null); }
     };
@@ -256,13 +257,16 @@ export function TableSelectionBubble({ editor }: { editor: Editor }) {
 /** 표 가장자리 '+' 손잡이 — 마우스를 올린 칸의 줄·칸 경계에서 바로 더한다 */
 export function TableEdgeHandles({ editor, host }: { editor: Editor; host: React.RefObject<HTMLDivElement | null> }) {
   const [h, setH] = useState<{ row: { x: number; y: number }; col: { x: number; y: number }; cell: Element } | null>(null);
+  const hideT = useRef<number | null>(null);
+  const keep = () => { if (hideT.current) { window.clearTimeout(hideT.current); hideT.current = null; } };
   useEffect(() => {
     const dom = editor.view.dom as HTMLElement;
     const move = (e: MouseEvent) => {
       if (!editor.isEditable) return;
+      keep();
       const cell = (e.target as HTMLElement).closest?.('td,th');
       const hostEl = host.current;
-      if (!cell || !hostEl) { setH(null); return; }
+      if (!cell || !hostEl) return; // 손잡이로 가는 길(표 밖 여백)에서 사라지지 않게 — 나가면 leave 가 처리
       const hr = hostEl.getBoundingClientRect();
       const cr = cell.getBoundingClientRect();
       const table = cell.closest('table')!.getBoundingClientRect();
@@ -276,7 +280,9 @@ export function TableEdgeHandles({ editor, host }: { editor: Editor; host: React
     const leave = (e: MouseEvent) => {
       const to = e.relatedTarget as HTMLElement | null;
       if (to?.closest?.('.carev-edge')) return;
-      setH(null);
+      // 표 밖 여백에 있는 + 손잡이까지 마우스가 닿을 시간을 준다
+      keep();
+      hideT.current = window.setTimeout(() => setH(null), 350);
     };
     const drop = () => setH(null);
     dom.addEventListener('mousemove', move);
@@ -294,8 +300,8 @@ export function TableEdgeHandles({ editor, host }: { editor: Editor; host: React
   };
   return (
     <>
-      <button type="button" className="carev-edge" style={{ left: h.row.x, top: h.row.y }} title="이 줄 아래에 줄 넣기" aria-label="이 줄 아래에 줄 넣기" onMouseDown={(e) => e.preventDefault()} onClick={() => go('row')}>＋</button>
-      <button type="button" className="carev-edge" style={{ left: h.col.x, top: h.col.y }} title="이 칸 오른쪽에 칸 넣기" aria-label="이 칸 오른쪽에 칸 넣기" onMouseDown={(e) => e.preventDefault()} onClick={() => go('col')}>＋</button>
+      <button type="button" className="carev-edge" style={{ left: h.row.x, top: h.row.y }} title="이 줄 아래에 줄 넣기" aria-label="이 줄 아래에 줄 넣기" onMouseEnter={keep} onMouseDown={(e) => e.preventDefault()} onClick={() => go('row')}>＋</button>
+      <button type="button" className="carev-edge" style={{ left: h.col.x, top: h.col.y }} title="이 칸 오른쪽에 칸 넣기" aria-label="이 칸 오른쪽에 칸 넣기" onMouseEnter={keep} onMouseDown={(e) => e.preventDefault()} onClick={() => go('col')}>＋</button>
     </>
   );
 }

@@ -125,7 +125,6 @@ export const FindReplace = Extension.create({
           const m = st.matches[next];
           const tr = state.tr.setMeta(findKey, { current: next }).setSelection((state.selection.constructor as any).near(state.doc.resolve(m.from)));
           dispatch(tr.scrollIntoView());
-          view?.focus?.();
         }
         return true;
       };

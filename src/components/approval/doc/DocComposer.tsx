@@ -7,7 +7,7 @@ import { backupKey, clearBackup, loadBackup, saveBackup } from '@/lib/approvalDo
 import type { DocOrientation } from '@/lib/approvalDoc/docConfig';
 
 /** 백업 키별 대기 중인 저장 타이머 — 임시저장·상신 뒤에 백업이 되살아나지 않게 바깥에서 끊는다 */
-const pending = new Map<string, { timer: number | null; dirty: boolean }>();
+const pending = new Map<string, { timer: number | null; dirty: boolean; latest: string }>();
 
 interface Props {
   /** 지금 편집 중인 본문 (부모가 들고 있다) */
@@ -42,14 +42,16 @@ export default function DocComposer({ html, templateHtml, orientation, protectHe
 
   // 바뀐 내용은 1초 뒤 백업 — 입력할 때마다 쓰지 않는다
   const handleChange = (next: string) => {
-    const st = pending.get(key) ?? { timer: null, dirty: false };
+    const st = pending.get(key) ?? { timer: null, dirty: false, latest: next };
     st.dirty = true;
+    st.latest = next;
     if (st.timer) window.clearTimeout(st.timer);
     st.timer = window.setTimeout(() => { saveBackup(key, next); st.timer = null; }, 1000);
     pending.set(key, st);
     onChange(next);
   };
-  useEffect(() => () => { const st = pending.get(key); if (st?.timer) { window.clearTimeout(st.timer); st.timer = null; } }, [key]);
+  // 닫거나 다른 문서로 넘어갈 때 아직 안 쓴 백업은 마저 쓴다 (저장·상신 뒤에는 clearDocBackup 이 먼저 비운다)
+  useEffect(() => () => { const st = pending.get(key); if (st?.timer) { window.clearTimeout(st.timer); st.timer = null; saveBackup(key, st.latest); } }, [key]);
 
   // 쓰던 내용이 있는데 탭을 닫으려 하면 한 번 묻는다
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function DocComposer({ html, templateHtml, orientation, protectHe
             이 문서를 쓰던 내용이 이 브라우저에 남아 있어요 ({new Date(restorable.savedAt).toLocaleString('ko-KR')}). 되살릴까요?
           </span>
           <button type="button" className="carev-tb-btn" onClick={() => { onChange(restorable.html); setRestorable(null); }}>되살리기</button>
-          <button type="button" className="carev-tb-btn" onClick={() => { clearBackup(key); setRestorable(null); }}>버리기</button>
+          <button type="button" className="carev-tb-btn" onClick={() => { if (loadBackup(key)?.savedAt === restorable.savedAt) clearBackup(key); setRestorable(null); }}>버리기</button>
         </div>
       )}
       <DocEditor
