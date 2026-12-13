@@ -82,8 +82,9 @@ function buildDocumentFileName(approval: ApprovalRequest, extension: string): st
 }
 
 /** 결재 상세 화면에 렌더된 공문 DOM을 캡처해 A4 PDF로 만든다 (여러 페이지면 분할) */
-export async function generateOfficialDocumentPdf(approval: ApprovalRequest): Promise<File> {
-  const element = document.querySelector<HTMLElement>(OFFICIAL_DOC_SELECTOR);
+export async function generateOfficialDocumentPdf(approval: ApprovalRequest, target?: HTMLElement | null): Promise<File> {
+  // 일괄 PDF처럼 화면 밖에 그린 문서를 만들 때는 그 요소를 직접 넘긴다
+  const element = target ?? document.querySelector<HTMLElement>(OFFICIAL_DOC_SELECTOR);
   if (!element) {
     throw new Error('공문 화면을 찾을 수 없습니다. 결재 상세를 연 상태에서 다시 시도해주세요');
   }

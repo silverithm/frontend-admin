@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { FiFileText, FiSearch, FiCheck, FiX, FiCalendar, FiUser, FiAlertCircle, FiTrash2, FiUploadCloud } from 'react-icons/fi';
+import { FiFileText, FiSearch, FiCheck, FiX, FiCalendar, FiUser, FiAlertCircle, FiTrash2, FiUploadCloud, FiDownload } from 'react-icons/fi';
 import { Card } from '@astryxdesign/core/Card';
 import { Divider } from '@astryxdesign/core/Divider';
 import { RefreshButton } from '@/components/ui/RefreshButton';
@@ -48,6 +48,7 @@ import { duration } from '@/theme/motion';
 import { formatListDateTime } from '@/lib/formatDate';
 import { delegationForStep, openSteps, roleText } from '@/lib/approvalFlow';
 import { useReceivedDelegations } from '@/lib/useReceivedDelegations';
+import BulkPdfDialog, { BULK_PDF_LIMIT } from '@/components/approval/flow/BulkPdfDialog';
 
 type TabType = 'all' | 'pending' | 'approved' | 'rejected';
 
@@ -74,6 +75,10 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
   const [selectedTemplateSchema, setSelectedTemplateSchema] = useState<FormSchema | undefined>(undefined);
   const [selectedTemplateType, setSelectedTemplateType] = useState<string | undefined>(undefined);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  /** PDF 모아 받기 — 처리할 문서를 고르는 일괄 승인과 따로, 목록의 어떤 문서든 고른다 */
+  const [pdfMode, setPdfMode] = useState(false);
+  const [pdfIds, setPdfIds] = useState<Set<string>>(new Set());
+  const [showBulkPdf, setShowBulkPdf] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   /**
    * 실제로 서버에 보내는 검색어. 입력값(searchQuery)과 따로 둔다.
@@ -232,6 +237,7 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
         });
       }
       setSelectedIds(new Set());
+      setPdfIds(new Set());
       return true;
     } catch (error) {
       console.error('결재 목록 로드 실패:', error);
@@ -413,6 +419,12 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
     <>
       <AlertContainer />
       <ConfirmContainer />
+      {showBulkPdf && (
+        <BulkPdfDialog
+          approvals={visibleApprovals.filter((a) => pdfIds.has(String(a.id)))}
+          onClose={() => { setShowBulkPdf(false); setPdfMode(false); setPdfIds(new Set()); }}
+        />
+      )}
       <ApprovalImportDialog
         isOpen={showImport}
         onClose={() => setShowImport(false)}
@@ -437,6 +449,15 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
                   size="sm"
                   icon={<Icon icon={FiUploadCloud} size="sm" />}
                   onClick={() => setShowImport(true)}
+                />
+              )}
+              {visibleApprovals.length > 0 && (
+                <Button
+                  label={pdfMode ? 'PDF 고르기 끝내기' : 'PDF로 모아 받기'}
+                  variant="secondary"
+                  size="sm"
+                  icon={<Icon icon={FiDownload} size="sm" />}
+                  onClick={() => { setPdfMode((on) => !on); setPdfIds(new Set()); setSelectedIds(new Set()); }}
                 />
               )}
               <RefreshButton onRefresh={loadApprovals} isDisabled={isProcessing} />
@@ -528,7 +549,27 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
         )}
 
         {/* 일괄 액션 */}
-        {selectedIds.size > 0 && (
+        {pdfMode && (
+          <Card padding={3}>
+            <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+              <Text type="supporting" color="secondary">
+                {pdfIds.size > 0 ? `${pdfIds.size}건 선택됨 (한 번에 최대 ${BULK_PDF_LIMIT}건)` : `받을 문서를 골라 주세요 (한 번에 최대 ${BULK_PDF_LIMIT}건)`}
+              </Text>
+              <HStack gap={2}>
+                <Button
+                  label="선택한 문서 PDF 받기"
+                  variant="primary"
+                  size="sm"
+                  icon={<Icon icon={FiDownload} size="sm" />}
+                  isDisabled={pdfIds.size === 0}
+                  onClick={() => setShowBulkPdf(true)}
+                />
+              </HStack>
+            </HStack>
+          </Card>
+        )}
+
+        {!pdfMode && selectedIds.size > 0 && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -577,7 +618,15 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
               }
               count={visibleApprovals.length}
               action={
-                activeTab === 'pending' && selectableApprovals.length > 0 ? (
+                pdfMode ? (
+                  <CheckboxInput
+                    label="전체 선택"
+                    value={visibleApprovals.length > 0 && pdfIds.size === Math.min(visibleApprovals.length, BULK_PDF_LIMIT)}
+                    onChange={() => setPdfIds((current) => (
+                      current.size > 0 ? new Set() : new Set(visibleApprovals.slice(0, BULK_PDF_LIMIT).map((a) => String(a.id)))
+                    ))}
+                  />
+                ) : activeTab === 'pending' && selectableApprovals.length > 0 ? (
                   <CheckboxInput
                     label="전체 선택"
                     value={selectedIds.size === selectableApprovals.length}
@@ -610,9 +659,22 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
                             예전에는 체크박스가 붙은 행만 제목이 오른쪽으로 밀려, 카드를 없애고
                             한 표면에 모으자 왼쪽 모서리가 눈에 띄게 들쭉날쭉해졌다.
                             고를 수 없는 행은 같은 크기의 빈 칸으로 자리만 맞춘다. */}
-                        {selectableApprovals.length > 0 && (
+                        {(pdfMode || selectableApprovals.length > 0) && (
                           <div style={{ paddingTop: 'var(--spacing-1)', flexShrink: 0 }}>
-                            {approval.status === 'PENDING' && isActionable(approval) ? (
+                            {pdfMode ? (
+                              <CheckboxInput
+                                label="PDF로 받을 문서 선택"
+                                isLabelHidden
+                                value={pdfIds.has(String(approval.id))}
+                                isDisabled={!pdfIds.has(String(approval.id)) && pdfIds.size >= BULK_PDF_LIMIT}
+                                onChange={() => setPdfIds((current) => {
+                                  const next = new Set(current);
+                                  const key = String(approval.id);
+                                  if (next.has(key)) next.delete(key); else next.add(key);
+                                  return next;
+                                })}
+                              />
+                            ) : approval.status === 'PENDING' && isActionable(approval) ? (
                               <CheckboxInput
                                 label="선택"
                                 isLabelHidden
