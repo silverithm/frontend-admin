@@ -1719,6 +1719,13 @@ html {
 }
 .carev-doc-approval-table th { background: #f3f4f6; height: 24px; font-weight: 600; }
 .carev-doc-approval-cell { height: 52px; }
+/* 좁은 화면(폰)에서는 결재칸 열이 종이 밖으로 잘리지 않게 칸을 줄이고, 그래도 넘치면 칸 줄만 가로로 민다. 인쇄에는 적용하지 않는다 */
+@media screen and (max-width: 480px) {
+  .carev-doc-page { padding-left: 24px; padding-right: 24px; }
+  .carev-doc-approval-table { display: block; max-width: 100%; overflow-x: auto; }
+  .carev-doc-approval-table th,
+  .carev-doc-approval-table td { width: 52px; min-width: 52px; font-size: 10px; padding: 2px; overflow-wrap: anywhere; }
+}
 .carev-doc-approval-cell--rejected { background: #fee2e2; color: #b91c1c; font-weight: 700; }
 /* 함께 결재(병렬) 묶음 — 한 칸 안에 사람을 세로로 쌓는다 */
 .carev-doc-approval-cell--stack { height: auto; padding: 0; }

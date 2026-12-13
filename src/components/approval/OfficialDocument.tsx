@@ -347,10 +347,10 @@ export default function OfficialDocument({
   const sealUrl = enforcement ? (enforcement.sealUrl || undefined) : (isApproved ? approval.companySealUrl : undefined);
 
   /** 결재칸 한 사람의 내용 — 반려·서명·승인·직권 생략·결재중 순서는 예전 그대로 */
-  const renderLeaf = (box: ApprovalBoxCell, leafIndex: number) => (
+  const renderLeaf = (box: ApprovalBoxCell, leafIndex: number, inStack = false) => (
     <>
                     {box.status === 'REJECTED' ? (
-                      '반려'
+                      inStack ? <>{box.name}<div className="carev-doc-approval-note">반려</div></> : '반려'
                     ) : box.signatureUrl ? (
                       // 서명 파일을 못 불러오면 서명 없이 승인했을 때와 같은 글자로(2026-11-16 숲속 원장 서명 깨짐)
                       <StampIn active={justSigned[leafIndex]}>
@@ -365,9 +365,12 @@ export default function OfficialDocument({
                       box.label === '기안' ? box.name : `${box.name} (인)`
                     ) : box.status === 'SKIPPED' ? (
                       // 관리자 직권 승인으로 건너뛴 단계
-                      '직권 승인으로 생략'
+                      inStack ? <>{box.name}<div className="carev-doc-approval-note">직권 승인으로 생략</div></> : '직권 승인으로 생략'
                     ) : box.status === 'PENDING' ? (
-                      '결재중'
+                      // 묶음 칸은 누가 남았는지 알 수 있게 이름을 함께 쓴다
+                      inStack ? <>{box.name}<div className="carev-doc-approval-note">결재중</div></> : '결재중'
+                    ) : inStack ? (
+                      box.name
                     ) : (
                       ''
                     )}
@@ -433,7 +436,7 @@ export default function OfficialDocument({
                             key={offset}
                             className={`carev-doc-approval-sub${member.status === 'REJECTED' ? ' carev-doc-approval-cell--rejected' : ''}`}
                           >
-                            {renderLeaf(member, leafStart[index] + offset)}
+                            {renderLeaf(member, leafStart[index] + offset, true)}
                           </div>
                         ))}
                       </div>
