@@ -120,6 +120,8 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   const autoSaveP = React.useRef<Promise<void> | null>(null);
   /** 문서형 — 다른 곳에서 먼저 고쳐서 저장이 막혔을 때 */
   const [docConflict, setDocConflict] = useState(false);
+  /** 작성 창을 닫을 때마다 올린다 — 닫은 뒤 늦게 돌아온 저장·상신 응답이 다음 기안의 상태를 건드리지 못하게 한다 */
+  const composeSession = React.useRef(0);
   /** 반려된 기안을 고쳐 쓰는 중이면 그 원본. 작성 화면에 반려 사유를 띄우는 데 쓴다 */
   const [revisedFrom, setRevisedFrom] = useState<ApprovalRequest | null>(null);
 
@@ -507,6 +509,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     }
 
     setIsSubmitting(true);
+    const session = composeSession.current;
     try {
       if (autoSaveP.current) await autoSaveP.current;
       let uploadResult: { filePath: string; fileName: string; fileSize: number } | null = null;
@@ -544,6 +547,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       loadApprovals();
       setActiveTab('my-approvals');
     } catch (error) {
+      if (session !== composeSession.current) return;
       if ((error as { code?: string }).code === 'DOC_CONFLICT') {
         setDocConflict(true);
         showAlert({
@@ -668,6 +672,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
 
   // 모달 닫기
   const closeNewApprovalModal = () => {
+    composeSession.current += 1;
     setShowNewApproval(false);
     setApprovalForm({ templateId: '', title: '', file: null });
     setFormData(null);
@@ -703,6 +708,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     }
 
     setIsSavingDraft(true);
+    const session = composeSession.current;
     try {
       if (autoSaveP.current) await autoSaveP.current; // 자동저장이 끝난 뒤의 최신 버전으로 저장
       // 임시저장에서는 파일을 다시 올리지 않는다 — 저장할 때마다 같은 파일이 쌓인다.
@@ -719,13 +725,16 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
           ...payload,
           ...(isDocTemplate && docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
         });
-        syncDocRev(saved);
+        if (session === composeSession.current) syncDocRev(saved);
       } else {
         const response = await createApprovalRequest({ ...payload, draft: true });
         const createdId = (response?.approval ?? response)?.id;
+        // 저장하는 사이 창을 닫았으면 새 기안에 옛 문서 번호를 물려주지 않는다
+        if (session !== composeSession.current) { loadApprovals(); return; }
         if (createdId != null) setEditingDraftId(String(createdId));
         syncDocRev(response);
       }
+      if (session !== composeSession.current) { loadApprovals(); return; }
       if (isDocTemplate) {
         lastSavedDocHtml.current = currentDocHtml;
         setDocConflict(false);
@@ -741,6 +750,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       loadApprovals();
     } catch (error) {
       // 문서형 — 다른 곳(앱·다른 탭)에서 먼저 고쳐 저장된 경우. 덮어쓰지 않고 알린다.
+      if (session !== composeSession.current) return;
       if ((error as { code?: string }).code === 'DOC_CONFLICT') {
         setDocConflict(true);
         showAlert({
