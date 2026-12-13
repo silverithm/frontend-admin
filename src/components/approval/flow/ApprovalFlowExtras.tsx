@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
@@ -45,20 +45,37 @@ export default function ApprovalFlowExtras({ approval, schema, companyName, isAd
   const [error, setError] = useState('');
   const { confirm, ConfirmContainer } = useConfirm();
 
-  const reload = useCallback(async () => {
+  // 문서가 바뀌면 늦게 온 이전 문서 응답을 버리기 위한 번호
+  const seq = useRef(0);
+  const reload = useCallback(async (): Promise<ApprovalRequest | null> => {
+    const mine = seq.current;
     try {
       const response = await getApprovalRequestById(String(approval.id));
-      setDetail((response?.approval ?? response) as ApprovalRequest);
+      const next = (response?.approval ?? response) as ApprovalRequest;
+      if (seq.current === mine) setDetail(next);
+      return next;
     } catch (e) {
       // 못 불러와도 목록에서 받은 내용으로 계속 쓴다
       console.warn('결재 상세 다시 읽기 실패:', e);
+      return null;
     }
   }, [approval.id]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    seq.current += 1;
+    setDetail(null);
+    setCirculation(null);
+    setCirculationOpen(false);
+    setCirculationError('');
+    setDialog(null);
+    setNotice('');
+    setError('');
+    void reload();
+    return () => { seq.current += 1; };
+  }, [reload]);
 
   // 서버 상세에만 있는 흐름 정보만 덮어쓴다 — 나머지는 지금 화면이 쓰던 값 그대로
-  const view: ApprovalRequest = detail
+  const view: ApprovalRequest = detail && String(detail.id) === String(approval.id)
     ? { ...approval, links: detail.links, enforcement: detail.enforcement, circulatedFromName: detail.circulatedFromName }
     : approval;
 
@@ -69,14 +86,16 @@ export default function ApprovalFlowExtras({ approval, schema, companyName, isAd
   const links = view.links ?? [];
 
   const loadCirculation = async () => {
+    const mine = seq.current;
     setIsLoadingCirculation(true);
     setCirculationError('');
     try {
-      setCirculation(await getApprovalCirculation(approval.id));
+      const result = await getApprovalCirculation(approval.id);
+      if (seq.current === mine) setCirculation(result);
     } catch (e) {
-      setCirculationError(e instanceof Error ? e.message : '공람 현황을 불러오지 못했어요');
+      if (seq.current === mine) setCirculationError(e instanceof Error ? e.message : '공람 현황을 불러오지 못했어요');
     } finally {
-      setIsLoadingCirculation(false);
+      if (seq.current === mine) setIsLoadingCirculation(false);
     }
   };
 
@@ -211,7 +230,7 @@ export default function ApprovalFlowExtras({ approval, schema, companyName, isAd
           approvalId={approval.id}
           initialRecipient={view.enforcement?.recipientText}
           onClose={() => setDialog(null)}
-          onDone={async () => { await reload(); if (!view.enforcement) setDialog('preview'); }}
+          onDone={async () => { const wasNew = !view.enforcement; const updated = await reload(); setDialog(wasNew && updated?.enforcement ? 'preview' : null); }}
         />
       )}
       {dialog === 'preview' && view.enforcement && (

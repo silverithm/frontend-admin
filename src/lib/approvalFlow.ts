@@ -142,34 +142,50 @@ export function isJoinedWithPrevious(line: FlowApprover[], index: number): boole
 /** 앞 단계와 "함께 결재"로 묶기 / 풀기 — 마지막(결재) 단계와 첫 단계는 묶을 수 없다 */
 export function toggleJoinPrevious<T extends FlowApprover>(line: T[], index: number): T[] {
   if (index <= 0 || index >= line.length - 1) return line;
+  const own = line[index].parallelGroup;
+  const fresh = Math.max(0, ...line.map((item) => item.parallelGroup ?? 0)) + 1;
   if (isJoinedWithPrevious(line, index)) {
-    // 풀기: 이 사람부터 뒤로 이어진 같은 묶음 사람들은 새 묶음(또는 순차)으로 떨어진다
-    const number = line[index].parallelGroup;
-    let split = line.map((item, i) => (i === index ? { ...item, parallelGroup: undefined } as T : item));
-    const rest: number[] = [];
-    for (let i = index + 1; i < split.length && split[i].parallelGroup === number; i += 1) rest.push(i);
-    if (rest.length >= 2) {
-      // 남은 사람이 둘 이상이면 새 번호로 따로 묶음을 유지한다
-      const fresh = Math.max(0, ...line.map((item) => item.parallelGroup ?? 0)) + 1;
-      split = split.map((item, i) => (rest.includes(i) ? { ...item, parallelGroup: fresh } as T : item));
-    } else {
-      split = split.map((item, i) => (rest.includes(i) ? { ...item, parallelGroup: undefined } as T : item));
-    }
-    return normalizeFlowLine(split);
+    // 풀기: 묶음을 이 사람 앞에서 둘로 나눈다 — 이 사람부터 뒤로 이어진 사람들은 새 묶음(혼자면 순차)이 된다
+    let end = index;
+    while (end < line.length && line[end].parallelGroup === own) end += 1;
+    const lone = end - index < 2;
+    return normalizeFlowLine(line.map((item, i) => (
+      i >= index && i < end ? { ...item, parallelGroup: lone ? undefined : fresh } as T : item
+    )));
   }
+  // 묶기: 앞 사람과 합친다. 이 사람이 이미 뒤 사람들과 묶음의 맨 앞이었다면 그 묶음 전체가 함께 합쳐진다
   const prev = line[index - 1];
-  const number = prev.parallelGroup ?? Math.max(0, ...line.map((item) => item.parallelGroup ?? 0)) + 1;
-  const next = line.map((item, i) => (i === index - 1 || i === index ? { ...item, parallelGroup: number } as T : item));
-  return normalizeFlowLine(next);
+  const number = prev.parallelGroup ?? own ?? fresh;
+  return normalizeFlowLine(line.map((item, i) => (
+    i === index - 1 || i === index || (own != null && item.parallelGroup === own) ? { ...item, parallelGroup: number } as T : item
+  )));
 }
 
-/** 묶음 안에서 사람을 한 칸 옮기거나, 순차 단계끼리 자리를 바꾼다. 마지막(결재) 자리로는 못 옮긴다 */
+/**
+ * 순차 단계끼리 자리를 바꾸거나 묶음 안에서 사람을 옮긴다.
+ * 마지막(결재) 자리와는 못 바꾸고, 묶음 경계를 넘나드는 이동은 묶음이 깨지므로 하지 않는다.
+ * 혼자인 단계가 이웃한 묶음을 넘어 갈 때는 그 묶음 전체를 한 덩어리로 건너뛴다.
+ */
 export function moveInLine<T extends FlowApprover>(line: T[], index: number, direction: -1 | 1): T[] {
+  const last = line.length - 1;
   const target = index + direction;
-  if (target < 0 || target >= line.length) return line;
-  const next = [...line];
-  [next[index], next[target]] = [next[target], next[index]];
-  return normalizeFlowLine(next);
+  if (index < 0 || index >= last || target < 0 || target >= last) return line;
+  const groups = groupLine(line);
+  const at = groups.findIndex((g) => g.startIndex <= index && index < g.startIndex + g.members.length);
+  const mine = groups[at];
+  const neighbor = groups[at + direction];
+  if (mine.parallel) {
+    // 묶음 안에서는 같은 묶음 사람끼리만 자리를 바꾼다
+    if (!(target >= mine.startIndex && target < mine.startIndex + mine.members.length)) return line;
+    const next = [...line];
+    [next[index], next[target]] = [next[target], next[index]];
+    return normalizeFlowLine(next);
+  }
+  if (!neighbor) return line;
+  if (groups.indexOf(neighbor) === groups.length - 1) return line;
+  const flat = groups.map((g) => g.members);
+  [flat[at], flat[at + direction]] = [flat[at + direction], flat[at]];
+  return normalizeFlowLine(flat.flat());
 }
 
 /** 사람을 빼면 남은 묶음이 두 명 미만이 될 수 있어 같이 바로잡는다 */
@@ -194,6 +210,8 @@ export interface FlowStepLike {
 export function openSteps<T extends FlowStepLike>(steps: T[] | undefined): T[] {
   if (!steps || steps.length === 0) return [];
   const sorted = [...steps].sort((a, b) => a.stepOrder - b.stepOrder);
+  // 반려된 단계가 있으면 문서는 끝났으므로 열려 있는 차례가 없다
+  if (sorted.some((step) => step.status === 'REJECTED')) return [];
   const first = sorted.find((step) => step.status === 'PENDING');
   if (!first) return [];
   if (first.parallelGroup == null) return [first];

@@ -1903,7 +1903,7 @@ export async function downloadApprovalAuditCsv(filter: ApprovalAuditFilter): Pro
     const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
     const query = auditQuery({ ...filter, page: undefined, size: undefined });
     const response = await fetch(`/api/v1/approval-audit-logs/export${query}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'X-Carev-Flow': '1' },
     });
     if (!response.ok) {
         const error = await response.json().catch(() => ({}));

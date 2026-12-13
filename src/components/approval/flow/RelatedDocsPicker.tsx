@@ -16,6 +16,8 @@ import { MAX_RELATED_DOCS, linkTitle, toggleLink } from '@/lib/approvalLinks';
 import type { ApprovalLink, ApprovalRequest } from '@/types/approval';
 
 interface RelatedDocsPickerProps {
+  /** 고를 수 있는 최대 건수 — 가려진 관련 문서가 이미 자리를 차지할 때 줄여 쓴다 */
+  maxCount?: number;
   value: ApprovalLink[];
   onChange: (links: ApprovalLink[]) => void;
   /** 자기 자신은 고를 수 없다 */
@@ -26,7 +28,7 @@ interface RelatedDocsPickerProps {
  * 관련 문서 고르기 — 내가 열람할 수 있는 문서 중에서 제목·문서번호로 찾아 더한다(서버가 열람 권한으로 거른다).
  * 최대 10건. 고른 문서는 위에 칩으로 보이고, 누르면 뺀다.
  */
-export default function RelatedDocsPicker({ value, onChange, excludeId }: RelatedDocsPickerProps) {
+export default function RelatedDocsPicker({ value, onChange, excludeId, maxCount = MAX_RELATED_DOCS }: RelatedDocsPickerProps) {
   const [term, setTerm] = useState('');
   const [applied, setApplied] = useState('');
   const [results, setResults] = useState<ApprovalRequest[]>([]);
@@ -39,7 +41,7 @@ export default function RelatedDocsPicker({ value, onChange, excludeId }: Relate
   }, [term]);
 
   useEffect(() => {
-    if (!applied) { setResults([]); return; }
+    if (!applied) { setResults([]); setIsLoading(false); setError(''); return; }
     let cancelled = false;
     setIsLoading(true);
     setError('');
@@ -62,7 +64,7 @@ export default function RelatedDocsPicker({ value, onChange, excludeId }: Relate
     accessible: true,
   });
 
-  const isFull = value.length >= MAX_RELATED_DOCS;
+  const isFull = value.length >= maxCount;
 
   return (
     <VStack gap={2}>

@@ -53,18 +53,45 @@ test('마지막 단계는 묶을 수 없고 첫 단계는 앞이 없다', () => 
   assert.equal(toggleJoinPrevious(line, 0), line);
 });
 
-test('세 명 묶음에서 가운데를 풀면 남은 두 사람은 각자 따로, 뒤가 둘이면 묶음을 유지한다', () => {
+test('묶음을 풀면 그 사람 앞에서 둘로 나뉜다 — 뒤가 둘 이상이면 새 묶음, 혼자면 순차', () => {
   const line = [P(1), P(2), P(3), P(4), P(5)];
-  let l = toggleJoinPrevious(line, 1);
-  l = toggleJoinPrevious(l, 2);
-  assert.deepEqual(l.map((p) => p.parallelGroup), [1, 1, 1, undefined, undefined]);
-  const unjoined = toggleJoinPrevious(l, 1);
-  // 2번이 풀리면 3번 혼자 남아 순차가 된다
-  assert.deepEqual(unjoined.map((p) => p.parallelGroup), [undefined, undefined, undefined, undefined, undefined]);
-  const four = toggleJoinPrevious(toggleJoinPrevious(toggleJoinPrevious(line, 1), 2), 3);
+  const three = toggleJoinPrevious(toggleJoinPrevious(line, 1), 2);
+  assert.deepEqual(three.map((p) => p.parallelGroup), [1, 1, 1, undefined, undefined]);
+  // 2번 앞에서 나누면 1번 혼자(순차), 2·3번은 새 묶음으로 남는다
+  assert.deepEqual(toggleJoinPrevious(three, 1).map((p) => p.parallelGroup), [undefined, 1, 1, undefined, undefined]);
+  // 3번 앞에서 나누면 3번 혼자 → 순차, 1·2번은 묶음 유지
+  assert.deepEqual(toggleJoinPrevious(three, 2).map((p) => p.parallelGroup), [1, 1, undefined, undefined, undefined]);
+  const four = toggleJoinPrevious(three, 3);
   assert.deepEqual(four.map((p) => p.parallelGroup), [1, 1, 1, 1, undefined]);
-  const splitAt1 = toggleJoinPrevious(four, 1);
-  assert.deepEqual(splitAt1.map((p) => p.parallelGroup), [undefined, undefined, 1, 1, undefined]);
+  assert.deepEqual(toggleJoinPrevious(four, 1).map((p) => p.parallelGroup), [undefined, 1, 1, 1, undefined]);
+});
+
+test('묶기 — 뒤 사람들과 이미 묶음의 맨 앞이면 그 묶음 전체가 앞 사람과 합쳐진다', () => {
+  const l = [P(1), P(2, { parallelGroup: 1 }), P(3, { parallelGroup: 1 }), P(4)];
+  assert.deepEqual(toggleJoinPrevious(l, 1).map((p) => p.parallelGroup), [1, 1, 1, undefined]);
+  const two = [P(1, { parallelGroup: 1 }), P(2, { parallelGroup: 1 }), P(3, { parallelGroup: 2 }), P(4, { parallelGroup: 2 }), P(5)];
+  assert.deepEqual(toggleJoinPrevious(two, 2).map((p) => p.parallelGroup), [1, 1, 1, 1, undefined]);
+});
+
+test('moveInLine — 마지막 자리와는 못 바꾸고, 묶음 경계는 넘지 않으며, 혼자인 단계는 묶음을 통째로 건너뛴다', () => {
+  const seq = [P(1), P(2), P(3)];
+  assert.equal(moveInLine(seq, 1, 1), seq);
+  assert.deepEqual(moveInLine(seq, 0, 1).map((p) => p.approverId), [2, 1, 3]);
+  const g = [P(1, { parallelGroup: 1 }), P(2, { parallelGroup: 1 }), P(3), P(4)];
+  assert.equal(moveInLine(g, 1, 1), g);
+  assert.deepEqual(moveInLine(g, 0, 1).map((p) => p.approverId), [2, 1, 3, 4]);
+  const solo = [P(1), P(2, { parallelGroup: 1 }), P(3, { parallelGroup: 1 }), P(4)];
+  const moved = moveInLine(solo, 0, 1);
+  assert.deepEqual(moved.map((p) => p.approverId), [2, 3, 1, 4]);
+  assert.deepEqual(moved.map((p) => p.parallelGroup), [1, 1, undefined, undefined]);
+});
+
+test('openSteps — 반려된 단계가 있으면 열린 차례가 없다', () => {
+  const steps = [
+    { stepOrder: 1, status: 'REJECTED', approverId: 'a', parallelGroup: 1 },
+    { stepOrder: 2, status: 'PENDING', approverId: 'b', parallelGroup: 1 },
+  ];
+  assert.deepEqual(openSteps(steps), []);
 });
 
 test('사람을 빼서 묶음이 한 명이 되면 묶음이 풀린다, 마지막은 늘 단독 결재', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { VStack, HStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
@@ -36,21 +36,27 @@ export default function AuditLogSection() {
 
   useEffect(() => {
     let cancelled = false;
-    getApprovalFlowSettings().then((settings) => { if (!cancelled) setEnabled(settings.auditEnabled); });
+    getApprovalFlowSettings()
+      .then((settings) => { if (!cancelled) setEnabled(settings.auditEnabled); })
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : '설정을 불러오지 못했어요'); });
     return () => { cancelled = true; };
   }, []);
 
+  // 필터를 빨리 바꿀 때 늦게 온 이전 응답이 최신 결과를 덮지 않게 한다
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++loadSeq.current;
     setIsLoading(true);
     setError('');
     try {
       const result = await getApprovalAuditLogs({ action, from, to, page, size: PAGE_SIZE });
+      if (loadSeq.current !== mine) return;
       setLogs(result.logs);
       setTotal(result.total);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '기록을 불러오지 못했어요');
+      if (loadSeq.current === mine) setError(e instanceof Error ? e.message : '기록을 불러오지 못했어요');
     } finally {
-      setIsLoading(false);
+      if (loadSeq.current === mine) setIsLoading(false);
     }
   }, [action, from, to, page]);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -114,6 +114,9 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   /** 기안 작성 중 고른 관련 문서 — 고르지 않았으면(linksTouched=false) 상신·임시저장 때 건드리지 않는다 */
   const [composeLinks, setComposeLinks] = useState<ApprovalLink[]>([]);
   const [linksTouched, setLinksTouched] = useState(false);
+  // 이어쓰기에서 관련 문서를 늦게 불러올 때, 그 사이 닫았거나 사용자가 고른 경우 덮어쓰지 않기 위한 표시
+  const linksSeq = useRef(0);
+  const linksTouchedRef = useRef(false);
   const [showLinksDialog, setShowLinksDialog] = useState(false);
   /** 반려된 기안을 고쳐 쓰는 중이면 그 원본. 작성 화면에 반려 사유를 띄우는 데 쓴다 */
   const [revisedFrom, setRevisedFrom] = useState<ApprovalRequest | null>(null);
@@ -642,6 +645,8 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     setRevisedFrom(null);
     setComposeLinks([]);
     setLinksTouched(false);
+    linksTouchedRef.current = false;
+    linksSeq.current += 1;
   };
 
   /** 고른 관련 문서를 저장한 문서에 연결한다. 실패해도 상신·임시저장은 이미 끝났으므로 알리기만 한다 */
@@ -754,10 +759,15 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     setApprovalLine(toApproverCandidates(approval));
     setComposeLinks([]);
     setLinksTouched(false);
+    linksTouchedRef.current = false;
+    const seq = ++linksSeq.current;
     setShowNewApproval(true);
     // 이어쓰는 문서에 이미 붙여 둔 관련 문서를 불러온다 — 못 불러와도 이어쓰기는 그대로(고르지 않으면 건드리지 않는다)
     getApprovalRequestById(String(approval.id))
-      .then((response) => setComposeLinks(((response?.approval ?? response) as ApprovalRequest)?.links ?? []))
+      .then((response) => {
+        if (linksSeq.current !== seq || linksTouchedRef.current) return;
+        setComposeLinks(((response?.approval ?? response) as ApprovalRequest)?.links ?? []);
+      })
       .catch(() => {});
   };
 
@@ -948,7 +958,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         <ComposeLinksDialog
           initial={composeLinks}
           onClose={() => setShowLinksDialog(false)}
-          onConfirm={(links) => { setComposeLinks(links); setLinksTouched(true); }}
+          onConfirm={(links) => { setComposeLinks(links); setLinksTouched(true); linksTouchedRef.current = true; }}
         />
       )}
       {blankFormPrintElement}

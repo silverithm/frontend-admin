@@ -18,7 +18,9 @@ export default function RemindSection() {
 
   useEffect(() => {
     let cancelled = false;
-    getApprovalFlowSettings().then((settings) => { if (!cancelled) setHours(settings.remindHours); });
+    getApprovalFlowSettings()
+      .then((settings) => { if (!cancelled) setHours(settings.remindHours); })
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : '설정을 불러오지 못했어요'); });
     return () => { cancelled = true; };
   }, []);
 

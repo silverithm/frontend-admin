@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { VStack, HStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
@@ -43,15 +43,19 @@ export default function DelegationSection({ isAdmin }: DelegationSectionProps) {
   const [creating, setCreating] = useState<'ALL' | 'TEMPLATE' | null>(null);
   const { confirm, ConfirmContainer } = useConfirm();
 
+  // 탭을 빨리 바꿀 때 늦게 온 이전 응답이 최신 목록을 덮지 않게 한다
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setIsLoading(true);
     setError('');
     try {
-      setList(await getApprovalDelegations(!isAdmin || mine));
+      const result = await getApprovalDelegations(!isAdmin || mine);
+      if (loadSeq.current === seq) setList(result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '대결 목록을 불러오지 못했어요');
+      if (loadSeq.current === seq) setError(e instanceof Error ? e.message : '대결 목록을 불러오지 못했어요');
     } finally {
-      setIsLoading(false);
+      if (loadSeq.current === seq) setIsLoading(false);
     }
   }, [isAdmin, mine]);
 

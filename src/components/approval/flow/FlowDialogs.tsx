@@ -9,7 +9,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { circulateApproval, enforceApproval, updateApprovalLinks } from '@/lib/apiService';
-import { sameLinkSet } from '@/lib/approvalLinks';
+import { MAX_RELATED_DOCS, sameLinkSet } from '@/lib/approvalLinks';
 import { RECIPIENT_MAX, validateRecipient } from '@/lib/approvalEnforce';
 import type { ApprovalLink, ApprovalViewerEntry } from '@/types/approval';
 import ViewerSelector from '../ViewerSelector';
@@ -111,13 +111,13 @@ export function RelatedDocsDialog({ approvalId, initial, onClose, onDone }: { ap
       <Text type="supporting" color="secondary">
         함께 봐야 하는 이전 문서를 붙여 두면 결재하는 사람이 바로 찾아볼 수 있어요.
       </Text>
-      <RelatedDocsPicker value={links} onChange={setLinks} excludeId={approvalId} />
+      <RelatedDocsPicker value={links} onChange={setLinks} excludeId={approvalId} maxCount={Math.max(0, MAX_RELATED_DOCS - hidden.length)} />
     </DialogShell>
   );
 }
 
 /** 시행문 만들기 — 수신처를 적으면 결재칸 없는 대외 발송용 모양으로 출력할 수 있게 된다 */
-export function EnforceDialog({ approvalId, initialRecipient, onClose, onDone }: { approvalId: string | number; initialRecipient?: string; onClose: () => void; onDone: () => void }) {
+export function EnforceDialog({ approvalId, initialRecipient, onClose, onDone }: { approvalId: string | number; initialRecipient?: string; onClose: () => void; onDone: () => void | Promise<void> }) {
   const [recipient, setRecipient] = useState(initialRecipient ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -129,8 +129,8 @@ export function EnforceDialog({ approvalId, initialRecipient, onClose, onDone }:
     setError('');
     try {
       await enforceApproval(approvalId, recipient.trim());
-      onDone();
-      onClose();
+      // 부모가 새로 읽은 뒤 이 창을 닫거나 출력 화면으로 넘어간다(여기서 따로 닫지 않는다)
+      await onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : '시행문을 만들지 못했어요');
     } finally {

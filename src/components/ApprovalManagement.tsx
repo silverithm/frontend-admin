@@ -206,6 +206,8 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
 
   // 걸러내기는 서버가 한다 — 기간 밖이나 다른 분류의 문서는 애초에 내려오지 않는다
   const visibleApprovals = approvals;
+  // 필터·탭이 바뀌어 안 보이게 된 문서는 선택에서 제외해 센다
+  const pdfTargets = visibleApprovals.filter((a) => pdfIds.has(String(a.id)));
 
   // 전체 선택 체크박스가 렌더마다 같은 필터를 3번 반복 계산하던 것을 한 번으로 줄인다
   const selectableApprovals = useMemo(
@@ -421,7 +423,7 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
       <ConfirmContainer />
       {showBulkPdf && (
         <BulkPdfDialog
-          approvals={visibleApprovals.filter((a) => pdfIds.has(String(a.id)))}
+          approvals={pdfTargets}
           onClose={() => { setShowBulkPdf(false); setPdfMode(false); setPdfIds(new Set()); }}
         />
       )}
@@ -451,7 +453,7 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
                   onClick={() => setShowImport(true)}
                 />
               )}
-              {visibleApprovals.length > 0 && (
+              {(pdfMode || visibleApprovals.length > 0) && (
                 <Button
                   label={pdfMode ? 'PDF 고르기 끝내기' : 'PDF로 모아 받기'}
                   variant="secondary"
@@ -553,7 +555,7 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
           <Card padding={3}>
             <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
               <Text type="supporting" color="secondary">
-                {pdfIds.size > 0 ? `${pdfIds.size}건 선택됨 (한 번에 최대 ${BULK_PDF_LIMIT}건)` : `받을 문서를 골라 주세요 (한 번에 최대 ${BULK_PDF_LIMIT}건)`}
+                {pdfTargets.length > 0 ? `${pdfTargets.length}건 선택됨 (한 번에 최대 ${BULK_PDF_LIMIT}건)` : `받을 문서를 골라 주세요 (한 번에 최대 ${BULK_PDF_LIMIT}건)`}
               </Text>
               <HStack gap={2}>
                 <Button
@@ -561,7 +563,7 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
                   variant="primary"
                   size="sm"
                   icon={<Icon icon={FiDownload} size="sm" />}
-                  isDisabled={pdfIds.size === 0}
+                  isDisabled={pdfTargets.length === 0}
                   onClick={() => setShowBulkPdf(true)}
                 />
               </HStack>
@@ -621,10 +623,12 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
                 pdfMode ? (
                   <CheckboxInput
                     label="전체 선택"
-                    value={visibleApprovals.length > 0 && pdfIds.size === Math.min(visibleApprovals.length, BULK_PDF_LIMIT)}
-                    onChange={() => setPdfIds((current) => (
-                      current.size > 0 ? new Set() : new Set(visibleApprovals.slice(0, BULK_PDF_LIMIT).map((a) => String(a.id)))
-                    ))}
+                    value={visibleApprovals.length > 0 && pdfTargets.length === Math.min(visibleApprovals.length, BULK_PDF_LIMIT)}
+                    onChange={() => setPdfIds(
+                      pdfTargets.length === Math.min(visibleApprovals.length, BULK_PDF_LIMIT)
+                        ? new Set()
+                        : new Set(visibleApprovals.slice(0, BULK_PDF_LIMIT).map((a) => String(a.id)))
+                    )}
                   />
                 ) : activeTab === 'pending' && selectableApprovals.length > 0 ? (
                   <CheckboxInput
@@ -666,7 +670,7 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
                                 label="PDF로 받을 문서 선택"
                                 isLabelHidden
                                 value={pdfIds.has(String(approval.id))}
-                                isDisabled={!pdfIds.has(String(approval.id)) && pdfIds.size >= BULK_PDF_LIMIT}
+                                isDisabled={!pdfIds.has(String(approval.id)) && pdfTargets.length >= BULK_PDF_LIMIT}
                                 onChange={() => setPdfIds((current) => {
                                   const next = new Set(current);
                                   const key = String(approval.id);

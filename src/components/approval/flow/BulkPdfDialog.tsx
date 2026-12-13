@@ -66,9 +66,13 @@ export default function BulkPdfDialog({ approvals, onClose }: BulkPdfDialogProps
     : '';
 
   useEffect(() => {
-    if (started.current) return;
+    cancelled.current = false;
+    // 창이 사라지면(화면 이동 등) 남은 문서를 계속 만들지 않는다
+    const stop = () => { cancelled.current = true; };
+    if (started.current) return stop;
     started.current = true;
     void run();
+    return stop;
     // 한 번만 실행한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -106,6 +110,7 @@ export default function BulkPdfDialog({ approvals, onClose }: BulkPdfDialogProps
     try {
       const ids = approvals.map((a) => a.id);
       const check = await checkApprovalBulkDownload(ids);
+      if (cancelled.current) return;
       const byId = new Map(approvals.map((a) => [String(a.id), a]));
       const targets = check.allowed.map((id) => byId.get(id)).filter((a): a is ApprovalRequest => !!a);
       const issues = check.denied.map((d) => `${byId.get(d.id)?.title ?? `#${d.id}`} — ${d.reason || '내려받을 수 없는 문서예요'}`);
