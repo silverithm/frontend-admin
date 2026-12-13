@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { forwardFlowHeader } from '@/lib/carevFlowHeader';
 
 /**
  * `/api/v1/<base>/**`를 그대로 백엔드로 넘기는 포괄 프록시 — 실험실 프록시(api/v1/lab)와 같은 규칙.
@@ -31,6 +32,7 @@ export async function proxyToBackend(request: NextRequest, base: string, path: s
   const headers: Record<string, string> = { Accept: 'application/json' };
   const authHeader = request.headers.get('authorization');
   if (authHeader) headers['Authorization'] = authHeader;
+  forwardFlowHeader(request, headers);
 
   let body: string | undefined;
   if (request.method === 'POST' || request.method === 'PUT' || request.method === 'PATCH') {

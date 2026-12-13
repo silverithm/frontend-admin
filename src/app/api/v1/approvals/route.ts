@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { forwardFlowHeader } from '@/lib/carevFlowHeader';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'https://silverithm.site';
 
@@ -36,6 +37,7 @@ export async function GET(request: NextRequest) {
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    forwardFlowHeader(request, backendHeaders);
 
     // 내 결재 조회 (직원용)
     if (requesterId) {
@@ -116,6 +118,7 @@ export async function POST(request: NextRequest) {
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    forwardFlowHeader(request, backendHeaders);
 
     const backendUrl = `${BACKEND_URL}/api/v1/approvals?companyId=${companyId}&requesterId=${requesterId}&requesterName=${encodeURIComponent(requesterName)}`;
 
@@ -165,6 +168,7 @@ export async function PUT(request: NextRequest) {
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    forwardFlowHeader(request, backendHeaders);
 
     const backendUrl = `${BACKEND_URL}/api/v1/approvals/${action}?processedBy=${processedBy}&processedByName=${encodeURIComponent(processedByName)}`;
 

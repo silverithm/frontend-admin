@@ -128,7 +128,7 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
       .filter((step) => step.status === 'PENDING' && step.approverId !== myApproverId)
       .map((step) => `${step.roleLabel === 'FINAL' ? '결재' : '검토'} ${step.approverName}`);
     return confirm({
-      title: '직권 승인 (전결)',
+      title: '직권 승인',
       message: `아직 처리되지 않은 결재 단계가 남아 있습니다.\n남은 단계: ${remaining.join(' → ')}\n\n남은 단계를 건너뛰고 즉시 최종 승인합니다. 계속하시겠습니까?`,
       confirmText: '직권 승인',
       type: 'warning',
@@ -809,7 +809,7 @@ export default function ApprovalManagement({ canManage = true }: ApprovalManagem
             handleApprove(quickApproveTarget.id, {
               ...(signatureBase64 ? { signatureBase64 } : {}),
               ...(comment ? { comment } : {}),
-              // 내 차례가 아닌 건은 관리자 직권 승인(전결)으로 처리
+              // 내 차례가 아닌 건은 관리자 직권 승인으로 처리
               ...(isActionable(quickApproveTarget) ? {} : { force: true }),
             });
           }

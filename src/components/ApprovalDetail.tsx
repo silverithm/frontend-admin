@@ -38,7 +38,7 @@ interface ApprovalDetailProps {
   isProcessing?: boolean;
   /**
    * 결재를 처리할 수 있는 사람인지 (관리자 또는 APPROVAL_MANAGE 보유 직원).
-   * 결재선 없는 legacy 문서·직권 처리(전결) 가드에 쓰인다 — 열람만 가능한 사람에게
+   * 결재선 없는 legacy 문서·직권 처리 가드에 쓰인다 — 열람만 가능한 사람에게
    * 승인/반려 버튼이 노출되지 않도록 기본값은 false(안전 측)로 둔다.
    */
   canManage?: boolean;
@@ -109,7 +109,7 @@ export default function ApprovalDetail({
     ? (currentStep ? currentStep.approverId === myApproverId : false)
     : canManage;
   const canAct = approval.status === 'PENDING' && isMyTurn;
-  // 관리자 직권 처리(전결): 결재선이 있고 내 차례가 아닐 때, canManage 보유자만 강제 처리 가능 (백엔드가 재검증)
+  // 관리자 직권 처리: 결재선이 있고 내 차례가 아닐 때, canManage 보유자만 강제 처리 가능 (백엔드가 재검증)
   const isForceMode = approval.status === 'PENDING' && hasLine && !isMyTurn && canManage;
 
   // 직권 승인 전 경고 — 건너뛰게 될 남은 결재 단계를 알려주고 확인받는다
@@ -118,7 +118,7 @@ export default function ApprovalDetail({
       .filter((step) => step.status === 'PENDING' && step.approverId !== myApproverId)
       .map((step) => `${step.roleLabel === 'FINAL' ? '결재' : '검토'} ${step.approverName}`);
     return confirm({
-      title: '직권 승인 (전결)',
+      title: '직권 승인',
       message: `아직 처리되지 않은 결재 단계가 남아 있습니다.\n남은 단계: ${remaining.join(' → ')}\n\n남은 단계를 건너뛰고 즉시 최종 승인합니다. 계속하시겠습니까?`,
       confirmText: '직권 승인',
       type: 'warning',
@@ -212,7 +212,7 @@ export default function ApprovalDetail({
                     status="info"
                     icon={<MemberAvatar name={currentStep.approverName} id={currentStep.approverId} type={currentStep.approverType} size={32} />}
                     title={`현재 ${currentStep.approverName}님의 결재 차례입니다.`}
-                    description="관리자는 직권 승인(전결)으로 남은 검토 단계를 건너뛰고 즉시 처리할 수 있습니다."
+                    description="관리자는 직권 승인으로 남은 검토 단계를 건너뛰고 즉시 처리할 수 있습니다."
                   />
                 )}
 
@@ -402,7 +402,7 @@ export default function ApprovalDetail({
                     onClick={() => setShowRejectForm(true)}
                   />
                   <Button
-                    label={isForceMode ? '직권 승인 (전결)' : '승인'}
+                    label={isForceMode ? '직권 승인' : '승인'}
                     variant="primary"
                     icon={<Icon icon={FiCheck} size="sm" />}
                     isDisabled={(!canAct && !isForceMode) || isProcessing}

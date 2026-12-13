@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { forwardFlowHeader } from '@/lib/carevFlowHeader';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'https://silverithm.site';
 
@@ -29,6 +30,7 @@ export async function POST(
       Accept: 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    forwardFlowHeader(request, backendHeaders);
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approvals/${id}/submit`, {
       method: 'POST',

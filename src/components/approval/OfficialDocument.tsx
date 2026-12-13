@@ -373,8 +373,8 @@ export default function OfficialDocument({
                     ) : box.status === 'APPROVED' && box.name ? (
                       box.label === '기안' ? box.name : `${box.name} (인)`
                     ) : box.status === 'SKIPPED' ? (
-                      // 관리자 직권 승인(전결)으로 건너뛴 단계
-                      '전결'
+                      // 관리자 직권 승인으로 건너뛴 단계
+                      '직권 승인으로 생략'
                     ) : box.status === 'PENDING' ? (
                       '결재중'
                     ) : (

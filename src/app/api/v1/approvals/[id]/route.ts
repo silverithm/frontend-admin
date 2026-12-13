@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { forwardFlowHeader } from '@/lib/carevFlowHeader';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'https://silverithm.site';
 
@@ -30,6 +31,7 @@ export async function GET(
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    forwardFlowHeader(request, backendHeaders);
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approvals/${id}`, {
       method: 'GET',
@@ -79,8 +81,9 @@ export async function PUT(
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    forwardFlowHeader(request, backendHeaders);
 
-    // force=true: 관리자 직권 승인/반려 (전결) — 백엔드가 관리자 여부를 재검증한다
+    // force=true: 관리자 직권 승인/반려 — 백엔드가 관리자 여부를 재검증한다
     const force = url.searchParams.get('force') === 'true';
     let backendUrl = `${BACKEND_URL}/api/v1/approvals/${id}/${action}?processedBy=${processedBy}&processedByName=${encodeURIComponent(processedByName)}${force ? '&force=true' : ''}`;
     let backendBody = undefined;
@@ -135,6 +138,7 @@ export async function DELETE(
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    forwardFlowHeader(request, backendHeaders);
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approvals/${id}`, {
       method: 'DELETE',

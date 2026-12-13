@@ -6,7 +6,8 @@ export type ApprovalStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
 export type ApprovalStepStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SKIPPED';
 
 // 결재선 단계 역할
-export type ApprovalStepRole = 'REVIEWER' | 'FINAL';
+/** AGREE = 합의 — 검토와 같은 단계지만 결재선에서 '합의'로 불린다 (병렬 묶음에서 주로 쓴다) */
+export type ApprovalStepRole = 'REVIEWER' | 'AGREE' | 'FINAL';
 
 // 결재자 유형 (ADMIN=기관 관리자 계정, MEMBER=직원)
 export type ApproverType = 'ADMIN' | 'MEMBER';
@@ -25,12 +26,22 @@ export interface ApprovalStep {
   rejectReason?: string;
   /** 승인 시 남긴 의견 (없으면 null) */
   comment?: string | null;
+  /** 같은 값이면 함께 결재하는 묶음(병렬). 없으면 순차 단계 */
+  parallelGroup?: number;
+  /** 대결로 처리됐을 때만 — 원래 결재자(approverName은 원래 결재자 그대로 온다) */
+  delegatedFromName?: string;
+  /** 대결로 처리됐을 때만 — 실제로 처리한 사람 */
+  processedByName?: string;
 }
 
 // 결재선 지정 항목 (생성 요청) — 리스트 순서가 결재 순서, 마지막이 최종 결재자
 export interface ApprovalLineEntry {
   approverType: ApproverType;
   approverId: number;           // app_user.id 또는 members.id
+  /** 안 보내면 지금 규칙: 마지막=결재, 나머지=검토 */
+  role?: ApprovalStepRole;
+  /** 같은 값이면 함께 결재(병렬). 안 보내면 순차 */
+  parallelGroup?: number;
 }
 
 // 결재자 후보 (결재선 지정용)
@@ -154,6 +165,30 @@ export interface ApprovalRequest {
   externalDocNumber?: string | null;
   /** 대표 첨부 외의 딸린 파일들 */
   extraAttachments?: { fileUrl: string; fileName: string; fileSize?: number | null }[];
+  /** 내가 공람으로 받은 문서일 때만 — 보낸 사람 */
+  circulatedFromName?: string;
+  /** 시행문으로 만든 문서일 때만 */
+  enforcement?: ApprovalEnforcement;
+  /** 관련 문서 — 지금 보는 사람이 열람 권한이 없으면 accessible=false 로 제목이 가려져 온다 */
+  links?: ApprovalLink[];
+}
+
+/** 시행문 설정 (관리자가 승인 완료 문서에 만든다) */
+export interface ApprovalEnforcement {
+  recipientText: string;
+  enforcedAt: string;
+  enforcedByName: string;
+  /** 직인 이미지 — 등록 전이면 없다 */
+  sealUrl?: string | null;
+}
+
+/** 관련 문서 한 건 */
+export interface ApprovalLink {
+  id: number | string;
+  title?: string;
+  status?: ApprovalStatus;
+  docNumberDisplay?: string;
+  accessible: boolean;
 }
 
 /**
@@ -202,4 +237,92 @@ export interface ApprovalListResponse {
 export interface BulkApprovalRequest {
   ids: string[];
   rejectReason?: string;  // 일괄 반려 시 사유
+}
+
+// ── 대결·위임전결 ──
+
+/** 대결 = 부재 기간 동안 모든 결재(ALL), 위임전결 = 특정 양식만(TEMPLATE) */
+export type ApprovalDelegationScope = 'ALL' | 'TEMPLATE';
+
+export type ApprovalDelegationStatus = '예정' | '진행 중' | '끝남' | '철회';
+
+export interface ApprovalDelegation {
+  id: number;
+  fromType: ApproverType;
+  fromId: number;
+  fromName: string;
+  toType: ApproverType;
+  toId: number;
+  toName: string;
+  startAt: string;
+  endAt: string;
+  scope: ApprovalDelegationScope;
+  templateId?: number | null;
+  templateName?: string | null;
+  reason?: string | null;
+  status: ApprovalDelegationStatus;
+}
+
+export interface CreateApprovalDelegation {
+  toType: ApproverType;
+  toId: number;
+  startAt: string;
+  endAt: string;
+  scope: ApprovalDelegationScope;
+  templateId?: number;
+  reason?: string;
+  /** 관리자가 다른 사람 대신 만들 때만 */
+  fromType?: ApproverType;
+  fromId?: number;
+}
+
+// ── 열람·처리 기록(감사 로그) ──
+
+export type ApprovalAuditAction =
+  | 'VIEW' | 'CREATE' | 'EDIT' | 'SUBMIT' | 'APPROVE' | 'REJECT' | 'FORCE' | 'PRINT' | 'DOWNLOAD' | 'DELETE';
+
+export interface ApprovalAuditLog {
+  id: number;
+  requestId?: number | null;
+  requestTitle?: string | null;
+  actorType?: string;
+  actorRefId?: number;
+  actorName: string;
+  action: ApprovalAuditAction;
+  detail?: string | null;
+  ip?: string | null;
+  createdAt: string;
+}
+
+export interface ApprovalAuditFilter {
+  requestId?: string;
+  actorId?: string;
+  action?: ApprovalAuditAction | '';
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
+}
+
+// ── 공람 ──
+
+export interface ApprovalCirculationItem {
+  name: string;
+  circulatedAt: string;
+  readAt?: string | null;
+}
+
+export interface ApprovalCirculation {
+  items: ApprovalCirculationItem[];
+  total: number;
+  read: number;
+}
+
+// ── 결재 설정 (흐름 묶음 쪽 항목) ──
+
+export interface ApprovalFlowSettings {
+  /** 열람·처리 기록을 남기는지 */
+  auditEnabled: boolean;
+  /** 이 시간 넘게 기다리면 알린다. null = 끔 */
+  remindHours: number | null;
 }

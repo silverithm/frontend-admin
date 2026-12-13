@@ -268,6 +268,10 @@ async function sendAuthedRequest(fullUrl: string, options: RequestInit): Promise
         if (token) {
             headers['Authorization'] = `Bearer ${token}`;
         }
+        // 결재 흐름(병렬·합의·대결·공람…)을 그릴 수 있는 클라이언트라는 표시 — 서버가 옛 앱에는 새 개념을 내리지 않는다
+        if (fullUrl.startsWith('/api/v1/approval')) {
+            headers['X-Carev-Flow'] = '1';
+        }
         return headers;
     };
 
@@ -1893,7 +1897,7 @@ export async function approveApprovalRequest(id: string, options?: { signatureBa
 
     const approveBody = buildApproveBody(options);
 
-    // force: 관리자 직권 승인(전결) — 남은 검토 단계를 건너뛰고 즉시 최종 승인
+    // force: 관리자 직권 승인 — 남은 검토 단계를 건너뛰고 즉시 최종 승인
     return fetchWithAuth(`/api/v1/approvals/${id}?action=approve&processedBy=${userId}&processedByName=${encodeURIComponent(userName)}${options?.force ? '&force=true' : ''}`, {
         method: 'PUT',
         // 서명·의견(선택)을 JSON 본문으로 — 둘 다 없으면 본문 없이
