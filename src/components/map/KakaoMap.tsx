@@ -76,7 +76,8 @@ export default function KakaoMap(props: TransportMapProps & { onFail: () => void
       .then((kakao: Kakao) => {
         if (!alive || !hostRef.current) return;
         const map = new kakao.maps.Map(host, { center: new kakao.maps.LatLng(DEFAULT_VIEW[0], DEFAULT_VIEW[1]), level: 12 });
-        map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+        // 확대 단추는 왼쪽 위 — Leaflet과 같은 자리, 오른쪽 위 '전체 보기'와 겹치지 않게
+        map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.TOPLEFT);
         kakao.maps.event.addListener(map, 'click', (e: Kakao) => clickRef.current?.(e.latLng.getLat(), e.latLng.getLng()));
         // 확대·이동이 끝나면 이름 알약을 다시 고른다
         kakao.maps.event.addListener(map, 'idle', labels);

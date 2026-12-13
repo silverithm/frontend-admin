@@ -115,7 +115,9 @@ export function applyHomeLabels(
   const on = pickLabelIds(cands, { view, blocked });
   for (const p of pins) p.el.dataset.label = on.get(p.id) ?? 'off';
   if (host) {
-    const hidden = pins.filter((p) => !p.selected && !on.has(p.id)).length;
+    // 화면 밖 점은 세지 않는다 — 한 댁을 크게 본 때 '이름 77개는 확대하면 보여요'가 뜨던 것
+    const visible = new Set(cands.filter((c) => c.x >= 0 && c.y >= 0 && c.x <= view.w && c.y <= view.h).map((c) => c.id));
+    const hidden = pins.filter((p) => !p.selected && visible.has(p.id) && !on.has(p.id)).length;
     let note = host.querySelector<HTMLElement>(`.${styles.hiddenNote}`);
     if (hidden === 0) { note?.remove(); return; }
     if (!note) {
