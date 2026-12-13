@@ -290,7 +290,7 @@ export interface ApprovalAuditLog {
   requestId?: number | null;
   requestTitle?: string | null;
   actorType?: string;
-  actorRefId?: number;
+  actorId?: number;
   actorName: string;
   action: ApprovalAuditAction;
   detail?: string | null;
