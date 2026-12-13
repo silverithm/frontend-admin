@@ -40,6 +40,7 @@ import UserManagement from "@/components/UserManagement";
 import SubscriptionStatus from "@/components/SubscriptionStatus";
 import ApprovalManagement from "@/components/ApprovalManagement";
 import ApprovalTemplateManager from "@/components/ApprovalTemplateManager";
+import ApprovalSettingsPanel from "@/components/approval/settings/ApprovalSettingsPanel";
 import EmployeeApproval from "@/components/EmployeeApproval";
 import NoticeManagement from "@/components/NoticeManagement";
 import PlazaManagement from "@/components/plaza/PlazaManagement";
@@ -137,7 +138,7 @@ type MainTab = "dashboard" | "notice" | "chat" | "schedule" | "approval" | "work
 
 /** 알림 카드의 '열기'로 이 화면에서 갈 수 있는 곳 (업무진행도·채팅은 늘 열 수 있다) */
 const ADMIN_NOTIFICATION_TARGETS: NotificationTarget[] = ["approval", "notice", "vacation", "schedule", "members"];
-type ApprovalSubTab = "management" | "templates" | "submit";
+type ApprovalSubTab = "management" | "templates" | "submit" | "settings";
 // 배차관리는 편의기능 탭으로 옮겨져 더 이상 일정 서브탭이 아니다.
 type ScheduleMode = "schedule" | "annual";
 // 편의기능 탭에 들어가는 부가 도구들. 새 편의기능을 붙일 때 여기에 키를 추가한다.
@@ -1427,6 +1428,10 @@ export default function AdminPage() {
                                     <Button label="양식 관리" variant="ghost" size="sm" onClick={() => setApprovalSubTab("templates")} style={{ width: "100%", justifyContent: "flex-start" }} />
                                     </div>
                                     )}
+                                    <div className="carev-nav-item">
+                                    {approvalSubTab === "settings" && <NavPill id="carev-subnav-approval" />}
+                                    <Button label="결재 설정" variant="ghost" size="sm" onClick={() => setApprovalSubTab("settings")} style={{ width: "100%", justifyContent: "flex-start" }} />
+                                    </div>
                                 </SubNav>
                             )}
                             </AnimatePresence>
@@ -1673,6 +1678,8 @@ export default function AdminPage() {
                                 <ApprovalManagement />
                             ) : approvalSubTab === "templates" && isAdmin ? (
                                 <ApprovalTemplateManager canManage={isAdmin} canStampSeal={isAdmin} />
+                            ) : approvalSubTab === "settings" ? (
+                                <ApprovalSettingsPanel isAdmin={isAdmin} />
                             ) : (
                                 <EmployeeApproval />
                             )}
