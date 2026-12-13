@@ -3484,6 +3484,8 @@ export interface AttendanceDailyRow {
     name: string;
     position?: string | null;
     team?: string | null;
+    /** 여러 팀에 속하면 전부(새 서버). 없으면 team만 */
+    teams?: string[] | null;
     checkInTime?: string | null;
     checkInMethod?: AttendanceMethod | null;
     checkInDistanceM?: number | null;
@@ -3505,7 +3507,7 @@ export interface AttendanceDaily {
     counts: { total: number; checkedIn: number; checkedOut: number; notYet: number; onVacation: number };
     rows: AttendanceDailyRow[];
     /** 오늘 거절된 시도 */
-    rejected: { memberName: string; time: string; result: string; distanceM?: number | null; method?: AttendanceMethod | null; place?: string | null; elderName?: string | null }[];
+    rejected: { memberName: string; time: string; result: string; distanceM?: number | null; method?: AttendanceMethod | null; place?: string | null; elderName?: string | null; personId?: string | null }[];
 }
 
 export async function getAttendanceDaily(date: string): Promise<AttendanceDaily> {
@@ -3523,21 +3525,28 @@ export interface AttendanceMonthlyDay {
     outElderName?: string | null;
     periods?: AttendancePeriod[];
     workedMinutes?: number | null;
+    /** 그날 승인된 휴가("연차"·"반차"·"휴무") — 휴가만 있는 날도 days에 들어온다(새 서버) */
+    vacation?: string | null;
+    note?: string | null;
+}
+
+export interface AttendanceMonthlyMember {
+    memberId?: number | null;
+    personId?: string | null;
+    admin?: boolean;
+    name: string;
+    position?: string | null;
+    team?: string | null;
+    teams?: string[] | null;
+    workedDays: number;
+    /** 그달 다 찍힌 구간들의 합(분) — 옛 서버는 안 준다 */
+    workedMinutes?: number;
+    days: Record<string, AttendanceMonthlyDay>;
 }
 
 export interface AttendanceMonthly {
     month: string;
-    members: {
-        memberId?: number | null;
-        personId?: string | null;
-        admin?: boolean;
-        name: string;
-        position?: string | null;
-        workedDays: number;
-        /** 그달 다 찍힌 구간들의 합(분) — 옛 서버는 안 준다 */
-        workedMinutes?: number;
-        days: Record<string, AttendanceMonthlyDay>;
-    }[];
+    members: AttendanceMonthlyMember[];
 }
 
 export async function getAttendanceMonthly(month: string): Promise<AttendanceMonthly> {
@@ -3564,6 +3573,7 @@ export async function saveAttendanceRecord(data: {
     checkOutTime: string | null;
     /** 그날 구간 전부(빈 목록이면 다 지운다). 새 서버는 이것을 쓴다 */
     periods?: { checkInTime: string | null; checkOutTime: string | null }[];
+    /** 생략하면 메모 유지, 빈 문자열이면 지운다 */
     note?: string;
 }): Promise<unknown> {
     return fetchWithAuth('/api/v1/attendance/records', { method: 'PUT', body: JSON.stringify(data) });
