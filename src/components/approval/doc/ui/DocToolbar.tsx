@@ -45,10 +45,11 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
   }, [editor]);
 
   const A = (name: string, attrs?: Record<string, unknown>) => editor.isActive(name, attrs);
-  const btn = (label: string, icon: React.ReactNode, run: () => unknown, active?: boolean, extra?: { disabled?: boolean; trigger?: boolean; text?: string }) => (
+  const btn = (label: string, icon: React.ReactNode, run: () => unknown, active?: boolean, extra?: { disabled?: boolean; trigger?: boolean; text?: string; pop?: Pop }) => (
     <button
-      type="button" className={`carev-tb${active ? ' is-on' : ''}`} title={label} aria-label={label} aria-pressed={active}
+      type="button" className={`carev-tb${active ? ' is-on' : ''}`} title={label} aria-label={label} aria-pressed={extra?.trigger ? undefined : active}
       disabled={extra?.disabled} data-popover-trigger={extra?.trigger ? '' : undefined}
+      aria-haspopup={extra?.trigger ? (extra.pop === 'more' ? 'menu' : 'dialog') : undefined} aria-expanded={extra?.trigger ? (pop === extra.pop || (extra.pop === 'more' && pop === 'symbol')) : undefined}
       onMouseDown={(e) => e.preventDefault()} onClick={() => run()}
     >{icon}{extra?.text && <span className="carev-tb-lbl">{extra.text}</span>}</button>
   );
@@ -70,7 +71,7 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
           {FONT_SIZES.map((s) => <option key={s} value={s}>{s}pt</option>)}
         </select>
         <span className="carev-tb-pos">
-          {btn('줄 간격', <IconLineHeight size={sz} />, () => toggle('lh'), false, { trigger: true })}
+          {btn('줄 간격', <IconLineHeight size={sz} />, () => toggle('lh'), false, { trigger: true, pop: 'lh' })}
           <Popover open={pop === 'lh'} onClose={close}>
             <div className="carev-menu-title">줄 간격</div>
             {LINE_HEIGHTS.map((l) => (
@@ -85,7 +86,7 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
         {btn('취소선 (Ctrl+Shift+S)', <IconStrikethrough size={sz} />, () => c().toggleStrike().run(), A('strike'))}
         {sep}
         <span className="carev-tb-pos">
-          {btn('글자색', <IconPalette size={sz} />, () => toggle('color'), false, { trigger: true })}
+          {btn('글자색', <IconPalette size={sz} />, () => toggle('color'), false, { trigger: true, pop: 'color' })}
           <Popover open={pop === 'color'} onClose={close}>
             <div className="carev-menu-title">글자색</div>
             <div className="carev-menu-swatches">
@@ -95,7 +96,7 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
           </Popover>
         </span>
         <span className="carev-tb-pos">
-          {btn('형광펜', <IconHighlight size={sz} />, () => toggle('hl'), A('highlight'), { trigger: true })}
+          {btn('형광펜', <IconHighlight size={sz} />, () => toggle('hl'), A('highlight'), { trigger: true, pop: 'hl' })}
           <Popover open={pop === 'hl'} onClose={close}>
             <div className="carev-menu-title">형광펜</div>
             <div className="carev-menu-swatches">
@@ -114,7 +115,7 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
         {btn('번호 목록', <IconListNumbers size={sz} />, () => c().toggleOrderedList().run(), A('orderedList'))}
         {sep}
         <span className="carev-tb-pos">
-          {btn('표 넣기', <IconTable size={sz} />, () => toggle('table'), tableOn, { trigger: true, text: '표' })}
+          {btn('표 넣기', <IconTable size={sz} />, () => toggle('table'), tableOn, { trigger: true, pop: 'table', text: '표' })}
           <Popover open={pop === 'table'} onClose={close}>
             <TableGridPicker onPick={(r, cc, h) => { c().insertTable({ rows: r, cols: cc, withHeaderRow: h }).run(); close(); }} />
           </Popover>
@@ -122,19 +123,19 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
         {btn('사진 넣기', <IconPhoto size={sz} />, onPickImage, false, { text: '사진' })}
         {sep}
         <span className="carev-tb-pos">
-          {btn('더 보기', <span className="carev-tb-text" aria-hidden>⋯</span>, () => toggle('more'), false, { trigger: true, text: '더 보기' })}
-          <Popover open={pop === 'more'} onClose={close} align="right">
+          {btn('더 보기', <span className="carev-tb-text" aria-hidden>⋯</span>, () => toggle('more'), false, { trigger: true, pop: 'more', text: '더 보기' })}
+          <Popover open={pop === 'more'} onClose={close} align="right" menu>
             <div className="carev-menu-title">넣기</div>
-            <button type="button" className="carev-menu-item" onClick={() => { c().insertContent(onToday()).run(); close(); }}>오늘 날짜</button>
-            <button type="button" className="carev-menu-item" onClick={() => { c().setHorizontalRule().run(); close(); }}>구분선</button>
-            <button type="button" className="carev-menu-item" onClick={() => { c().setPageBreak().run(); close(); }}>쪽 나누기</button>
-            <button type="button" className="carev-menu-item" onClick={() => setPop('symbol')}>기호 ※ …</button>
+            <button type="button" role="menuitem" className="carev-menu-item" onClick={() => { c().insertContent(onToday()).run(); close(); }}>오늘 날짜</button>
+            <button type="button" role="menuitem" className="carev-menu-item" onClick={() => { c().setHorizontalRule().run(); close(); }}>구분선</button>
+            <button type="button" role="menuitem" className="carev-menu-item" onClick={() => { c().setPageBreak().run(); close(); }}>쪽 나누기</button>
+            <button type="button" role="menuitem" className="carev-menu-item" onClick={() => setPop('symbol')}>기호 ※ …</button>
             <div className="carev-menu-title">글 모양</div>
-            <button type="button" className="carev-menu-item" onClick={() => { c().indentLess().run(); close(); }}>내어쓰기 (Shift+Tab)</button>
-            <button type="button" className="carev-menu-item" onClick={() => { c().indentMore().run(); close(); }}>들여쓰기 (Tab)</button>
-            <button type="button" className="carev-menu-item" onClick={() => { c().unsetAllMarks().clearNodes().run(); close(); }}>서식 지우기</button>
+            <button type="button" role="menuitem" className="carev-menu-item" onClick={() => { c().indentLess().run(); close(); }}>내어쓰기 (Shift+Tab)</button>
+            <button type="button" role="menuitem" className="carev-menu-item" onClick={() => { c().indentMore().run(); close(); }}>들여쓰기 (Tab)</button>
+            <button type="button" role="menuitem" className="carev-menu-item" onClick={() => { c().unsetAllMarks().clearNodes().run(); close(); }}>서식 지우기</button>
             <div className="carev-menu-title">찾기</div>
-            <button type="button" className="carev-menu-item" onClick={() => { onFind(false); close(); }}>찾기·바꾸기 (Ctrl+F)</button>
+            <button type="button" role="menuitem" className="carev-menu-item" onClick={() => { onFind(false); close(); }}>찾기·바꾸기 (Ctrl+F)</button>
           </Popover>
           <Popover open={pop === 'symbol'} onClose={close} align="right">
             <div className="carev-menu-title">기호</div>
@@ -147,7 +148,7 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
           <>
             {sep}
             <span className="carev-tb-pos">
-              {btn('채울 칸 넣기', <IconForms size={sz} />, () => toggle('field'), false, { trigger: true, text: '채울 칸' })}
+              {btn('채울 칸 넣기', <IconForms size={sz} />, () => toggle('field'), false, { trigger: true, pop: 'field', text: '채울 칸' })}
               <Popover open={pop === 'field'} onClose={close}>
                 <div className="carev-menu-title">채울 칸 넣기</div>
                 {(Object.keys(FIELD_TYPE_LABEL) as FieldType[]).map((t) => (
@@ -184,7 +185,7 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
             <>
               <span className="carev-tb-hint">표 안에서 오른쪽 클릭하면 줄·칸·셀 메뉴가 나와요</span>
               <span className="carev-tb-pos">
-                <button type="button" className="carev-tb-btn" data-popover-trigger onClick={() => toggle('cellcolor')}>셀 색</button>
+                <button type="button" className="carev-tb-btn" data-popover-trigger aria-haspopup="dialog" aria-expanded={pop === 'cellcolor'} onClick={() => toggle('cellcolor')}>셀 색</button>
                 <Popover open={pop === 'cellcolor'} onClose={close}>
                   <div className="carev-menu-swatches">
                     {['#fef3c7', '#dcfce7', '#dbeafe', '#fce7f3', '#e5e7eb', '#f1f1f1'].map((col) => (
@@ -195,7 +196,7 @@ export function DocToolbar({ editor, mode, embedded, onFind, onPickImage, onToda
                 </Popover>
               </span>
               <span className="carev-tb-pos">
-                <button type="button" className="carev-tb-btn" data-popover-trigger onClick={() => toggle('border')}>테두리</button>
+                <button type="button" className="carev-tb-btn" data-popover-trigger aria-haspopup="dialog" aria-expanded={pop === 'border'} onClick={() => toggle('border')}>테두리</button>
                 <Popover open={pop === 'border'} onClose={close}><BorderPanel editor={editor} /></Popover>
               </span>
               <button type="button" className="carev-tb-btn" onClick={() => c().mergeCells().run()} disabled={!editor.can().mergeCells()}>셀 합치기</button>

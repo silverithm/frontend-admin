@@ -83,14 +83,16 @@ export function BorderPanel({ editor, onDone }: { editor: Editor; onDone?: () =>
 
 /** 표 안 오른쪽 클릭 메뉴 (앱은 길게 누르기). 한글 프로그램 용어: 줄=가로, 칸=세로, 셀 */
 export function TableContextMenu({ editor, canEditStructure }: { editor: Editor; canEditStructure: boolean }) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [at, setAt] = useState<{ x: number; y: number; kbd?: boolean } | null>(null);
   const [panel, setPanel] = useState<'main' | 'border'>('main');
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const dom = editor.view.dom as HTMLElement;
+    let lastKeyOpen = 0;
     const open = (e: MouseEvent) => {
       if (!editor.isEditable) return;
+      if (Date.now() - lastKeyOpen < 600) { e.preventDefault(); return; }
       const cell = (e.target as HTMLElement).closest('td,th');
       if (!cell) return;
       e.preventDefault();
@@ -102,6 +104,22 @@ export function TableContextMenu({ editor, canEditStructure }: { editor: Editor;
       setPanel('main');
       setAt({ x: e.clientX, y: e.clientY });
     };
+    // 키보드: Shift+F10 또는 메뉴 키 — 커서가 있는 칸 옆에 연다
+    const keyOpen = (e: KeyboardEvent) => {
+      if (!(e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) return;
+      if (!editor.isEditable) return;
+      // 여러 칸을 고른 상태(CellSelection)는 브라우저 선택이 비어 있다 — 고른 칸(.selectedCell)을 쓴다
+      const sel = window.getSelection();
+      const node = sel?.anchorNode instanceof Element ? sel.anchorNode : sel?.anchorNode?.parentElement;
+      const cell = node?.closest('td,th') ?? dom.querySelector('.selectedCell');
+      if (!cell || !dom.contains(cell)) return;
+      e.preventDefault();
+      lastKeyOpen = Date.now();   // 윈도·리눅스에서는 이어서 contextmenu 가 또 오므로 그건 무시한다
+      const r = cell.getBoundingClientRect();
+      setPanel('main');
+      setAt({ x: r.left + 12, y: r.bottom - 4, kbd: true });
+    };
+    dom.addEventListener('keydown', keyOpen);
     // 앱(터치)은 길게 누르기
     let timer: number | null = null;
     const start = (e: TouchEvent) => {
@@ -130,6 +148,7 @@ export function TableContextMenu({ editor, canEditStructure }: { editor: Editor;
       cancel();
       dom.removeEventListener('touchcancel', cancel);
       dom.removeEventListener('contextmenu', open);
+      dom.removeEventListener('keydown', keyOpen);
       dom.removeEventListener('touchstart', start);
       dom.removeEventListener('touchmove', cancel);
       dom.removeEventListener('touchend', cancel);
@@ -139,11 +158,36 @@ export function TableContextMenu({ editor, canEditStructure }: { editor: Editor;
   useEffect(() => {
     if (!at) return;
     const down = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAt(null); };
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setAt(null);
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setAt(null);
+      editor.commands.focus();   // 열기 전 칸으로 돌아온다
+    };
     document.addEventListener('pointerdown', down);
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key); };
-  }, [at]);
+  }, [at, editor]);
+
+  // 키보드로 열었으면 첫 항목으로 들어간다
+  useEffect(() => {
+    if (!at) return;
+    const lost = !ref.current?.contains(document.activeElement);
+    // 키보드로 열었거나, 패널을 바꾸며(테두리… ↔ 뒤로) 눌렀던 단추가 사라져 포커스를 잃었으면 첫 항목으로
+    if (at.kbd || (panel !== 'main' || lost) && document.activeElement && (document.activeElement === document.body)) {
+      ref.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+    }
+  }, [at, panel]);
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest('input,select,textarea')) return;
+    if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? []);
+    if (!items.length) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const fwd = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : fwd ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    items[next].focus();
+  };
 
   const close = useCallback(() => setAt(null), []);
   if (!at) return null;
@@ -158,10 +202,10 @@ export function TableContextMenu({ editor, canEditStructure }: { editor: Editor;
   const va = currentCellAttr(editor, 'va') as VAlign | null;
 
   return (
-    <div ref={ref} className="carev-ctx" role="menu" style={{ left, top }} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input,select,textarea')) e.preventDefault(); }}>
+    <div ref={ref} className="carev-ctx" role="menu" aria-label="표 메뉴" style={{ left, top }} onKeyDown={onMenuKey} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input,select,textarea')) e.preventDefault(); }}>
       {panel === 'border' ? (
         <>
-          <button type="button" className="carev-menu-item" onClick={() => setPanel('main')}>← 뒤로</button>
+          <button type="button" role="menuitem" className="carev-menu-item" onClick={() => setPanel('main')}>← 뒤로</button>
           <BorderPanel editor={editor} onDone={close} />
         </>
       ) : (
