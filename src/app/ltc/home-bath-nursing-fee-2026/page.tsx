@@ -12,6 +12,7 @@ import {
 import ScrollTable from '@/components/ltc/ScrollTable';
 import {
   BATH_FEES_2026,
+  BATH_NURSING_RAISE_ROWS,
   BATH_PER_WEEK,
   BATH_SEVERE_ADD_ON,
   BATH_SOLO_WASH,
@@ -37,7 +38,9 @@ import {
   nursingFee,
   nursingRowForMinutes,
   percentOfWhole,
+  raiseRowsOf,
   visitsTotal,
+  type BathNursingRaiseRow,
 } from '@/lib/ltcHomeBathNursing';
 import { OG_IMAGES, SITE_URL, buildBreadcrumbJsonLd, jsonLdScriptProps } from '@/lib/seo';
 
@@ -45,9 +48,28 @@ const PATH = '/ltc/home-bath-nursing-fee-2026';
 const URL = `${SITE_URL}${PATH}`;
 const TITLE = '2026년 방문목욕·방문간호 수가표';
 const DESCRIPTION =
-  '2026년 방문목욕 수가는 차량 내 목욕 88,990원, 가정 내 목욕 80,230원, 차량 미이용 50,100원, 방문간호는 15분 이상 30분 미만 42,880원, 30분 이상 60분 미만 53,770원, 60분 이상 64,690원입니다. 목욕 시간별 80%, 주 1회, 간호사 가산, 지시서 발급비용, 본인부담 15%를 고시 원문과 대조했습니다.';
+  '2026년 방문목욕 수가는 차량 내 목욕 88,990원, 가정 내 목욕 80,230원, 차량 미이용 50,100원, 방문간호는 15분 이상 30분 미만 42,880원, 30분 이상 60분 미만 53,770원, 60분 이상 64,690원입니다. 2025년 대비 인상액, 주 1회, 간호사 가산, 지시서 발급비용, 본인부담 15%를 고시 원문과 대조했습니다.';
 
 const won = (amount: number) => `${amount.toLocaleString('ko-KR')}원`;
+
+// 2025년 대비 — 인상액은 원문 두 해의 금액을 뺀 값, 인상률은 그 인상액 ÷ 2025년 금액(케어브이 계산)
+const BATH_RAISES = raiseRowsOf('bath');
+const NURSING_RAISES = raiseRowsOf('nursing');
+const ORDER_RAISES = raiseRowsOf('order');
+const BATH_NAME: Readonly<Record<string, string>> = { '나-1': '차량 내 목욕', '나-2': '가정 내 목욕', '나-3': '차량 미이용' };
+/** "차량 내 목욕 2,510원, 가정 내 목욕 2,260원, 차량 미이용 1,410원" */
+const BATH_RAISE_LIST = BATH_RAISES.map((row) => `${BATH_NAME[row.code]} ${won(row.raise)}`).join(', ');
+/** "15분 이상 30분 미만 1,170원, 30분 이상 60분 미만 1,460원, 60분 이상 1,760원" */
+const NURSING_RAISE_LIST = NURSING_RAISES.map(
+  (row) => `${NURSING_FEES_2026.find((r) => r.code === row.code)!.label.replace(' ~ ', ' ')} ${won(row.raise)}`
+).join(', ');
+const percentRange = (rows: ReadonlyArray<BathNursingRaiseRow>) => {
+  const percents = rows.map((row) => row.percent);
+  const min = Math.min(...percents).toFixed(2);
+  const max = Math.max(...percents).toFixed(2);
+  return min === max ? `${min}%` : `${min}~${max}%`;
+};
+const RAISE_BATH_1 = BATH_RAISES[0];
 
 const FOUR = 4;
 
@@ -74,7 +96,7 @@ export const metadata: Metadata = {
   title: `${TITLE} — 1회 급여비용·산정 기준·본인부담`,
   description: DESCRIPTION,
   keywords:
-    '2026 방문목욕 수가, 방문목욕 수가표, 방문목욕 급여비용, 2026 방문간호 수가, 방문간호 수가표, 방문간호 본인부담금, 방문간호지시서 발급비용, 방문목욕 주 1회, 2026 장기요양 수가',
+    '2026 방문목욕 수가, 방문목욕 수가표, 방문목욕 급여비용, 2026 방문간호 수가, 방문간호 수가표, 방문간호 본인부담금, 방문간호지시서 발급비용, 방문목욕 주 1회, 2026 장기요양 수가, 2025 방문목욕 수가, 방문간호 수가 인상',
   openGraph: {
     title: `${TITLE} | 케어브이`,
     description: DESCRIPTION,
@@ -105,6 +127,10 @@ const FAQ: LtcFaqItem[] = [
     question: '2026년 방문간호 수가는 얼마인가요?',
     answer:
       '1회 방문당 급여제공시간에 따라 15분 이상 30분 미만(다-1) 42,880원, 30분 이상 60분 미만(다-2) 53,770원, 60분 이상(다-3) 64,690원입니다(고시 제28조제1항, 2026년 1월 1일 시행). 처치에 쓴 유치도뇨관·기관지삽입관·거즈 등의 재료비와 가정에서 직접 시행한 검사의 검사료가 포함되어 있습니다(제28조제2항).',
+  },
+  {
+    question: '2025년보다 방문목욕·방문간호 수가가 얼마나 올랐나요?',
+    answer: `1회 방문당 방문목욕은 ${BATH_RAISE_LIST}, 방문간호는 ${NURSING_RAISE_LIST} 올랐습니다(차량 내 목욕은 ${won(RAISE_BATH_1.fee2025)}에서 ${won(RAISE_BATH_1.fee2026)}으로). 인상률은 방문목욕 ${percentRange(BATH_RAISES)}, 방문간호 ${percentRange(NURSING_RAISES)}, 방문간호지시서 발급비용 ${percentRange(ORDER_RAISES)}입니다. 2025년 1월 1일 시행 보건복지부고시 제2024-295호의 제25조제1항·제28조제1항·제78조제1항 표와 2026년 1월 1일 시행 제2025-247호의 표를 비교한 값이고, 2025년 중 시행된 개정(제2025-27호·제2025-115호)에서는 이 표들의 금액이 바뀌지 않았습니다. 같은 제2025-247호가 1·2등급 방문목욕 중증 수급자 가산(제26조의2)과, 1·2등급 수급자가 방문간호를 처음 이용하면 ${FIRST_NURSING_FREE_VISITS}회까지 본인부담을 하지 않을 수 있게 한 규정(제28조제8항)을 새로 만들었습니다.`,
   },
   {
     question: '방문목욕·방문간호 본인부담금은 얼마인가요?',
@@ -139,13 +165,22 @@ const datasetJsonLd = {
   '@id': `${URL}#dataset`,
   name: '2026년 방문목욕·방문간호 1회 급여비용(수가)표와 본인부담금',
   description:
-    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제25조제1항의 방문목욕 1회 방문당 급여비용(분류번호 나-1~나-3), 제28조제1항의 방문간호 1회 방문당 급여비용(분류번호 다-1~다-3), 제78조제1항의 방문간호지시서 발급비용(자-2)을 옮기고(2026년 1월 1일 시행분과 현행분이 같음), 제26조 소요시간별 산정 비율과 시행령 제15조의8 재가급여 본인부담률 15%로 1회·월 4회 본인부담금을 계산한 표입니다.',
+    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제25조제1항의 방문목욕 1회 방문당 급여비용(분류번호 나-1~나-3), 제28조제1항의 방문간호 1회 방문당 급여비용(분류번호 다-1~다-3), 제78조제1항의 방문간호지시서 발급비용(자-2)을 옮기고(2026년 1월 1일 시행분과 현행분이 같음), 제26조 소요시간별 산정 비율과 시행령 제15조의8 재가급여 본인부담률 15%로 1회·월 4회 본인부담금을 계산한 표입니다. 2025년 1월 1일 시행 금액(보건복지부고시 제2024-295호 제25조제1항·제28조제1항·제78조제1항)과 인상액을 함께 적었습니다.',
   url: URL,
   inLanguage: 'ko-KR',
   temporalCoverage: '2026',
   dateModified: HOME_BATH_NURSING_VERIFIED_AT,
   isBasedOn: HOME_BATH_NURSING_SOURCES.map((source) => source.url),
-  variableMeasured: ['분류번호', '방문목욕 급여제공방법', '방문간호 1회 급여제공시간', '1회 방문당 급여비용(원)', '본인부담금(원)', '방문간호지시서 발급비용(원)'],
+  variableMeasured: [
+    '분류번호',
+    '방문목욕 급여제공방법',
+    '방문간호 1회 급여제공시간',
+    '1회 방문당 급여비용(원)',
+    '본인부담금(원)',
+    '방문간호지시서 발급비용(원)',
+    '2025년 급여비용·발급비용(원)',
+    '2025년 대비 인상액(원)',
+  ],
   creator: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: '케어브이' },
   publisher: { '@id': `${SITE_URL}/#organization` },
 };
@@ -176,7 +211,8 @@ export default function HomeBathNursingFee2026Page() {
             </p>
             <p>
               보건복지부 고시 제25조·제28조의 금액으로, 2026년 1월 1일 시행 고시(제2025-247호)와 10월 1일 시행 현행 고시(제2026-189호)의
-              금액이 같습니다. 방문목욕은 요양보호사 2명 이상이 60분 이상 제공해야 표 금액을 산정하고(40분 이상 60분 미만은 80%) 주 1회까지
+              금액이 같습니다. 2025년보다 방문목욕은 {BATH_RAISE_LIST}, 방문간호는 {NURSING_RAISE_LIST} 올랐습니다. 방문목욕은
+              요양보호사 2명 이상이 60분 이상 제공해야 표 금액을 산정하고(40분 이상 60분 미만은 80%) 주 1회까지
               산정합니다. 일반 수급자는 이 금액의 15%를 내고(가정 내 목욕 1회 {won(copayExact(bathFee('나-2')))} — 끝전 처리 전 계산값), 재가급여
               월 한도액 안에서 이용합니다. 인지지원등급은 방문목욕·방문간호를 이용할 수 없습니다.
             </p>
@@ -295,6 +331,9 @@ export default function HomeBathNursingFee2026Page() {
               </li>
               <li>가족인 요양보호사가 1회 60분 이상 제공해도 이 가산은 적용하지 않습니다(제2항).</li>
               <li>가산비용은 수급자가 부담하지 않고, 기관은 해당 요양보호사에게 지급해야 합니다(제3항).</li>
+              <li>
+                이 가산은 2026년 1월 1일 시행 보건복지부고시 제2025-247호가 새로 만든 조문이고, 2025년에 시행된 고시에는 없었습니다.
+              </li>
               <li>
                 제13조제2항의 &lsquo;월 한도액에 포함되지 않는 비용&rsquo; 목록에는 방문요양 중증 수급자 가산(제6호)은 있지만 방문목욕 중증
                 수급자 가산(제26조의2)은 없습니다.
@@ -488,7 +527,8 @@ export default function HomeBathNursingFee2026Page() {
               </li>
               <li>
                 1·2등급 수급자가 방문간호를 처음 이용하면 {FIRST_NURSING_FREE_VISITS}회 이용할 때까지의 비용은 수급자가 부담하지 아니할 수
-                있습니다. 이 횟수에는 제27조제3항·제5항에 따른 이용 횟수를 넣지 않습니다(제28조제8항).
+                있습니다. 이 횟수에는 제27조제3항·제5항에 따른 이용 횟수를 넣지 않습니다(제28조제8항). 이 항은 2026년 1월 1일 시행
+                보건복지부고시 제2025-247호가 신설했습니다.
               </li>
               <li>
                 방문간호기관은 5등급 수급자에게 최초 방문간호지시서 발급일부터 {GRADE5_NURSING.months}개월 동안 매월{' '}
@@ -545,6 +585,66 @@ export default function HomeBathNursingFee2026Page() {
                 100분의 90, 그 밖의 수급자는 본인 100분의 20·공단 100분의 80입니다(시행규칙 제36조제2항).
               </li>
               <li>방문간호지시서 발급비용은 재가급여 월 한도액에 포함되지 않습니다(고시 제13조제2항제7호).</li>
+            </ul>
+          </div>
+        </LtcBlock>
+
+        <LtcBlock
+          title="2025년 금액과 인상액"
+          description={
+            <p>
+              단위 원, 방문목욕·방문간호는 1회 방문당, 방문간호지시서는 1회당. 2025년 금액은 2025년 1월 1일 시행 보건복지부고시
+              제2024-295호의 제25조제1항·제28조제1항·제78조제1항 표이고, 2025년 중 시행된 개정(제2025-27호·제2025-115호)에서는 이
+              표들의 금액이 바뀌지 않았습니다. 인상액은 두 해의 금액을 케어브이가 뺀 값이고, 인상률은 인상액 ÷ 2025년 금액(소수 둘째 자리
+              반올림)입니다.
+            </p>
+          }
+        >
+          <ScrollTable>
+            <table className="carev-ltc-table">
+              <thead>
+                <tr>
+                  <th scope="col">분류번호</th>
+                  <th scope="col">분류</th>
+                  <th scope="col" className="carev-ltc-num">2025년</th>
+                  <th scope="col" className="carev-ltc-num">2026년</th>
+                  <th scope="col" className="carev-ltc-num carev-ltc-focus">인상액</th>
+                  <th scope="col" className="carev-ltc-num">인상률</th>
+                </tr>
+              </thead>
+              <tbody>
+                {BATH_NURSING_RAISE_ROWS.map((row) => (
+                  <tr key={`${row.code}-${row.label}`}>
+                    <th scope="row">{row.code}</th>
+                    <td>{row.label}</td>
+                    <td className="carev-ltc-num">{won(row.fee2025)}</td>
+                    <td className="carev-ltc-num">{won(row.fee2026)}</td>
+                    <td className="carev-ltc-num carev-ltc-focus">{won(row.raise)}</td>
+                    <td className="carev-ltc-num">{row.percent.toFixed(2)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollTable>
+          <div className="carev-ltc-prose">
+            <ul>
+              <li>
+                인상률은 방문목욕 {percentRange(BATH_RAISES)}, 방문간호 {percentRange(NURSING_RAISES)}, 방문간호지시서 발급비용{' '}
+                {percentRange(ORDER_RAISES)}입니다. 2026년 금액을 정한 보건복지부고시 제2025-247호의 개정이유에서 이 세 표의 금액에 관한
+                내용은 &lsquo;장기요양위원회에서 심의·의결한 2026년 급여유형별 급여비용을 고시&rsquo;한다는 것뿐이고, 칸별 인상 이유는 적혀
+                있지 않습니다.
+              </li>
+              <li>
+                같은 제2025-247호가 1·2등급 수급자의 방문목욕 중증 수급자 가산(제26조의2 — 1회 {BATH_SEVERE_ADD_ON.minMinutes}분
+                이상이면 요양보호사 1인당 {won(BATH_SEVERE_ADD_ON.perCaregiver)}, 1일 최대 {won(BATH_SEVERE_ADD_ON.dailyCap)})과, 1·2등급
+                수급자가 방문간호를 처음 이용하면 {FIRST_NURSING_FREE_VISITS}회까지 본인부담을 하지 않을 수 있게 한 규정(제28조제8항)을 새로
+                만들었습니다(개정이유 주요내용 마목 &lsquo;… 방문목욕 중증 수급자 가산 신설 및 방문간호급여 중증 수급자 지원 확대&rsquo;).
+                2025년에 시행된 고시에는 두 규정이 없습니다.
+              </li>
+              <li>
+                방문목욕 소요시간별 산정 비율과 주 1회(제26조), 간호(조무)사 가산 금액(제29조), 심야·일요일·유급휴일 가산 비율(제20조),
+                방문간호지시서 유효기간(제78조제4항)은 2025년과 같습니다.
+              </li>
             </ul>
           </div>
         </LtcBlock>
@@ -695,8 +795,13 @@ export default function HomeBathNursingFee2026Page() {
               제25조제1항(방문목욕)·제28조제1항(방문간호)·제78조제1항(방문간호지시서 발급비용)의 표는 국가법령정보센터 본문에 그림으로만
               실려 있어, 현행 제2026-189호(2026년 10월 1일 시행)와 연혁 제2025-247호(2026년 1월 1일 시행) 두 판의 그림을 내려받아 확대해
               칸마다 읽고, 국민건강보험공단 건강Law에 올라 있는 현행 고시 전문 PDF의 글자와 한 칸씩 대조했습니다(방문목욕 3칸, 방문간호 3칸,
-              방문간호지시서 4칸 모두 일치). 두 판의 방문목욕·방문간호 조문(제24조~제29조)과 제13조·제20조·제78조 글자도 같습니다. 80%·50%
-              금액, 본인부담금 표와 계산 예시는 원문 금액으로 케어브이가 계산한 값입니다.
+              방문간호지시서 4칸 모두 일치). 두 판의 방문목욕·방문간호 조문(제24조~제29조)과 제13조·제20조·제78조 글자도 같습니다. 2025년
+              금액은 2025년에 시행된 연혁 세 판(제2024-295호·제2025-27호·제2025-115호)의 제25조제1항·제28조제1항·제78조제1항 그림을 읽고,
+              건강Law 연혁에 첨부된 제2024-295호 일부개정고시 PDF의 글자(개정문과 신·구조문대비표)와 대조했습니다(10칸 모두 일치). 세 판의
+              표 값은 서로 같고, 국가법령정보센터 연혁 목록에서 2025년에 시행된 판은 이 셋입니다. 2026년 1월 1일 시행 금액은 건강Law 연혁
+              제2025-247호판 고시 전문 PDF의 글자와도 같습니다. 제26조의2와 제28조제8항의 신설은 제2025-247호 제정·개정문과 2025년 세 판의
+              본문으로 확인했습니다. 2025년 금액, 두 규정의 신설과 출처 목록의 제2024-295호·건강Law 연혁 두 항목은 2026년 12월 13일에 받아
+              대조했습니다. 80%·50% 금액, 본인부담금 표, 계산 예시, 인상액·인상률은 원문 금액으로 케어브이가 계산한 값입니다.
             </p>
           }
         />

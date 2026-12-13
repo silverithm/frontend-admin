@@ -12,12 +12,19 @@
  * - 제58조제6항: 팀장급 요양보호사 포함 2인 방문목욕 50%
  * - 제29조: 간호사 방문당 3,000원, (요건을 갖춘) 간호조무사 1,500원
  * - 시행령 제15조의8제1호: 재가급여 본인부담 100분의 15 / 시행규칙 제36조제2항제4호: 지시서 발급비용 100분의 20
+ * - 2025년 금액(2026-12-13): 2025.1.1. 시행 제2024-295호 일부개정고시 PDF(건강Law 연혁 SEQ_HISTORY=593772) 글자에서 손으로 옮김
+ *   개정문 "제25조제1항 표를 다음과 같이 한다": 나-1 86,480 · 나-2 77,970 · 나-3 48,690
+ *   "제28조제1항 표를 다음과 같이 한다": 다-1 41,710 · 다-2 52,310 · 다-3 62,930
+ *   "제78조제1항 표를 다음과 같이 하고": 자-2 의료기관 22,680 · 70,030 / 보건소·보건지소 6,090 · 13,140
+ *   (국가법령정보센터 연혁 제2024-295호·제2025-27호·제2025-115호판 그림 3배 판독과도 같다)
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  BATH_FEES_2025,
   BATH_FEES_2026,
+  BATH_NURSING_RAISE_ROWS,
   BATH_PER_WEEK,
   BATH_SEVERE_ADD_ON,
   BATH_SOLO_WASH,
@@ -26,8 +33,10 @@ import {
   FAMILY_NURSE_DAYS_PER_MONTH,
   FIRST_NURSING_FREE_VISITS,
   GRADE5_NURSING,
+  NURSING_FEES_2025,
   NURSING_FEES_2026,
   NURSING_ORDER_COPAY_PERCENT,
+  NURSING_ORDER_FEES_2025,
   NURSING_ORDER_FEES_2026,
   NURSING_ORDER_VALID_DAYS,
   NURSING_STAFF_ADD_ON,
@@ -41,8 +50,60 @@ import {
   nursingFee,
   nursingRowForMinutes,
   percentOfWhole,
+  raisePercent,
+  raiseRowsOf,
   visitsTotal,
 } from './ltcHomeBathNursing.ts';
+
+test('2025년 제25조·제28조·제78조 자-2 열 칸 — 제2024-295호 PDF 글자에서 손으로 옮긴 값', () => {
+  assert.deepEqual(BATH_FEES_2025, { '나-1': 86480, '나-2': 77970, '나-3': 48690 });
+  assert.deepEqual(NURSING_FEES_2025, { '다-1': 41710, '다-2': 52310, '다-3': 62930 });
+  assert.deepEqual(NURSING_ORDER_FEES_2025, {
+    'hospital-patientVisits': 22680,
+    'hospital-doctorVisits': 70030,
+    'publicHealth-patientVisits': 6090,
+    'publicHealth-doctorVisits': 13140,
+  });
+});
+
+test('2025년 대비 인상액 — 열 칸 손으로 뺀 값 (원문 순서)', () => {
+  // 88,990−86,480=2,510 / 80,230−77,970=2,260 / 50,100−48,690=1,410
+  // 42,880−41,710=1,170 / 53,770−52,310=1,460 / 64,690−62,930=1,760
+  // 23,180−22,680=500 / 71,280−70,030=1,250 / 6,260−6,090=170 / 13,500−13,140=360
+  assert.deepEqual(
+    BATH_NURSING_RAISE_ROWS.map((r) => [r.group, r.code, r.fee2025, r.fee2026, r.raise]),
+    [
+      ['bath', '나-1', 86480, 88990, 2510],
+      ['bath', '나-2', 77970, 80230, 2260],
+      ['bath', '나-3', 48690, 50100, 1410],
+      ['nursing', '다-1', 41710, 42880, 1170],
+      ['nursing', '다-2', 52310, 53770, 1460],
+      ['nursing', '다-3', 62930, 64690, 1760],
+      ['order', '자-2', 22680, 23180, 500],
+      ['order', '자-2', 70030, 71280, 1250],
+      ['order', '자-2', 6090, 6260, 170],
+      ['order', '자-2', 13140, 13500, 360],
+    ]
+  );
+  assert.equal(raiseRowsOf('bath').length, 3);
+  assert.equal(raiseRowsOf('nursing').length, 3);
+  assert.equal(raiseRowsOf('order').length, 4);
+  assert.equal(BATH_NURSING_RAISE_ROWS[0].label, '방문목욕 차량 이용(차량 내 목욕)');
+  assert.equal(BATH_NURSING_RAISE_ROWS[3].label, '방문간호 15분 이상 ~ 30분 미만');
+  assert.equal(BATH_NURSING_RAISE_ROWS[7].label, '방문간호지시서 의료기관 — 의사가 가정을 방문');
+});
+
+test('2025년 대비 인상률 — 소수 둘째 자리 반올림 (Decimal로 따로 셈)', () => {
+  // 2,510÷86,480=2.9024% / 2,260÷77,970=2.8986% / 1,410÷48,690=2.8959%
+  // 1,170÷41,710=2.8051% / 1,460÷52,310=2.7911% / 1,760÷62,930=2.7968%
+  // 500÷22,680=2.2046% / 1,250÷70,030=1.7849% / 170÷6,090=2.7915% / 360÷13,140=2.7397%
+  assert.equal(raisePercent(86480, 88990), 2.9);
+  assert.equal(raisePercent(41710, 42880), 2.81);
+  assert.deepEqual(
+    BATH_NURSING_RAISE_ROWS.map((r) => r.percent),
+    [2.9, 2.9, 2.9, 2.81, 2.79, 2.8, 2.2, 1.78, 2.79, 2.74]
+  );
+});
 
 test('제25조제1항 표 — 세 칸 분류번호·금액 (원문 순서)', () => {
   assert.deepEqual(
