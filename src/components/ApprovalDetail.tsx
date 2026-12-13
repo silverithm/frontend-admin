@@ -29,6 +29,7 @@ import MemberAvatar from './MemberAvatar';
 import { delegationForStep, joinNames, openSteps, roleText } from '@/lib/approvalFlow';
 import { useReceivedDelegations } from '@/lib/useReceivedDelegations';
 import ApprovalAuditDialog from './approval/settings/ApprovalAuditDialog';
+import ApprovalFlowExtras from './approval/flow/ApprovalFlowExtras';
 
 interface ApprovalDetailProps {
   approval: ApprovalRequest;
@@ -353,6 +354,9 @@ export default function ApprovalDetail({
                     </VStack>
                   </Card>
                 )}
+
+                {/* 공람·관련 문서·시행문 — 쓰지 않는 문서에서는 아무것도 그리지 않는다 */}
+                <ApprovalFlowExtras approval={approval} schema={templateSchema} companyName={companyName} isAdmin={isAdmin} />
 
                 {/* 열람 대상 — 누가 이 문서를 볼 수 있는지 */}
                 {(approval.viewers?.length ?? 0) > 0 && (

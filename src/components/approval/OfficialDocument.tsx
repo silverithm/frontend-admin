@@ -28,6 +28,11 @@ interface OfficialDocumentProps {
   onOpenAttachment?: () => void;
   /** 인쇄 버튼 노출 여부 (기본 true) */
   showPrintButton?: boolean;
+  /**
+   * 시행문 모드 — 결재칸을 빼고 수신처·발신명의·직인을 갖춘 대외 발송용 모양으로 그린다.
+   * 승인 완료 문서에 시행문 정보(approval.enforcement)가 있을 때만 의미가 있다. 안 주면 지금과 같다.
+   */
+  mode?: 'default' | 'enforcement';
 }
 
 // 결재란 셀 (기안자 + 결재선 합성)
@@ -314,6 +319,7 @@ export default function OfficialDocument({
   companyName,
   onOpenAttachment,
   showPrintButton = true,
+  mode = 'default',
 }: OfficialDocumentProps) {
   const pageRef = useRef<HTMLDivElement>(null);
 
@@ -336,6 +342,9 @@ export default function OfficialDocument({
   const hasFormData = approval.formData && Object.keys(approval.formData).length > 0;
   const isApproved = approval.status === 'APPROVED';
   const isRejected = approval.status === 'REJECTED';
+  const enforcement = mode === 'enforcement' ? approval.enforcement : undefined;
+  // 시행문의 직인은 시행 설정 때 정해진 것을 쓴다(없으면 비워 둔다)
+  const sealUrl = enforcement ? (enforcement.sealUrl || undefined) : (isApproved ? approval.companySealUrl : undefined);
 
   /** 결재칸 한 사람의 내용 — 반려·서명·승인·직권 생략·결재중 순서는 예전 그대로 */
   const renderLeaf = (box: ApprovalBoxCell, leafIndex: number) => (
@@ -397,9 +406,10 @@ export default function OfficialDocument({
           <div className="carev-doc-meta">
             <div>문서번호 : {approval.docNumberDisplay || approval.docNumber || '-'}</div>
             <div>기안일자 : {formatDateFull(approval.createdAt)}</div>
-            <div>시행일자 : {isApproved ? formatDateFull(approval.processedAt) : '-'}</div>
+            <div>시행일자 : {enforcement ? formatDateFull(enforcement.enforcedAt) : isApproved ? formatDateFull(approval.processedAt) : '-'}</div>
           </div>
 
+          {!enforcement && (
           <table className="carev-doc-approval-table">
             <thead>
               <tr>
@@ -433,7 +443,13 @@ export default function OfficialDocument({
               </tr>
             </tbody>
           </table>
+          )}
         </div>
+
+        {/* 수신 — 시행문에만 */}
+        {enforcement && (
+          <div className="carev-doc-recipient">수신 : {enforcement.recipientText}</div>
+        )}
 
         {/* 제목 */}
         <div className="carev-doc-title">{approval.title}</div>
@@ -482,10 +498,10 @@ export default function OfficialDocument({
               가운데 정렬된 기관명과 상관없이 문서 오른쪽 끝에 떠 버린다 */}
           <span className="carev-doc-issuer-name">
             {companyName}
-            {isApproved && approval.companySealUrl && (
+            {sealUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={approval.companySealUrl}
+                src={sealUrl}
                 alt="기관 직인"
                 className="carev-doc-seal"
               />

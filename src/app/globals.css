@@ -1727,6 +1727,8 @@ html {
 .carev-doc-approval-sub + .carev-doc-approval-sub { border-top: 1px solid #111827; }
 .carev-doc-approval-note { font-size: 10px; color: #4b5563; line-height: 1.2; }
 .carev-doc-signature-img { width: 44px; height: 44px; object-fit: contain; display: inline-block; }
+/* 시행문 수신처 */
+.carev-doc-recipient { margin-top: 20px; font-size: 14px; font-weight: 600; word-break: keep-all; }
 .carev-doc-title {
   text-align: center;
   font-size: 20px;

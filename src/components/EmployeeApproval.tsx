@@ -30,12 +30,15 @@ import { Text } from '@astryxdesign/core/Text';
 import PageHeader from './PageHeader';
 import { parseDefaultApprovalLine } from '@/lib/approvalLine';
 import { groupLine, roleText, toLinePayload } from '@/lib/approvalFlow';
+import ApprovalFlowExtras from './approval/flow/ApprovalFlowExtras';
+import { ComposeLinksDialog } from './approval/flow/FlowDialogs';
+import { linkTitle } from '@/lib/approvalLinks';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Loading } from '@/components/Loading';
 import MemberAvatar from '@/components/MemberAvatar';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { logApprovalAudit, getActiveApprovalTemplates, getMyApprovalRequests, createApprovalRequest, updateApprovalDraft, submitApprovalDraft, cancelApprovalRequest, updateApprovalAttachment, getApprovalRequesterId, uploadFileToServer, type ApprovalRequestPayload } from '@/lib/apiService';
-import { ApprovalLineEntry, ApprovalRequest, ApprovalStatus, ApproverCandidate } from '@/types/approval';
+import { logApprovalAudit, updateApprovalLinks, getApprovalRequestById, getActiveApprovalTemplates, getMyApprovalRequests, createApprovalRequest, updateApprovalDraft, submitApprovalDraft, cancelApprovalRequest, updateApprovalAttachment, getApprovalRequesterId, uploadFileToServer, type ApprovalRequestPayload } from '@/lib/apiService';
+import { ApprovalLink, ApprovalLineEntry, ApprovalRequest, ApprovalStatus, ApproverCandidate } from '@/types/approval';
 import { approvalStatusBadge } from '@/lib/approvalStatus';
 import { ApprovalTemplate } from '@/types/approvalTemplate';
 import { useAlert } from './Alert';
@@ -108,6 +111,10 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   const [showPreview, setShowPreview] = useState(false);
   /** 이어쓰는 중인 임시저장 문서 id — 새로 쓰는 중이면 null */
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  /** 기안 작성 중 고른 관련 문서 — 고르지 않았으면(linksTouched=false) 상신·임시저장 때 건드리지 않는다 */
+  const [composeLinks, setComposeLinks] = useState<ApprovalLink[]>([]);
+  const [linksTouched, setLinksTouched] = useState(false);
+  const [showLinksDialog, setShowLinksDialog] = useState(false);
   /** 반려된 기안을 고쳐 쓰는 중이면 그 원본. 작성 화면에 반려 사유를 띄우는 데 쓴다 */
   const [revisedFrom, setRevisedFrom] = useState<ApprovalRequest | null>(null);
 
@@ -633,6 +640,19 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     setApprovalLine([]);
     setEditingDraftId(null);
     setRevisedFrom(null);
+    setComposeLinks([]);
+    setLinksTouched(false);
+  };
+
+  /** 고른 관련 문서를 저장한 문서에 연결한다. 실패해도 상신·임시저장은 이미 끝났으므로 알리기만 한다 */
+  const applyComposeLinks = async (id: unknown) => {
+    if (!linksTouched || id == null) return;
+    try {
+      await updateApprovalLinks(String(id), composeLinks.map((link) => link.id));
+    } catch (error) {
+      console.warn('관련 문서 연결 실패:', error);
+      showAlert({ type: 'warning', title: '관련 문서', message: '문서는 저장됐지만 관련 문서를 연결하지 못했어요. 상세 화면에서 다시 연결해 주세요.' });
+    }
   };
 
   /**
@@ -663,10 +683,12 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
 
       if (editingDraftId) {
         await updateApprovalDraft(editingDraftId, payload);
+        await applyComposeLinks(editingDraftId);
       } else {
         const response = await createApprovalRequest({ ...payload, draft: true });
         const createdId = (response?.approval ?? response)?.id;
         if (createdId != null) setEditingDraftId(String(createdId));
+        await applyComposeLinks(createdId);
       }
 
       showAlert({
@@ -730,7 +752,13 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     });
     setFormData(parseFormData(approval.formData));
     setApprovalLine(toApproverCandidates(approval));
+    setComposeLinks([]);
+    setLinksTouched(false);
     setShowNewApproval(true);
+    // 이어쓰는 문서에 이미 붙여 둔 관련 문서를 불러온다 — 못 불러와도 이어쓰기는 그대로(고르지 않으면 건드리지 않는다)
+    getApprovalRequestById(String(approval.id))
+      .then((response) => setComposeLinks(((response?.approval ?? response) as ApprovalRequest)?.links ?? []))
+      .catch(() => {});
   };
 
   /**
@@ -761,9 +789,13 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
    */
   const saveOrSubmit = async (payload: ApprovalRequestPayload) => {
     if (editingDraftId) {
-      return submitApprovalDraft(editingDraftId, payload);
+      const result = await submitApprovalDraft(editingDraftId, payload);
+      await applyComposeLinks(editingDraftId);
+      return result;
     }
-    return createApprovalRequest(payload);
+    const result = await createApprovalRequest(payload);
+    await applyComposeLinks((result?.approval ?? result)?.id);
+    return result;
   };
 
   /**
@@ -912,6 +944,13 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     <>
       <AlertContainer />
       <ConfirmContainer />
+      {showLinksDialog && (
+        <ComposeLinksDialog
+          initial={composeLinks}
+          onClose={() => setShowLinksDialog(false)}
+          onConfirm={(links) => { setComposeLinks(links); setLinksTouched(true); }}
+        />
+      )}
       {blankFormPrintElement}
       {/* 셸이 flex 컬럼으로 감싸므로 남은 높이를 모두 차지한다 */}
       <div style={{ display: 'flex', flex: 1, minHeight: 0, flexDirection: 'column', gap: 'var(--spacing-5)' }}>
@@ -1402,6 +1441,17 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                   </VStack>
                 )}
 
+                {/* 관련 문서 — 함께 봐야 하는 이전 문서(선택) */}
+                <VStack gap={1}>
+                  <HStack gap={2} vAlign="center" hAlign="between">
+                    <Text type="label" weight="medium" color="primary">관련 문서 (선택)</Text>
+                    <Button label={composeLinks.length > 0 ? '관련 문서 고치기' : '관련 문서 연결'} variant="ghost" size="sm" onClick={() => setShowLinksDialog(true)} />
+                  </HStack>
+                  {composeLinks.length > 0 && (
+                    <Text type="supporting" color="secondary">{composeLinks.map((link) => linkTitle(link)).join(' · ')}</Text>
+                  )}
+                </VStack>
+
                 {/* 열람 대상 안내 — 양식에 지정된 대로 따라간다 (결재선과 같은 정책) */}
                 {(selectedTemplateInfo?.defaultViewers?.length ?? 0) > 0 && (
                   <VStack gap={1}>
@@ -1658,6 +1708,9 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                       />
                     </HStack>
                   )}
+
+                  {/* 공람·관련 문서 — 쓰지 않는 문서에서는 아무것도 그리지 않는다 */}
+                  <ApprovalFlowExtras approval={selectedApproval} schema={selectedApprovalSchema} companyName={companyName} isAdmin={false} />
                 </VStack>
               </LayoutContent>
             }
