@@ -65,7 +65,7 @@
 .carev-doc-loading { padding: 24px; color: var(--cd-mute); }
 .carev-doc-main { display: flex; gap: 12px; align-items: flex-start; }
 .carev-doc-paper {
-  position: relative; flex: 1; min-width: 0; background: var(--cd-bg); border: 1px solid var(--cd-line);
+  box-sizing: border-box; position: relative; flex: 1; min-width: 0; background: var(--cd-bg); border: 1px solid var(--cd-line);
   border-radius: var(--radius-container, 12px); padding: 24px 28px; max-width: var(--carev-page-w, 794px); margin: 0 auto;
   box-sizing: border-box;
 }
@@ -129,7 +129,7 @@
 .carev-tb-select { height: 30px; border: 1px solid var(--cd-line); border-radius: var(--radius-inner, 6px); background: var(--cd-bg); font-size: 13px; padding: 0 4px; flex: 0 0 auto; }
 .carev-tb-pos { position: relative; display: inline-flex; flex: 0 0 auto; }
 .carev-tb-label { font-size: 12px; margin-right: 4px; color: #005348; }
-.carev-tb-hint { color: var(--cd-mute); margin-right: 8px; }
+.carev-tb-hint { color: var(--cd-mute); margin-right: 8px; white-space: nowrap; }
 .carev-tb-btn { height: 28px; border: 1px solid var(--cd-line); background: var(--cd-bg); border-radius: var(--radius-inner, 6px); padding: 0 10px; font-size: 12px; cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
 .carev-tb-btn:disabled { opacity: .4; }
 .carev-tb-btn.is-danger { color: var(--cd-danger); }
@@ -196,10 +196,12 @@
 
 /* 좁은 화면 */
 @media (max-width: 760px) {
-  .carev-doc-paper { padding: 14px 12px; border-radius: 8px; }
-  .carev-doc-main { flex-direction: column; }
+  .carev-doc-paper { padding: 14px 12px; border-radius: 8px; width: 100%; }
+  .carev-doc-main { flex-direction: column; align-items: stretch; }
   .carev-field-panel { width: auto; flex: 0 0 auto; position: static; }
   .carev-toolbar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .carev-toolbar > *, .carev-toolbar .carev-tb-btn { flex-shrink: 0; }
+  .carev-tb-hint { display: none; }
 }
 
 /* ───────────── 읽기 화면·인쇄 ───────────── */
