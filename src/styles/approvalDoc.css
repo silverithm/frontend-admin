@@ -264,10 +264,13 @@
 .carev-doc-editor.is-fill .carev-field input[type="text"],
 .carev-doc-editor.is-fill .carev-field input[type="date"],
 .carev-doc-editor.is-fill .carev-field select { min-width: 0; width: min(100%, 16em); }
-.carev-doc-editor.is-fill td > p > .carev-field:first-child:last-of-type { display: block; }
-.carev-doc-editor.is-fill td > p > .carev-field:first-child:last-of-type input[type="text"],
-.carev-doc-editor.is-fill td > p > .carev-field:first-child:last-of-type input[type="date"],
-.carev-doc-editor.is-fill td > p > .carev-field:first-child:last-of-type select { width: 100%; max-width: none; box-sizing: border-box; font-size: 14px; padding: 5px 8px; min-height: 30px; }
+/* 쓰는 화면: 칸 안에 채울 칸이 하나뿐이면(앞뒤 글 없이) 셀 안쪽 폭을 꽉 채운다. ProseMirror 가 끼우는 구분 img·br 은 센 것에서 뺀다.
+   날짜·선택·체크는 지금 크기 그대로 */
+.carev-doc-editor.is-fill td > p > .carev-field:is([data-type="text"], [data-type="number"]):only-of-type { display: block; }
+.carev-doc-editor.is-fill td > p > .carev-field:is([data-type="text"], [data-type="number"]):only-of-type input[type="text"] { width: 100%; max-width: none; box-sizing: border-box; font-size: 14px; padding: 5px 8px; min-height: 30px; }
+.carev-doc-editor.is-fill td > p > .carev-field[data-type="number"]:only-of-type input[type="text"] { text-align: right; font-variant-numeric: tabular-nums; }
+/* 합계(읽기 전용): 칩이 아니라 셀 폭에 맞춘 오른쪽 정렬 글자 + 옅은 바탕 */
+.carev-doc-editor.is-fill td > p > .carev-field.is-calc:only-of-type { display: block; width: 100%; box-sizing: border-box; border-radius: 0; background: #f7f7f7; padding: 5px 8px; min-height: 30px; font-size: 14px; line-height: 1.5; }
 .carev-field.is-calc[data-empty="true"]::after { content: '0'; color: var(--cd-mute); }
 .carev-field.is-calc { min-width: 4em; text-align: right; display: inline-block; font-variant-numeric: tabular-nums; }
 
