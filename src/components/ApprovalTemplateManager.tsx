@@ -1216,7 +1216,8 @@ export default function ApprovalTemplateManager({
       {showUploadModal && templateType === 'doc' && (
         <DocWorkspace
           label="문서형 양식 만들기"
-          dirty={!!(uploadForm.name.trim() || docDraft.docHtml.replace(/<[^>]*>/g, '').trim())}
+          dirty={!!(uploadForm.name.trim() || docDraft.docHtml.replace(/<(?!img\b|table\b|span[^>]*data-carev-field)[^>]*>/g, '').trim())}
+          busy={isUploading}
           onClose={closeModal}
           panelLabel="양식 정보"
           panel={<Layout content={uploadContent} />}
