@@ -10,16 +10,16 @@ import type { MyNotification } from '@/lib/apiService';
 /** approval_settings = 결재 설정 탭(대결 알림이 데려가는 곳) */
 export type NotificationTarget = 'chat' | 'work_task' | 'approval' | 'approval_settings' | 'notice' | 'vacation' | 'schedule' | 'members' | 'meeting_minutes';
 
-export function notificationTarget(n: Pick<MyNotification, 'type' | 'relatedEntityType'>): NotificationTarget | null {
+export function notificationTarget(n: Pick<MyNotification, 'type' | 'relatedEntityType'> & { subType?: string | null }): NotificationTarget | null {
   const type = n.type ?? '';
   if (type === 'CHAT') return 'chat';
   if (type === 'WORK_TASK') return 'work_task';
-  if (type === 'APPROVAL') return 'approval';
   // 결재 흐름 알림 — 미결재(approval_reminder)·공람(approval_circulation)은 결재 화면으로, 대결(approval_delegation)은 결재 설정으로.
-  // 서버가 소문자·대문자 어느 쪽으로 저장해도 같게 읽는다
-  const flowType = type.toLowerCase();
+  // 서버는 세부 종류를 subType에 담는다(type은 approval·general). subType을 먼저 보고, 없으면 type을 본다. 대소문자는 가리지 않는다
+  const flowType = (n.subType || type).toLowerCase();
   if (flowType === 'approval_delegation') return 'approval_settings';
   if (flowType === 'approval_reminder' || flowType === 'approval_circulation') return 'approval';
+  if (type.toLowerCase() === 'approval') return 'approval';
   if (type === 'NOTICE') return 'notice';
   if (type.startsWith('VACATION')) return 'vacation';
   if (type.startsWith('MEMBER_JOIN')) return 'members';
