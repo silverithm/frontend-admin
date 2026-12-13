@@ -54,6 +54,10 @@ const TRANSIENT_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 interface ApiError extends Error {
     status?: number;
     isTransient?: boolean;
+    /** 서버가 준 오류 코드(예: DOC_CONFLICT, DOC_REQUIRED) */
+    code?: string;
+    serverRev?: number;
+    updatedAt?: string;
 }
 
 function isTransientError(error: unknown): boolean {
@@ -248,6 +252,12 @@ async function toApiError(response: Response): Promise<ApiError> {
     );
     error.status = response.status;
     error.isTransient = TRANSIENT_STATUSES.has(response.status);
+    // 문서형 결재의 임시저장 충돌(409 DOC_CONFLICT) 등 화면이 따로 다뤄야 하는 경우를 위해
+    if (typeof errorData?.code === 'string') {
+        error.code = errorData.code;
+        error.serverRev = errorData.serverRev;
+        error.updatedAt = errorData.updatedAt;
+    }
     return error;
 }
 
@@ -267,6 +277,10 @@ async function sendAuthedRequest(fullUrl: string, options: RequestInit): Promise
         };
         if (token) {
             headers['Authorization'] = `Bearer ${token}`;
+        }
+        // 문서형 결재를 그릴 수 있는 클라이언트라는 표시 — 서버가 옛 앱에는 문서형 본문을 숨기고 승인을 막는 데 쓴다
+        if (fullUrl.startsWith('/api/v1/approval')) {
+            headers['X-Carev-Doc'] = '1';
         }
         return headers;
     };
@@ -1844,6 +1858,8 @@ export interface ApprovalRequestPayload {
      * 주면 서버가 새 기안을 그 문서의 다음 차수로 잇는다 — 원본은 반려 그대로 남는다.
      */
     revisedFromId?: number;
+    /** 문서형 — 내가 마지막으로 본 문서 버전. 다른 곳에서 고쳤으면 서버가 409(DOC_CONFLICT)로 막는다 */
+    expectedDocRev?: number;
 }
 
 // 백엔드 DTO의 formData는 String(JSON) — 객체를 그대로 보내면 역직렬화에 실패한다
@@ -1852,6 +1868,45 @@ function toApprovalBody(data: ApprovalRequestPayload) {
         ...data,
         ...(data.formData ? { formData: JSON.stringify(data.formData) } : {}),
     });
+}
+
+/** 결재 회사 설정 — 문서형 양식 사용 여부(운영자가 켠다)·삭제 잠금·보존 기간 */
+export interface ApprovalSettings {
+    docEnabled: boolean;
+    deleteLock: boolean;
+    retentionYears: number | null;
+}
+
+export async function getApprovalSettings(): Promise<ApprovalSettings> {
+    try {
+        const data = await fetchWithAuth('/api/v1/approval-settings');
+        return {
+            docEnabled: data?.docEnabled === true,
+            deleteLock: data?.deleteLock === true,
+            retentionYears: typeof data?.retentionYears === 'number' ? data.retentionYears : null,
+        };
+    } catch {
+        // 서버가 아직 모르는 경로이거나 권한이 없으면 문서형은 꺼진 것으로 본다 — 기존 화면은 그대로
+        return { docEnabled: false, deleteLock: false, retentionYears: null };
+    }
+}
+
+export async function updateApprovalSettings(data: Partial<Pick<ApprovalSettings, 'deleteLock' | 'retentionYears'>>) {
+    return fetchWithAuth('/api/v1/approval-settings', { method: 'PUT', body: JSON.stringify(data) });
+}
+
+/** 같은 문서의 차수별 기안(본문 비교용) */
+export interface ApprovalRevisionEntry {
+    id: number | string;
+    revision: number;
+    status: string;
+    createdAt?: string;
+    formData?: Record<string, unknown> | string | null;
+}
+
+export async function getApprovalRevisions(id: string | number): Promise<ApprovalRevisionEntry[]> {
+    const data = await fetchWithAuth(`/api/v1/approvals/${id}/revisions`);
+    return Array.isArray(data?.revisions) ? data.revisions : Array.isArray(data) ? data : [];
 }
 
 /** 임시저장 문서 이어쓰기 (기안자 본인) */

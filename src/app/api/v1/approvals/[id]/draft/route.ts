@@ -29,6 +29,8 @@ export async function PUT(
       Accept: 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approvals/${id}/draft`, {
       method: 'PUT',
@@ -40,13 +42,16 @@ export async function PUT(
     if (!backendResponse.ok) {
       // "이미 상신된 문서입니다" 같은 이유가 화면에 그대로 보여야 한다
       let message = `백엔드 서버 오류: ${backendResponse.status}`;
+      let extra: Record<string, unknown> = {};
       try {
         const parsed = JSON.parse(raw);
         if (typeof parsed?.error === 'string' && parsed.error.trim()) message = parsed.error.trim();
+        // 다른 곳에서 먼저 고친 경우(409)에 화면이 안내를 바꿀 수 있게 코드·서버 번호도 넘긴다
+        if (typeof parsed?.code === 'string') extra = { code: parsed.code, serverRev: parsed.serverRev, updatedAt: parsed.updatedAt };
       } catch {
         if (raw.trim()) message = raw.trim();
       }
-      return NextResponse.json({ error: message }, { status: backendResponse.status, headers });
+      return NextResponse.json({ error: message, ...extra }, { status: backendResponse.status, headers });
     }
 
     return NextResponse.json(raw ? JSON.parse(raw) : { success: true }, { headers });

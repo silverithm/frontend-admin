@@ -1,5 +1,7 @@
 'use client';
 
+import DocViewer from './doc/DocViewer';
+import { isDocFormData } from '@/lib/approvalDoc/docModel';
 import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { spring } from '@/theme/springs';
@@ -396,7 +398,10 @@ export default function OfficialDocument({
         )}
 
         {/* 본문 */}
-        {hasFormData ? (
+        {isDocFormData(approval.formData) ? (
+          /* 문서형(시험용): 저장된 본문 HTML 을 그 시점의 모양 규칙(v1)대로 그린다 */
+          <DocViewer html={approval.formData.__doc} formatVersion={Number(approval.formData.__v) || 1} orientation={approval.formData.__o === 'landscape' ? 'landscape' : 'portrait'} />
+        ) : hasFormData ? (
           schema ? (
             <DocumentFieldsTable schema={schema} formData={approval.formData} />
           ) : (

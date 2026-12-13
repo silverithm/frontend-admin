@@ -1,3 +1,38 @@
+import { pageRule, scaleColumnWidths } from '@/lib/approvalDoc/docPrintRules';
+
+/**
+ * 문서형(.carev-doc.v1) 본문의 인쇄 준비 — 시안 QA 에서 시험한 규칙.
+ * - 맨 윗줄이 전부 머리칸(th)인 표는 thead 로 올려 쪽이 넘어가도 머리줄이 다시 찍히게
+ * - 열 폭 합이 쪽보다 넓으면 비율(%)로 바꿔 오른쪽이 잘리지 않게
+ * - 용지 방향에 맞는 @page
+ */
+function prepareDocPrint(doc: Document) {
+  const body = doc.querySelector('.carev-doc.v1');
+  if (!body) return;
+  body.querySelectorAll('table').forEach((table) => {
+    const first = table.querySelector('tr');
+    if (first && !table.tHead && Array.from(first.children).every((c) => c.tagName === 'TH')) {
+      const head = doc.createElement('thead');
+      head.appendChild(first);
+      table.insertBefore(head, table.firstChild);
+    }
+    const cols = Array.from(table.querySelectorAll('col')) as HTMLTableColElement[];
+    if (cols.length) {
+      const widths = cols.map((c) => parseInt(c.style.width || c.getAttribute('width') || '0', 10) || 0);
+      const scaled = scaleColumnWidths(widths);
+      if (scaled) {
+        scaled.forEach((w, i) => { cols[i].style.width = w; });
+        (table as HTMLElement).style.tableLayout = 'fixed';
+        (table as HTMLElement).style.width = '100%';
+      }
+    }
+  });
+  const landscape = doc.querySelector('[data-orientation="landscape"]') !== null;
+  const style = doc.createElement('style');
+  style.textContent = pageRule(landscape ? 'landscape' : 'portrait');
+  doc.head.appendChild(style);
+}
+
 /** 복제한 문서에 스타일시트가 붙기를 기다리는 시간 */
 const STYLE_WAIT_MS = 350;
 /** 그림(직인·서명)을 기다리는 한도 — 끝내 안 오면 그림 없이 찍는다 */
@@ -40,6 +75,7 @@ export function printDocumentElement(element: HTMLElement, title = '전자결재
     `<body style="background:#fff">${element.outerHTML}</body></html>`,
   );
   doc.close();
+  prepareDocPrint(doc);
 
   // 스타일시트 로드 대기 후 인쇄
   const print = () => {

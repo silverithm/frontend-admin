@@ -34,6 +34,8 @@ export async function GET(request: NextRequest) {
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const endpoint = activeOnly === 'true' ? '/api/v1/approval-templates/active' : '/api/v1/approval-templates';
     const backendResponse = await fetch(`${BACKEND_URL}${endpoint}?companyId=${companyId}`, {
@@ -73,6 +75,8 @@ export async function POST(request: NextRequest) {
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approval-templates?companyId=${companyId}`, {
       method: 'POST',

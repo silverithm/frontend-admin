@@ -19,6 +19,8 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { getApprovalRequesterId } from '@/lib/apiService';
 import { isAdminSession } from '@/lib/chatIdentity';
+import DocRevisionCompare from './approval/doc/DocRevisionCompare';
+import { isDocFormData } from '@/lib/approvalDoc/docModel';
 import OfficialDocument from './approval/OfficialDocument';
 import SignatureConfirmDialog from './approval/SignatureConfirmDialog';
 import ApprovalAnnounceDialog from './approval/ApprovalAnnounceDialog';
@@ -271,6 +273,11 @@ export default function ApprovalDetail({
                       }
                     />
                   </div>
+                )}
+
+                {/* 문서형: 반려 후 고쳐 올린 차수가 있으면 본문 차이를 보여 준다 */}
+                {isDocFormData(approval.formData) && (approval.revision ?? 1) > 1 && (
+                  <DocRevisionCompare approvalId={approval.id} />
                 )}
 
                 {/* 첨부 다운로드 보조 액션 */}

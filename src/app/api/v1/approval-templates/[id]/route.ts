@@ -30,6 +30,8 @@ export async function GET(
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approval-templates/${id}`, {
       method: 'GET',
@@ -67,6 +69,8 @@ export async function PUT(
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     let backendUrl = `${BACKEND_URL}/api/v1/approval-templates/${id}`;
     let backendBody = undefined;
@@ -111,6 +115,8 @@ export async function DELETE(
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approval-templates/${id}`, {
       method: 'DELETE',

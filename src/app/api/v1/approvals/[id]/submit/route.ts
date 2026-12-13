@@ -29,6 +29,8 @@ export async function POST(
       Accept: 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendResponse = await fetch(`${BACKEND_URL}/api/v1/approvals/${id}/submit`, {
       method: 'POST',

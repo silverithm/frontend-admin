@@ -1,0 +1,280 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Editor } from '@tiptap/core';
+import {
+  BORDER_COLORS, BORDER_LABEL, BORDER_WIDTHS, CELL_COLORS, VALIGN_LABEL,
+  type BorderSide, type BorderWidth, type VAlign,
+} from '@/lib/approvalDoc/docConfig';
+import {
+  applyBorderPreset, currentCellAttr, inTable, isMultiCell, setAllCells, setBorderSide, setCells, setTableAttr,
+  type BorderPreset,
+} from '../tableOps';
+
+const SIDE_LABEL: Record<BorderSide, string> = { bt: '위', bb: '아래', bl: '왼쪽', br: '오른쪽' };
+
+/** 셀 배경색 줄 */
+function ColorRow({ editor, onDone }: { editor: Editor; onDone?: () => void }) {
+  return (
+    <div className="carev-menu-swatches" role="group" aria-label="셀 배경색">
+      {CELL_COLORS.map((c) => (
+        <button
+          key={c}
+          type="button"
+          className="carev-swatch"
+          style={{ background: c }}
+          title="셀 배경색"
+          aria-label={`셀 배경색 ${c}`}
+          onClick={() => { setCells(editor, { bg: c }); onDone?.(); }}
+        />
+      ))}
+      <button type="button" className="carev-swatch is-none" title="배경색 없애기" aria-label="배경색 없애기" onClick={() => { setCells(editor, { bg: null }); onDone?.(); }}>
+        ∅
+      </button>
+    </div>
+  );
+}
+
+/** 테두리 패널 — 프리셋 · 변별 굵기 · 색 */
+export function BorderPanel({ editor, onDone }: { editor: Editor; onDone?: () => void }) {
+  const preset = (p: BorderPreset, label: string) => (
+    <button type="button" className="carev-chip-btn" onClick={() => applyBorderPreset(editor, p)}>{label}</button>
+  );
+  const sides: BorderSide[] = ['bt', 'bb', 'bl', 'br'];
+  return (
+    <div className="carev-border-panel">
+      <div className="carev-menu-title">테두리</div>
+      <div className="carev-chip-row">
+        {preset('all', '모두')}
+        {preset('outer', '바깥만')}
+        {preset('inner-none', '안쪽 선 없음')}
+        {preset('none', '없음')}
+      </div>
+      {sides.map((s) => {
+        const cur = (currentCellAttr(editor, s) as BorderWidth | null) ?? '';
+        return (
+          <label key={s} className="carev-side-row">
+            <span>{SIDE_LABEL[s]}</span>
+            <select value={cur} onChange={(e) => setBorderSide(editor, s, (e.target.value || null) as BorderWidth | null)} aria-label={`${SIDE_LABEL[s]} 테두리`}>
+              <option value="">기본</option>
+              {BORDER_WIDTHS.map((w) => <option key={w} value={w}>{BORDER_LABEL[w]}</option>)}
+            </select>
+          </label>
+        );
+      })}
+      <div className="carev-menu-title">선 색</div>
+      <div className="carev-menu-swatches">
+        {BORDER_COLORS.map((c) => (
+          <button key={c} type="button" className="carev-swatch" style={{ background: c }} aria-label={`선 색 ${c}`} onClick={() => setCells(editor, { bc: c })} />
+        ))}
+        <button type="button" className="carev-swatch is-none" aria-label="선 색 기본으로" onClick={() => setCells(editor, { bc: null })}>∅</button>
+      </div>
+      {onDone && <button type="button" className="carev-chip-btn is-primary" onClick={onDone}>닫기</button>}
+    </div>
+  );
+}
+
+/** 표 안 오른쪽 클릭 메뉴 (앱은 길게 누르기). 한글 프로그램 용어: 줄=가로, 칸=세로, 셀 */
+export function TableContextMenu({ editor, canEditStructure }: { editor: Editor; canEditStructure: boolean }) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [panel, setPanel] = useState<'main' | 'border'>('main');
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const dom = editor.view.dom as HTMLElement;
+    const open = (e: MouseEvent) => {
+      if (!editor.isEditable) return;
+      const cell = (e.target as HTMLElement).closest('td,th');
+      if (!cell) return;
+      e.preventDefault();
+      // 오른쪽 클릭한 칸으로 커서를 옮긴다 (여러 칸을 고른 상태면 그대로 둔다)
+      if (!isMultiCell(editor)) {
+        const pos = editor.view.posAtDOM(cell, 0);
+        editor.chain().focus().setTextSelection(pos).run();
+      }
+      setPanel('main');
+      setAt({ x: e.clientX, y: e.clientY });
+    };
+    // 앱(터치)은 길게 누르기
+    let timer: number | null = null;
+    const start = (e: TouchEvent) => {
+      const cell = (e.target as HTMLElement).closest('td,th');
+      if (!cell || !editor.isEditable) return;
+      const t = e.touches[0];
+      timer = window.setTimeout(() => {
+        const pos = editor.view.posAtDOM(cell, 0);
+        editor.chain().focus().setTextSelection(pos).run();
+        setPanel('main');
+        setAt({ x: t.clientX, y: t.clientY });
+      }, 550);
+    };
+    const cancel = () => { if (timer) { window.clearTimeout(timer); timer = null; } };
+    dom.addEventListener('contextmenu', open);
+    dom.addEventListener('touchstart', start, { passive: true });
+    dom.addEventListener('touchmove', cancel, { passive: true });
+    dom.addEventListener('touchend', cancel);
+    return () => {
+      dom.removeEventListener('contextmenu', open);
+      dom.removeEventListener('touchstart', start);
+      dom.removeEventListener('touchmove', cancel);
+      dom.removeEventListener('touchend', cancel);
+    };
+  }, [editor]);
+
+  useEffect(() => {
+    if (!at) return;
+    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAt(null); };
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setAt(null);
+    document.addEventListener('mousedown', down);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
+  }, [at]);
+
+  const close = useCallback(() => setAt(null), []);
+  if (!at) return null;
+
+  const run = (fn: () => unknown) => () => { fn(); close(); };
+  const c = () => editor.chain().focus();
+  const item = (label: string, fn: () => unknown, opts?: { danger?: boolean; disabled?: boolean }) => (
+    <button type="button" role="menuitem" disabled={opts?.disabled} className={`carev-menu-item${opts?.danger ? ' is-danger' : ''}`} onClick={run(fn)}>{label}</button>
+  );
+  const left = Math.min(at.x, window.innerWidth - 270);
+  const top = Math.min(at.y, window.innerHeight - 420);
+  const va = currentCellAttr(editor, 'va') as VAlign | null;
+
+  return (
+    <div ref={ref} className="carev-ctx" role="menu" style={{ left, top }} onMouseDown={(e) => e.preventDefault()}>
+      {panel === 'border' ? (
+        <>
+          <button type="button" className="carev-menu-item" onClick={() => setPanel('main')}>← 뒤로</button>
+          <BorderPanel editor={editor} onDone={close} />
+        </>
+      ) : (
+        <>
+          {canEditStructure && (
+            <>
+              <div className="carev-menu-title">줄·칸</div>
+              <div className="carev-menu-grid">
+                {item('줄 위에 넣기', () => c().addRowBefore().run())}
+                {item('줄 아래에 넣기', () => c().addRowAfter().run())}
+                {item('칸 왼쪽에 넣기', () => c().addColumnBefore().run())}
+                {item('칸 오른쪽에 넣기', () => c().addColumnAfter().run())}
+              </div>
+              <div className="carev-menu-grid">
+                {item('줄 지우기', () => c().deleteRow().run(), { danger: true })}
+                {item('칸 지우기', () => c().deleteColumn().run(), { danger: true })}
+                {item('표 지우기', () => c().deleteTable().run(), { danger: true })}
+              </div>
+              <div className="carev-menu-grid">
+                {item('셀 합치기', () => c().mergeCells().run(), { disabled: !editor.can().mergeCells() })}
+                {item('셀 나누기', () => c().splitCell().run(), { disabled: !editor.can().splitCell() })}
+              </div>
+            </>
+          )}
+          <div className="carev-menu-title">셀 배경색</div>
+          <ColorRow editor={editor} onDone={close} />
+          <div className="carev-menu-title">세로 정렬</div>
+          <div className="carev-chip-row">
+            {(['top', 'middle', 'bottom'] as VAlign[]).map((v) => (
+              <button key={v} type="button" className={`carev-chip-btn${va === v ? ' is-on' : ''}`} onClick={() => { setCells(editor, { va: v }); close(); }}>{VALIGN_LABEL[v]}</button>
+            ))}
+          </div>
+          <button type="button" role="menuitem" className="carev-menu-item" onClick={() => setPanel('border')}>테두리…</button>
+          {canEditStructure && (
+            <>
+              <div className="carev-menu-title">머리칸·표</div>
+              <div className="carev-menu-grid">
+                {item('머리줄로 쓰기', () => c().toggleHeaderRow().run())}
+                {item('머리칸(왼쪽 칸)으로 쓰기', () => c().toggleHeaderColumn().run())}
+                {item('이 셀만 머리칸으로', () => c().toggleHeaderCell().run())}
+              </div>
+              <div className="carev-menu-grid">
+                {item('표를 쪽 폭에 맞추기', () => setTableAttr(editor, { fit: 'page' }))}
+                {item('표를 내용에 맞추기', () => setTableAttr(editor, { fit: 'content' }))}
+                {item('표 왼쪽 정렬', () => setTableAttr(editor, { align: 'left' }))}
+                {item('표 가운데 정렬', () => setTableAttr(editor, { align: 'center' }))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 셀을 여러 개 골랐을 때 선택 위에 뜨는 작은 도구 */
+export function TableSelectionBubble({ editor }: { editor: Editor }) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const update = () => {
+      if (!editor.isEditable || !isMultiCell(editor)) { setPos(null); return; }
+      const { from } = editor.state.selection;
+      try {
+        const c = editor.view.coordsAtPos(from);
+        setPos({ x: c.left, y: c.top });
+      } catch { setPos(null); }
+    };
+    editor.on('selectionUpdate', update);
+    editor.on('transaction', update);
+    update();
+    return () => { editor.off('selectionUpdate', update); editor.off('transaction', update); };
+  }, [editor]);
+  if (!pos) return null;
+  return (
+    <div className="carev-bubble" style={{ left: Math.max(8, pos.x), top: Math.max(8, pos.y - 46) }} onMouseDown={(e) => e.preventDefault()} role="toolbar" aria-label="선택한 셀 도구">
+      <button type="button" disabled={!editor.can().mergeCells()} onClick={() => editor.chain().focus().mergeCells().run()}>셀 합치기</button>
+      <button type="button" onClick={() => editor.chain().focus().setTextAlign('center').run()}>가운데</button>
+      <span className="sep" />
+      {CELL_COLORS.slice(0, 5).map((c) => (
+        <button key={c} type="button" className="carev-swatch" style={{ background: c }} aria-label={`셀 배경색 ${c}`} onClick={() => setCells(editor, { bg: c })} />
+      ))}
+      <button type="button" className="carev-swatch is-none" aria-label="배경색 없애기" onClick={() => setCells(editor, { bg: null })}>∅</button>
+    </div>
+  );
+}
+
+/** 표 가장자리 '+' 손잡이 — 마우스를 올린 칸의 줄·칸 경계에서 바로 더한다 */
+export function TableEdgeHandles({ editor, host }: { editor: Editor; host: React.RefObject<HTMLDivElement | null> }) {
+  const [h, setH] = useState<{ row: { x: number; y: number }; col: { x: number; y: number }; cell: Element } | null>(null);
+  useEffect(() => {
+    const dom = editor.view.dom as HTMLElement;
+    const move = (e: MouseEvent) => {
+      if (!editor.isEditable) return;
+      const cell = (e.target as HTMLElement).closest?.('td,th');
+      const hostEl = host.current;
+      if (!cell || !hostEl) { return; }
+      const hr = hostEl.getBoundingClientRect();
+      const cr = cell.getBoundingClientRect();
+      const table = cell.closest('table')!.getBoundingClientRect();
+      setH({
+        // 줄: 표 왼쪽 바깥, 이 칸 줄의 아래 경계 / 칸: 표 위쪽 바깥, 이 칸의 오른쪽 경계
+        row: { x: table.left - hr.left - 22, y: cr.bottom - hr.top - 9 },
+        col: { x: cr.right - hr.left - 9, y: table.top - hr.top - 22 },
+        cell,
+      });
+    };
+    const leave = (e: MouseEvent) => {
+      const to = e.relatedTarget as HTMLElement | null;
+      if (to?.closest?.('.carev-edge')) return;
+      setH(null);
+    };
+    dom.addEventListener('mousemove', move);
+    dom.addEventListener('mouseleave', leave);
+    return () => { dom.removeEventListener('mousemove', move); dom.removeEventListener('mouseleave', leave); };
+  }, [editor, host]);
+  if (!h || !editor.isEditable) return null;
+  const go = (kind: 'row' | 'col') => {
+    const pos = editor.view.posAtDOM(h.cell, 0);
+    const chain = editor.chain().focus().setTextSelection(pos);
+    (kind === 'row' ? chain.addRowAfter() : chain.addColumnAfter()).run();
+    setH(null);
+  };
+  return (
+    <>
+      <button type="button" className="carev-edge" style={{ left: h.row.x, top: h.row.y }} title="이 줄 아래에 줄 넣기" aria-label="이 줄 아래에 줄 넣기" onMouseDown={(e) => e.preventDefault()} onClick={() => go('row')}>＋</button>
+      <button type="button" className="carev-edge" style={{ left: h.col.x, top: h.col.y }} title="이 칸 오른쪽에 칸 넣기" aria-label="이 칸 오른쪽에 칸 넣기" onMouseDown={(e) => e.preventDefault()} onClick={() => go('col')}>＋</button>
+    </>
+  );
+}
+
+export { inTable, setAllCells };

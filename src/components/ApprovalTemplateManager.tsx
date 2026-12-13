@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { getApprovalTemplates, createApprovalTemplate, updateApprovalTemplate, toggleApprovalTemplateActive, deleteApprovalTemplate, getApproverCandidates, uploadFileToServer, reorderApprovalTemplates, getUserInfo } from '@/lib/apiService';
+import { getApprovalTemplates, createApprovalTemplate, updateApprovalTemplate, toggleApprovalTemplateActive, deleteApprovalTemplate, getApproverCandidates, uploadFileToServer, reorderApprovalTemplates, getUserInfo, getApprovalSettings } from '@/lib/apiService';
 import { ApprovalTemplate } from '@/types/approvalTemplate';
 import { FormSchema } from '@/types/formSchema';
 import { withRetiredFields, withoutRetiredFields } from '@/lib/retiredFields';
@@ -37,6 +37,10 @@ import { SegmentedControl } from '@/components/ui/SlidingSegmentedControl';
 import { Table, TableRow, TableCell, TableHeaderCell } from '@astryxdesign/core/Table';
 import { useAlert } from './Alert';
 import { useConfirm } from './ConfirmDialog';
+import ApprovalRetentionSettings from './approval/ApprovalRetentionSettings';
+import DocTemplateBuilder, { type DocTemplateDraft } from './approval/doc/DocTemplateBuilder';
+import DocViewer from './approval/doc/DocViewer';
+import { parseDocSchema, serializeDocSchema } from '@/lib/approvalDoc/docModel';
 import FormSchemaBuilder, { ExistingFormTemplateOption } from './approval/FormSchemaBuilder';
 import ApprovalLineSelector from './approval/ApprovalLineSelector';
 import type { ApprovalViewerEntry, ApproverCandidate } from '@/types/approval';
@@ -125,7 +129,16 @@ export default function ApprovalTemplateManager({
   const didAutoSeedRef = useRef(false);
   /** 마지막 목록 조회가 성공했는지 — 실패로 빈 목록이 된 상태에서 시딩하면 중복이 생긴다 */
   const loadSucceededRef = useRef(false);
-  const [templateType, setTemplateType] = useState<'file' | 'form' | 'hybrid'>('file');
+  const [templateType, setTemplateType] = useState<'file' | 'form' | 'hybrid' | 'doc'>('file');
+  /** 문서형(시험용) — 회사 설정에서 운영자가 켠 곳에서만 만들기 버튼이 보인다 */
+  const [docEnabled, setDocEnabled] = useState(false);
+  const EMPTY_DOC: DocTemplateDraft = { docHtml: '', orientation: 'portrait', protectHeaders: true };
+  const [docDraft, setDocDraft] = useState<DocTemplateDraft>(EMPTY_DOC);
+  useEffect(() => {
+    let alive = true;
+    getApprovalSettings().then((st) => { if (alive) setDocEnabled(st.docEnabled); });
+    return () => { alive = false; };
+  }, []);
   const [formSchema, setFormSchema] = useState<FormSchema | undefined>(undefined);
   // 기본 결재선 — 이 양식으로 기안하면 자동으로 채워진다 (기안자가 수정 가능)
   const [defaultLine, setDefaultLine] = useState<ApproverCandidate[]>([]);
@@ -429,8 +442,12 @@ export default function ApprovalTemplateManager({
       showAlert({ type: 'error', title: '입력 오류', message: '양식명을 입력해주세요.' });
       return;
     }
+    if (templateType === 'doc' && !/<(table|img|p|h[1-3]|li)\b/.test(docDraft.docHtml)) {
+      showAlert({ type: 'error', title: '입력 오류', message: '문서 본문이 비어 있어요. 예시를 고르거나 내용을 써 주세요.' });
+      return;
+    }
     // 파일 필수 체크: file/hybrid 타입이고 신규 등록이면서 파일 없을 때
-    if (templateType !== 'form' && !uploadForm.file && !editingTemplate) {
+    if (templateType !== 'form' && templateType !== 'doc' && !uploadForm.file && !editingTemplate) {
       showAlert({ type: 'error', title: '입력 오류', message: '파일을 선택해주세요.' });
       return;
     }
@@ -460,12 +477,14 @@ export default function ApprovalTemplateManager({
           name: uploadForm.name,
           description: uploadForm.description,
           category,
-          fileUrl: templateType !== 'form' ? fileUrl : undefined,
-          fileName: templateType !== 'form' ? fileName : undefined,
-          fileSize: templateType !== 'form' ? fileSize : undefined,
+          fileUrl: templateType !== 'form' && templateType !== 'doc' ? fileUrl : undefined,
+          fileName: templateType !== 'form' && templateType !== 'doc' ? fileName : undefined,
+          fileSize: templateType !== 'form' && templateType !== 'doc' ? fileSize : undefined,
           templateType,
           // 지운 항목의 이름을 남긴다 — 지난 문서에 그 항목으로 쓴 내용을 이 이름으로 보여 준다
-          formSchema: formSchema ? JSON.stringify(withRetiredFields(formSchema, parseSavedSchema(editingTemplate.formSchema))) : undefined,
+          formSchema: templateType === 'doc'
+            ? serializeDocSchema(docDraft)
+            : formSchema ? JSON.stringify(withRetiredFields(formSchema, parseSavedSchema(editingTemplate.formSchema))) : undefined,
           defaultApprovalLine: defaultLine.length > 0 ? JSON.stringify(defaultLine) : undefined,
           defaultViewers,
         });
@@ -476,11 +495,13 @@ export default function ApprovalTemplateManager({
           name: uploadForm.name,
           description: uploadForm.description,
           category,
-          fileUrl: templateType !== 'form' ? fileUrl : undefined,
-          fileName: templateType !== 'form' ? fileName : undefined,
-          fileSize: templateType !== 'form' ? fileSize : undefined,
+          fileUrl: templateType !== 'form' && templateType !== 'doc' ? fileUrl : undefined,
+          fileName: templateType !== 'form' && templateType !== 'doc' ? fileName : undefined,
+          fileSize: templateType !== 'form' && templateType !== 'doc' ? fileSize : undefined,
           templateType,
-          formSchema: formSchema ? JSON.stringify(withoutRetiredFields(formSchema)) : undefined,
+          formSchema: templateType === 'doc'
+            ? serializeDocSchema(docDraft)
+            : formSchema ? JSON.stringify(withoutRetiredFields(formSchema)) : undefined,
           defaultApprovalLine: defaultLine.length > 0 ? JSON.stringify(defaultLine) : undefined,
           defaultViewers,
         });
@@ -494,6 +515,7 @@ export default function ApprovalTemplateManager({
       setCustomCategory('');
       setTemplateType('file');
       setFormSchema(undefined);
+      setDocDraft(EMPTY_DOC);
       setDefaultLine([]);
       loadTemplates();
     } catch (error) {
@@ -612,7 +634,9 @@ export default function ApprovalTemplateManager({
       setCustomCategory(existingCategory);
     }
     setTemplateType(template.templateType || 'file');
-    const schema = template.formSchema
+    const docSchema = template.templateType === 'doc' ? parseDocSchema(template.formSchema) : null;
+    if (docSchema) setDocDraft({ docHtml: docSchema.docHtml, orientation: docSchema.orientation, protectHeaders: docSchema.protectHeaders });
+    const schema = template.templateType === 'doc' ? undefined : template.formSchema
       ? (typeof template.formSchema === 'string' ? JSON.parse(template.formSchema) : template.formSchema)
       : undefined;
     setFormSchema(schema);
@@ -641,6 +665,7 @@ export default function ApprovalTemplateManager({
     setCustomCategory('');
     setTemplateType('file');
     setFormSchema(undefined);
+    setDocDraft(EMPTY_DOC);
     setDefaultLine([]);
     setDefaultViewers([]);
   };
@@ -673,7 +698,7 @@ export default function ApprovalTemplateManager({
     }
   };
 
-  const isUploadDisabled = isUploading || !uploadForm.name.trim() || (templateType !== 'form' && !uploadForm.file && !editingTemplate);
+  const isUploadDisabled = isUploading || !uploadForm.name.trim() || (templateType !== 'form' && templateType !== 'doc' && !uploadForm.file && !editingTemplate);
 
   return (
     <>
@@ -707,6 +732,18 @@ export default function ApprovalTemplateManager({
                   icon={<Icon icon={FiUploadCloud} size="sm" />}
                   onClick={() => setShowBulkUpload(true)}
                 />
+                {/* 문서형 양식(시험용) — 운영자가 회사에 켠 곳에서만 보인다. 기존 '새 양식 등록'은 그대로 */}
+                {docEnabled && (
+                  <HStack gap={1} vAlign="center">
+                    <Button
+                      label="문서형 양식 만들기"
+                      variant="secondary"
+                      icon={<Icon icon={FiFileText} size="sm" />}
+                      onClick={() => { setTemplateType('doc'); setShowUploadModal(true); }}
+                    />
+                    <Badge variant="orange" label="시험용" />
+                  </HStack>
+                )}
                 <Button
                   label="새 양식 등록"
                   variant="primary"
@@ -717,6 +754,8 @@ export default function ApprovalTemplateManager({
             ) : undefined
           }
         />
+
+        {canStampSeal && <ApprovalRetentionSettings />}
 
         {/* 양식 검색 — 결재 관리에는 검색이 있는데 여기만 없어서, 양식이 늘어나면
             대분류로 좁힌 뒤 눈으로 훑는 수밖에 없었다 */}
@@ -860,7 +899,12 @@ export default function ApprovalTemplateManager({
                       <TableCell>
                         <HStack>
                           {/* 유형 색은 '혼합'을 한눈에 가르려고 일부러 나눴다(2026-09-14 #34) — 분류 회색 통일(10/27)의 예외 */}
-                          {template.templateType === 'form' ? (
+                          {template.templateType === 'doc' ? (
+                            <VStack gap={0.5} hAlign="start">
+                              <Badge variant="blue" label="문서형" />
+                              <Badge variant="orange" label="시험용" />
+                            </VStack>
+                          ) : template.templateType === 'form' ? (
                             <Badge variant="teal" label="온라인 폼" />
                           ) : template.templateType === 'hybrid' ? (
                             // teal과 cyan은 둘 다 초록에 가까워 나란히 두면 구분이 안 됐다.
@@ -889,7 +933,7 @@ export default function ApprovalTemplateManager({
                           </Button>
                         ) : (
                           <Text type="supporting" color="secondary">
-                            {template.templateType === 'form' ? '파일 없음 (온라인 폼)' : '파일 없음'}
+                            {template.templateType === 'form' ? '파일 없음 (온라인 폼)' : template.templateType === 'doc' ? '파일 없음 (문서형)' : '파일 없음'}
                           </Text>
                         )}
                       </TableCell>
@@ -1028,12 +1072,12 @@ export default function ApprovalTemplateManager({
         isOpen={showUploadModal}
         onOpenChange={(open) => { if (!open) closeModal(); }}
         purpose="form"
-        width={templateType === 'file' ? 440 : 900}
+        width={templateType === 'file' ? 440 : templateType === 'doc' ? 1040 : 900}
       >
         <Layout
           header={
             <DialogHeader
-              title={editingTemplate ? '양식 편집' : '새 양식 등록'}
+              title={editingTemplate ? '양식 편집' : templateType === 'doc' ? '문서형 양식 만들기' : '새 양식 등록'}
               onOpenChange={(open) => { if (!open) closeModal(); }}
             />
           }
@@ -1043,6 +1087,12 @@ export default function ApprovalTemplateManager({
                 {/* 양식 유형 선택 */}
                 <VStack gap={2}>
                   <Text type="label">양식 유형</Text>
+                  {templateType === 'doc' ? (
+                    <HStack gap={2} vAlign="center">
+                      <Text>문서형 양식</Text>
+                      <Badge variant="orange" label="시험용" />
+                    </HStack>
+                  ) : (
                   <SegmentedControl
                     value={templateType}
                     onChange={(value) => setTemplateType(value as 'file' | 'form' | 'hybrid')}
@@ -1053,6 +1103,7 @@ export default function ApprovalTemplateManager({
                     <SegmentedControlItem value="form" label="온라인 폼" />
                     <SegmentedControlItem value="hybrid" label="혼합" />
                   </SegmentedControl>
+                  )}
                 </VStack>
 
                 {/* 양식명 */}
@@ -1071,6 +1122,14 @@ export default function ApprovalTemplateManager({
                   onChange={(value) => setUploadForm(prev => ({ ...prev, description: value }))}
                   placeholder="양식 설명을 입력하세요"
                 />
+
+                {/* 문서형 빌더 — 한글·워드처럼 표와 글을 쓰고 채울 칸을 넣는다 */}
+                {templateType === 'doc' && (
+                  <VStack gap={2}>
+                    <Text type="label">문서 본문</Text>
+                    <DocTemplateBuilder value={docDraft} onChange={setDocDraft} />
+                  </VStack>
+                )}
 
                 {/* 기안 대분류 — 결재 내역·양식 목록에서 이 분류로 묶어 볼 수 있다 */}
                 <VStack gap={2}>
@@ -1132,7 +1191,7 @@ export default function ApprovalTemplateManager({
                 )}
 
                 {/* 파일 업로드 */}
-                {templateType !== 'form' && (
+                {templateType !== 'form' && templateType !== 'doc' && (
                   <VStack gap={2}>
                     <Text type="label">
                       {templateType === 'file' ? '양식 파일 *' : '양식 파일 (선택)'}
@@ -1186,7 +1245,7 @@ export default function ApprovalTemplateManager({
                 <HStack gap={1} vAlign="center">
                   {/* 미리보기(2026-11-17) — 폼 구성 도구 줄은 항목 목록 밑이라 한참 내려가야 보였다.
                       저장하지 않은 지금 모습 그대로 공문·입력 양식으로 본다 */}
-                  {templateType !== 'file' ? (
+                  {templateType === 'doc' ? null : templateType !== 'file' ? (
                     <Button
                       label="미리보기"
                       variant="ghost"
@@ -1313,7 +1372,19 @@ export default function ApprovalTemplateManager({
         />
       )}
       {/* 목록에서 바로 보는 미리보기 — 서식은 공문 모습으로, 파일 양식은 문서 뷰어로 */}
-      {previewTemplate && (() => {
+      {previewTemplate && previewTemplate.templateType === 'doc' && (
+        <Dialog isOpen onOpenChange={(open) => { if (!open) setPreviewTemplate(null); }} purpose="info" width={960} maxHeight="95vh">
+          <Layout
+            header={<DialogHeader title={`${previewTemplate.name} 미리보기`} onOpenChange={(open) => { if (!open) setPreviewTemplate(null); }} />}
+            content={
+              <LayoutContent>
+                <DocViewer html={parseDocSchema(previewTemplate.formSchema)?.docHtml ?? ''} />
+              </LayoutContent>
+            }
+          />
+        </Dialog>
+      )}
+      {previewTemplate && previewTemplate.templateType !== 'doc' && (() => {
         const raw = previewTemplate.formSchema;
         const schema: FormSchema | undefined = typeof raw === 'string'
           ? (() => { try { return JSON.parse(raw) as FormSchema; } catch { return undefined; } })()

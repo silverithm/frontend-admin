@@ -140,6 +140,8 @@ export interface ApprovalRequest {
   docNumberDisplay?: string;
   /** 차수. 처음 올린 기안이 1 */
   revision?: number;
+  /** 문서형 본문의 저장 버전(동시 수정 감지용) */
+  docRev?: number;
   /** 이 기안이 고쳐 올린 원본(반려 건) id */
   revisedFromId?: number | string;
   /** 원본이 반려된 사유 — 서버가 함께 실어 준다 */

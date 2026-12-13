@@ -11,6 +11,7 @@ import { jsPDF } from 'jspdf';
 import * as htmlToImage from 'html-to-image';
 import { ApprovalRequest } from '@/types/approval';
 import { MAX_CHAT_FILE_SIZE } from '@/lib/chatAttachments';
+import { planSlices, type Band, type TableGeom } from '@/lib/approvalDoc/docPdfSlices';
 
 const OFFICIAL_DOC_SELECTOR = '.carev-doc-page';
 
@@ -91,6 +92,11 @@ export async function generateOfficialDocumentPdf(approval: ApprovalRequest): Pr
   // 인쇄 버튼 등 화면 전용 요소는 문서에 포함하지 않는다 (carev-doc-noprint)
   // PNG는 A4 한 장에 수 MB가 나와 업로드 프록시(Vercel)의 요청 본문 한도(4.5MB)에
   // 걸린다 — 흰 배경 문서는 JPEG 고품질이면 수백 KB로 충분하다.
+  // 문서형 결재(표가 든 본문)는 줄이 쪽 사이에서 반으로 갈리지 않게 줄 경계에서 자른다
+  if (element.querySelector('.carev-doc.v1 tr')) {
+    return generateDocTypePdf(approval, element);
+  }
+
   const restoreImages = await inlineCrossOriginImages(element);
   let dataUrl: string;
   try {
@@ -123,6 +129,66 @@ export async function generateOfficialDocumentPdf(approval: ApprovalRequest): Pr
     pdf.addImage(dataUrl, 'JPEG', 0, position, imgWidth, imgHeight);
     heightLeft -= pageHeight;
   }
+
+  const blob = pdf.output('blob');
+  return new File([blob], buildDocumentFileName(approval, 'pdf'), { type: 'application/pdf' });
+}
+
+/** 문서형 결재 PDF — 화면 캡처를 줄 경계에서 자르고, 표가 이어지는 쪽에는 머리줄을 다시 그린다 */
+async function generateDocTypePdf(approval: ApprovalRequest, element: HTMLElement): Promise<File> {
+  const restoreImages = await inlineCrossOriginImages(element);
+  let canvas: HTMLCanvasElement;
+  try {
+    canvas = await htmlToImage.toCanvas(element, {
+      backgroundColor: '#ffffff',
+      pixelRatio: 2,
+      width: element.scrollWidth,
+      height: element.scrollHeight,
+      filter: (node) => !(node instanceof HTMLElement && node.classList.contains('carev-doc-noprint')),
+    });
+  } finally {
+    restoreImages();
+  }
+
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  const pageWmm = pdf.internal.pageSize.getWidth();
+  const pageHmm = pdf.internal.pageSize.getHeight();
+  const width = element.scrollWidth;
+  const total = element.scrollHeight;
+  const pageH = (width * pageHmm) / pageWmm;
+  const top0 = element.getBoundingClientRect().top;
+  const band = (el: Element): Band => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top - top0, bottom: r.bottom - top0 };
+  };
+  const rows = Array.from(element.querySelectorAll('.carev-doc.v1 tr')).map(band);
+  const tables: TableGeom[] = Array.from(element.querySelectorAll('.carev-doc.v1 table')).map((t) => {
+    const b = band(t);
+    const head = (t as HTMLTableElement).tHead;
+    return { top: b.top, bottom: b.bottom, header: head ? band(head) : null };
+  });
+  const slices = planSlices(total, pageH, rows, tables);
+  const scale = canvas.width / width;
+
+  slices.forEach((slice, index) => {
+    const page = document.createElement('canvas');
+    page.width = canvas.width;
+    page.height = Math.round(pageH * scale);
+    const ctx = page.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, page.width, page.height);
+    let y = 0;
+    if (slice.header) {
+      const hh = (slice.header.bottom - slice.header.top) * scale;
+      ctx.drawImage(canvas, 0, slice.header.top * scale, canvas.width, hh, 0, 0, canvas.width, hh);
+      y = hh;
+    }
+    const sh = (slice.to - slice.from) * scale;
+    ctx.drawImage(canvas, 0, slice.from * scale, canvas.width, sh, 0, y, canvas.width, sh);
+    if (index > 0) pdf.addPage();
+    pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pageWmm, pageHmm);
+  });
 
   const blob = pdf.output('blob');
   return new File([blob], buildDocumentFileName(approval, 'pdf'), { type: 'application/pdf' });

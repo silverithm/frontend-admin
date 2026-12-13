@@ -36,6 +36,8 @@ export async function GET(request: NextRequest) {
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     // 내 결재 조회 (직원용)
     if (requesterId) {
@@ -116,6 +118,8 @@ export async function POST(request: NextRequest) {
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendUrl = `${BACKEND_URL}/api/v1/approvals?companyId=${companyId}&requesterId=${requesterId}&requesterName=${encodeURIComponent(requesterName)}`;
 
@@ -165,6 +169,8 @@ export async function PUT(request: NextRequest) {
       'Accept': 'application/json',
     };
     if (token) backendHeaders['Authorization'] = `Bearer ${token}`;
+    const carevDoc = request.headers.get('x-carev-doc');
+    if (carevDoc) backendHeaders['X-Carev-Doc'] = carevDoc;
 
     const backendUrl = `${BACKEND_URL}/api/v1/approvals/${action}?processedBy=${processedBy}&processedByName=${encodeURIComponent(processedByName)}`;
 
