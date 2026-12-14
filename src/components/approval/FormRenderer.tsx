@@ -30,6 +30,8 @@ import { FieldStatus } from '@astryxdesign/core/FieldStatus';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconPlus, IconTrash, IconCalculator } from '@tabler/icons-react';
 import ApprovalImageValue from './ApprovalImageValue';
+import SkinRepeater from './SkinRepeater';
+import { SkinFileControl, SkinImageControl } from './SkinAttach';
 
 /** 이미지 필드 값 — 업로드된 파일의 서버 경로. 문서 본문에 그대로 그려진다(첨부 목록이 아님) */
 export interface ImageFieldValue {
@@ -150,7 +152,7 @@ interface FormRendererProps {
 }
 
 /** 단일 입력 컨트롤 (그리드 래핑 없이 컨트롤만) — 반복 행 안에서도 재사용한다 */
-function FieldControl({
+export function FieldControl({
   field,
   value,
   error,
@@ -264,7 +266,7 @@ function FieldControl({
         isRequired={required}
         isDisabled={readOnly}
         description={compact ? undefined : description}
-        placeholder={placeholder}
+        placeholder={placeholder || '날짜 선택'}
         value={value || undefined}
         onChange={(val) => onChange(val ?? '')}
         status={statusProp}
@@ -516,6 +518,7 @@ function FieldRenderer({
             <DateInput
               label="시작일"
               isLabelHidden
+              placeholder="날짜 선택"
               isDisabled={readOnly}
               value={values[startKey] || undefined}
               onChange={(val) => onChange(startKey, val ?? '')}
@@ -524,6 +527,7 @@ function FieldRenderer({
             <DateInput
               label="종료일"
               isLabelHidden
+              placeholder="날짜 선택"
               isDisabled={readOnly}
               value={values[endKey] || undefined}
               onChange={(val) => onChange(endKey, val ?? '')}
@@ -685,6 +689,13 @@ export default function FormRenderer({
         ? errors[`${field.id}_start`] || errors[`${field.id}_end`]
         : errors[field.id];
 
+      if (skin && field.type === 'image') {
+        return <SkinImageControl label={field.label} value={formValues[field.id]} readOnly={readOnly} error={error} onChange={(v) => handleChange(field.id, v)} />;
+      }
+      if (skin && field.type === 'file') {
+        return <SkinFileControl label={field.label} value={formValues[field.id] instanceof File ? formValues[field.id] : null} readOnly={readOnly} error={error} onChange={(f) => handleChange(field.id, f ?? '')} />;
+      }
+
       if (field.type === 'computed') {
         const result = computeFieldValue(field.computed, formValues);
         const resultText = (
@@ -843,7 +854,19 @@ export default function FormRenderer({
             })}
           </div>
 
-          {repeaterFields.length > 0 && (
+          {skin && repeaterFields.map((field) => (
+            <SkinRepeater
+              key={field.id}
+              field={field}
+              rows={Array.isArray(formValues[field.id]) ? formValues[field.id] : []}
+              errors={errors}
+              readOnly={readOnly}
+              onRowsChange={(rows) => handleRowsChange(field.id, rows)}
+              renderCell={(sub, _i, value, onChange, error) => <FieldControl field={sub} value={value} error={error} readOnly={readOnly} compact onChange={onChange} />}
+            />
+          ))}
+
+          {!skin && repeaterFields.length > 0 && (
             <div style={{ marginTop: 'var(--spacing-4)' }}>
               <Grid columns={12} gap={4}>
                 {repeaterFields.map((field) => (
