@@ -61,7 +61,7 @@ const fieldSpan = (c: Cell) => {
     `data-required="${c.required ? 'true' : 'false'}"`,
   ];
   if (c.options) attrs.push(`data-options="${esc(c.options.slice(0, 500))}"`);
-  if (c.value) attrs.push(`data-value="${esc(c.value.slice(0, 200))}"`);
+  if (c.value) attrs.push(`data-value="${esc(c.value.slice(0, c.type === 'textarea' ? 5000 : 200))}"`);
   if (c.calc) attrs.push(`data-calc="${c.calc}"`);
   if (c.group) attrs.push(`data-sum-group="${c.group}"`);
   return `<span ${attrs.join(' ')}>${esc(displayText(c.type, c.value ?? ''))}</span>`;
@@ -76,6 +76,8 @@ function valueCell(f: FormFieldSchema, v: Values, book: KeyBook, groupOf: Map<st
   switch (f.type) {
     case 'text':
       return fieldSpan({ type: 'text', key: book.make(f.id, f.id, 'v'), label: f.label, required: req, value: v[f.id] != null ? String(v[f.id]) : '' });
+    case 'textarea':
+      return fieldSpan({ type: 'textarea', key: book.make(f.id, f.id, 'v'), label: f.label, required: req, value: v[f.id] != null ? String(v[f.id]) : '' });
     case 'number': {
       const g = groupOf.get(f.id);
       return fieldSpan({ type: 'number', key: book.make(f.id, f.id, 'v'), label: f.label, required: req, value: v[f.id] != null ? String(v[f.id]) : '', group: g });
@@ -121,19 +123,24 @@ function sumGroups(schema: FormSchema): { byField: Map<string, string>; byRepeat
   return { byField, byRepeaterCol, groupOfComputed };
 }
 
-/** 합계 칸의 지금 값 — 편집기는 고칠 때만 다시 계산하므로 처음 본문에도 계산해 넣는다 */
-function sumValue(f: FormFieldSchema, v: Values): string {
-  let total = 0;
-  let any = false;
+/** 계산 칸의 지금 값 — 편집기는 고칠 때만 다시 계산하므로 처음 본문에도 계산해 넣는다 */
+function computedValue(f: FormFieldSchema, v: Values): string {
+  const nums: number[] = [];
+  let filled = 0;
   const add = (raw: unknown) => {
+    if (raw != null && String(raw) !== '') filled += 1;
     const n = parseNumber(raw == null ? '' : String(raw));
-    if (n !== null) { total += n; any = true; }
+    if (n !== null) nums.push(n);
   };
   (f.computed?.sourceFieldIds ?? []).forEach((id) => add(v[id]));
   const rid = f.computed?.sourceRepeaterId;
   const col = f.computed?.sourceRepeaterFieldId;
   if (rid && col && Array.isArray(v[rid])) (v[rid] as Values[]).forEach((row) => add(row?.[col]));
-  return any ? formatNumberValue(total) : '';
+  const op = f.computed?.operation;
+  if (op === 'count') return filled ? String(filled) : '';
+  if (!nums.length) return '';
+  const total = nums.reduce((a, b) => a + b, 0);
+  return formatNumberValue(op === 'average' ? total / nums.length : total);
 }
 
 function subCell(sub: FormFieldSchema, value: unknown, key: string, group?: string): string {
@@ -141,6 +148,7 @@ function subCell(sub: FormFieldSchema, value: unknown, key: string, group?: stri
   switch (sub.type) {
     case 'number': return fieldSpan({ ...base, type: 'number', value: value != null ? String(value) : '', group });
     case 'date': return fieldSpan({ ...base, type: 'date', value: value != null ? String(value) : '' });
+    case 'textarea': return fieldSpan({ ...base, type: 'textarea', value: value != null ? String(value) : '' });
     case 'select':
     case 'radio': return fieldSpan({ ...base, type: 'select', options: optionLabels(sub).join(','), value: value ? labelOf(sub, value) : '' });
     case 'checkbox': return fieldSpan({ ...base, type: 'checkbox', required: false, value: Array.isArray(value) && value.length ? 'true' : 'false' });
@@ -149,7 +157,7 @@ function subCell(sub: FormFieldSchema, value: unknown, key: string, group?: stri
 }
 
 /** 폼 양식(+ 지금까지 쓴 값)을 문서 본문 HTML 로 바꾼다. 같은 양식·값이면 언제나 같은 HTML 이다 */
-export function formToDocHtml(schema: FormSchema, values?: Values | null): string {
+export function formToDocHtml(schema: FormSchema, values?: Values | null, images?: Record<string, string>): string {
   const v: Values = values ?? {};
   const book = new KeyBook();
   const groups = sumGroups(schema);
@@ -163,17 +171,20 @@ export function formToDocHtml(schema: FormSchema, values?: Values | null): strin
   const rowFor = (fs: FormFieldSchema[]): string => {
     const cells = fs.map((f) => {
       const required = !!f.required && !f.visibleWhen;
-      if (f.type === 'textarea') {
-        const text = v[f.id] != null && String(v[f.id]) !== '' ? String(v[f.id]).split('\n').map((l) => `<p>${esc(l) || '<br>'}</p>`).join('') : '<p><br></p>';
-        return { label: f.label, html: text, raw: true };
+      if (f.type === 'image') {
+        const src = images?.[f.id];
+        return { label: f.label, html: src ? `<p><img src="${esc(src)}" alt="${esc(f.label.slice(0, 100))}"></p>` : '<p><br></p>', raw: true };
       }
-      if (f.type === 'image') return { label: f.label, html: '<p><br></p>', raw: true };
       if (f.type === 'computed') {
         const g = groups.groupOfComputed.get(f.id);
         const key = book.make(`calc_${f.id}`, f.id, 'calc');
+        const op = f.computed?.operation;
+        const note = op === 'average' ? ' (평균)' : op === 'count' ? ' (개수)' : '';
+        const unit = f.computed?.unit ? ` (${f.computed.unit})` : '';
         return {
-          label: f.label,
-          html: `<p>${fieldSpan({ type: 'number', key, label: f.label, required: false, value: g ? sumValue(f, v) : '', calc: g ? `sum:${g}` : undefined })}${f.computed?.unit ? ` ${esc(f.computed.unit)}` : ''}</p>`,
+          label: `${f.label}${note}${unit}`,
+          // 합계는 문서의 합계 칸으로, 평균·개수는 문서에 계산 규칙이 없어 지금 값을 채운 숫자 칸으로 둔다
+          html: `<p>${fieldSpan({ type: 'number', key, label: f.label, required: false, value: computedValue(f, v), calc: g ? `sum:${g}` : undefined })}</p>`,
           raw: true,
         };
       }
@@ -300,7 +311,7 @@ export function docHtmlToFormValues(html: string, schema: FormSchema): Values {
 function rebuildBook(schema: FormSchema, book: KeyBook): void {
   for (const f of schema.fields) {
     switch (f.type) {
-      case 'file': case 'section': case 'textarea': case 'image': break;
+      case 'file': case 'section': case 'image': break;
       case 'computed': book.make(`calc_${f.id}`, f.id, 'calc'); break;
       case 'dateRange':
         book.make(`${f.id}_start`, f.id, 'start'); book.make(`${f.id}_end`, f.id, 'end'); break;
@@ -311,7 +322,7 @@ function rebuildBook(schema: FormSchema, book: KeyBook): void {
         subs.forEach((s) => book.make(`${f.id}_${s.id}`, f.id, `sub:${s.id}`));
         break;
       }
-      case 'text': case 'number': case 'date': case 'select': case 'radio': book.make(f.id, f.id, 'v'); break;
+      case 'text': case 'textarea': case 'number': case 'date': case 'select': case 'radio': book.make(f.id, f.id, 'v'); break;
       default: break;
     }
   }

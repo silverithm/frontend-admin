@@ -2,6 +2,8 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import {
   FIELD_TYPE_LABEL,
+  FIELD_VALUE_DEFAULT_MAX,
+  FIELD_VALUE_MAX,
   GROUP_RE,
   KEY_RE,
   type FieldType,
@@ -39,7 +41,7 @@ declare module '@tiptap/core' {
   }
 }
 
-const TYPES: FieldType[] = ['text', 'date', 'number', 'select', 'checkbox'];
+const TYPES: FieldType[] = ['text', 'textarea', 'date', 'number', 'select', 'checkbox'];
 
 /** 문서에 보이는 글 — 다른 곳(상세·인쇄)에서는 HTML 안의 이 글이 그대로 나온다 */
 export function fieldDisplayText(a: FieldAttrs): string {
@@ -59,7 +61,7 @@ function readAttrs(el: HTMLElement): FieldAttrs {
     label: (el.getAttribute('data-label') || '').slice(0, 40),
     required: el.getAttribute('data-required') === 'true',
     options: (el.getAttribute('data-options') || '').slice(0, 500),
-    value: (el.getAttribute('data-value') || '').slice(0, 200),
+    value: (el.getAttribute('data-value') || '').slice(0, FIELD_VALUE_MAX[type] ?? FIELD_VALUE_DEFAULT_MAX),
     calc: /^sum:[a-z0-9_]{1,20}$/.test(el.getAttribute('data-calc') || '') ? el.getAttribute('data-calc') : null,
     group: group && GROUP_RE.test(group) ? group : null,
   };
@@ -283,6 +285,21 @@ export const FieldNode = Node.create<FieldNodeOptions>({
             if (a.key && options.onPickDate?.(a.key, a.value)) e.preventDefault();
           };
           input.onchange = () => commit({ value: input.value });
+        } else if (a.type === 'textarea') {
+          // 긴 글 — 여러 줄, 쓴 만큼 높이가 늘어난다(손잡이 없음). 줄바꿈은 Enter
+          const area = document.createElement('textarea');
+          area.setAttribute('aria-label', a.label || FIELD_TYPE_LABEL.textarea);
+          if (a.required) area.setAttribute('aria-required', 'true');
+          area.placeholder = a.label || FIELD_TYPE_LABEL.textarea;
+          area.rows = 1;
+          area.maxLength = FIELD_VALUE_MAX.textarea;
+          area.value = a.value;
+          const grow = () => { area.style.height = 'auto'; area.style.height = `${area.scrollHeight}px`; };
+          area.oninput = grow;
+          area.onblur = () => { if (area.value !== a.value) commit({ value: area.value }); };
+          dom.appendChild(area);
+          requestAnimationFrame(grow);
+          return;
         } else if (a.type === 'number') {
           input.type = 'text';
           input.inputMode = 'decimal';

@@ -234,7 +234,7 @@ test('폼→문서: 표·채울 칸이 만들어지고 파일 칸은 본문에 �
   assert.match(html, /data-sum-group="s1"/);
 });
 
-test('폼→문서→폼: 채울 칸 값은 그대로 돌아온다(글 상자·사진은 제외)', () => {
+test('폼→문서→폼: 채울 칸 값은 그대로 돌아온다(긴 글 줄바꿈 포함, 사진은 제외)', () => {
   const html = formToDocHtml(SCHEMA, VALUES);
   const back = docHtmlToFormValues(html, SCHEMA);
   assert.equal(back.name, '김이름');
@@ -248,7 +248,7 @@ test('폼→문서→폼: 채울 칸 값은 그대로 돌아온다(글 상자·�
     { iname: '종이', icnt: '3', price: '1000' },
     { iname: '볼펜', icnt: '10', price: '500' },
   ]);
-  assert.equal('why' in back, false);
+  assert.equal(back.why, '이어 쓰는\n사유');
 });
 
 test('빈 값이면 필수 반복 줄 한 줄이 놓이고, 같은 값이면 같은 본문이 나온다', () => {
@@ -256,7 +256,7 @@ test('빈 값이면 필수 반복 줄 한 줄이 놓이고, 같은 값이면 같
   assert.equal(a, formToDocHtml(SCHEMA, null));
   assert.equal(docHtmlToFormValues(a, SCHEMA).items.length, 1);
   const again = formToDocHtml(SCHEMA, docHtmlToFormValues(formToDocHtml(SCHEMA, VALUES), SCHEMA));
-  assert.equal(again.replace(/<p>이어 쓰는<\/p><p>사유<\/p>/, '<p><br></p>'), formToDocHtml(SCHEMA, { ...VALUES, why: '' }));
+  assert.equal(again, formToDocHtml(SCHEMA, VALUES));
 });
 
 test('값 속 따옴표·꺾쇠는 깨지지 않고 되돌아온다', () => {
@@ -280,4 +280,29 @@ test('줄이 꼭 필요하지 않은 반복 그룹의 빈 한 줄은 필수가 �
   assert.match(formToDocHtml(s, {}), /data-label="이름" data-required="false"/);
   s.fields[0].repeater.minRows = 1;
   assert.match(formToDocHtml(s, {}), /data-label="이름" data-required="true"/);
+});
+
+test('긴 글은 여러 줄 채울 칸으로, 5000자까지 담긴다. 필수 표시도 유지', () => {
+  const long = '가나다\n'.repeat(1200);
+  const html = formToDocHtml(SCHEMA, { why: long });
+  assert.match(html, /data-carev-field="textarea"[^>]*data-label="사유" data-required="true"/);
+  assert.equal(docHtmlToFormValues(html, SCHEMA).why, long.slice(0, 5000));
+});
+
+test('평균·개수 계산 칸은 값이 채워진 숫자 칸으로, 합계 칸의 단위는 이름 칸에', () => {
+  const s: any = { version: 1, fields: [
+    { id: 'a', type: 'number', label: 'A', required: false }, { id: 'b', type: 'number', label: 'B', required: false },
+    { id: 'avg', type: 'computed', label: '평균점수', required: false, computed: { operation: 'average', sourceFieldIds: ['a', 'b'], unit: '점' } },
+    { id: 'cnt', type: 'computed', label: '입력수', required: false, computed: { operation: 'count', sourceFieldIds: ['a', 'b'] } },
+  ] };
+  const html = formToDocHtml(s, { a: '10', b: '20' });
+  assert.match(html, /<p>평균점수 \(평균\) \(점\)<\/p>/);
+  assert.ok(readFilledFields(html).some((x) => x.value === '15'));
+  assert.ok(readFilledFields(html).some((x) => x.value === '2'));
+  assert.equal(/data-calc/.test(html), false);
+});
+
+test('올려 둔 사진은 문서 안 그림으로 들어간다', () => {
+  const html = formToDocHtml(SCHEMA, {}, { photo: 'data:image/png;base64,AAAA' });
+  assert.match(html, /<img src="data:image\/png;base64,AAAA" alt="현장 사진">/);
 });

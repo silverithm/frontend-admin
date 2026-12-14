@@ -45,6 +45,7 @@ import { useAlert } from './Alert';
 import { useConfirm } from './ConfirmDialog';
 import DocComposer, { clearDocBackup } from './approval/doc/DocComposer';
 import DocWorkspace from './approval/doc/DocWorkspace';
+import { compressImage } from './approval/doc/docImageUtils';
 import { docHtmlToFormValues, formToDocHtml, hasFileField } from '@/lib/approvalDoc/formToDoc';
 import ComposeModeToggle, { COMPOSE_MODE_KEY, type ComposeMode } from './approval/ComposeModeToggle';
 import DocRevisionCompare from './approval/doc/DocRevisionCompare';
@@ -115,6 +116,8 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   const [docEnabledRaw, setDocEnabledRaw] = useState(false);
   const [docEnabled, setDocEnabled] = useState(false);
   const [composeMode, setComposeModeState] = useState<ComposeMode>('form');
+  /** 폼에 이미 올린 사진을 문서 그림(데이터 주소)으로 옮겨 둔 것 — 칸 id → 그림 */
+  const [docImages, setDocImages] = useState<Record<string, string>>({});
   /** 서버에 doc_mode 로 저장된 임시저장을 이어 쓰는 중인가 — 폼으로 되돌려 저장할 때 docMode:false 를 명시해 보낸다 */
   const serverDocDraft = useRef(false);
   // 쓰는 방식을 바꿀 때마다 올려서, 폼/문서 양쪽 FormRenderer 가 최신 formData 로 다시 시작하게 한다(닫혀 있던 쪽이 옛 값을 쥐고 있지 않게)
@@ -148,6 +151,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       }
       setFormData(values);
     }
+    setDocImages({});
     setComposeModeState(m);
     setModeEpoch((n) => n + 1);
     if (opts?.remember !== false) { try { localStorage.setItem(COMPOSE_MODE_KEY, m); } catch { /* noop */ } }
@@ -748,6 +752,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     linksTouchedRef.current = false;
     linksSeq.current += 1;
     serverDocDraft.current = false;
+    setDocImages({});
     // 문서로 쓴 기안을 열려고 잠깐 바꿨던 쓰는 방식은 기억해 둔 값으로 되돌린다
     try { setComposeModeState(localStorage.getItem(COMPOSE_MODE_KEY) === 'doc' ? 'doc' : 'form'); } catch { /* noop */ }
     docRevRef.current = null;
@@ -1093,13 +1098,42 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   /** 문서의 지금 본문 — 아직 안 만졌으면 양식 본문 그대로(문서로 쓰기는 폼에 쓴 값을 채운 본문) */
   const currentDocHtml = isDocFormData(formData)
     ? formData.__doc
-    : inDocMode && selectedTemplateSchema ? formToDocHtml(selectedTemplateSchema, formData) : (selectedDocSchema?.docHtml ?? '');
+    : inDocMode && selectedTemplateSchema ? formToDocHtml(selectedTemplateSchema, formData, docImages) : (selectedDocSchema?.docHtml ?? '');
   /** 저장하지 않은 글이 있는가 — 본문·제목 모두 본다 (이어쓰기 중 제목만 고쳐도 센다) */
   const docWorkspaceDirty = isDocFlow && !!selectedDocSchema && (
     (currentDocHtml !== selectedDocSchema.docHtml && currentDocHtml !== lastSavedDocHtml.current)
     || (editingDraftId ? approvalForm.title.trim() !== savedTitle.current.trim() : approvalForm.title.trim() !== '')
     || (inDocMode && !!approvalForm.file)
   );
+  // 폼에 이미 올린 사진 칸은 문서 안 그림으로 옮긴다 — 올린 파일을 받아 줄여서 본문에 넣는다(문서를 고치기 시작하면 더는 옮기지 않는다)
+  useEffect(() => {
+    if (!showNewApproval || !inDocMode || !selectedTemplateSchema || isDocFormData(formData)) return;
+    let cancelled = false;
+    selectedTemplateSchema.fields.forEach((f) => {
+      const url = f.type === 'image' ? (formData?.[f.id] as { fileUrl?: string } | undefined)?.fileUrl : undefined;
+      if (!url || docImages[f.id] !== undefined) return;
+      void (async () => {
+        try {
+          const token = localStorage.getItem('authToken');
+          const res = await fetch(`/api/v1/files/download?path=${encodeURIComponent(url)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+          if (!res.ok) throw new Error('download');
+          const blob = await res.blob();
+          const done = await compressImage(new File([blob], 'photo', { type: blob.type || 'image/jpeg' }));
+          if (!cancelled) setDocImages((prev) => ({ ...prev, [f.id]: done.ok ? done.dataUrl : '' }));
+        } catch {
+          // 못 옮겨도 문서는 열린다 — 사진 칸이 빈 채로
+          if (!cancelled) setDocImages((prev) => ({ ...prev, [f.id]: '' }));
+        }
+      })();
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showNewApproval, inDocMode, approvalForm.templateId, editingDraftId, modeEpoch]);
+
+  /** 아직 옮기는 중인 사진이 있으면 편집기를 잠깐 미룬다 — 열린 뒤에 끼우면 쓰던 본문을 덮어쓰게 된다 */
+  const imagesPending = inDocMode && !!selectedTemplateSchema && !isDocFormData(formData)
+    && selectedTemplateSchema.fields.some((f) => f.type === 'image' && !!(formData?.[f.id] as { fileUrl?: string } | undefined)?.fileUrl && docImages[f.id] === undefined);
+
   /** 문서로 쓴 기안이면 formData 를 항상 {__v, __doc} 모양으로 맞춰 보낸다 */
   const outgoingFormData = (): Record<string, any> | null =>
     isDocFlow ? buildDocFormData(currentDocHtml, selectedDocSchema?.orientation) : formData;
@@ -1682,6 +1716,9 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
               <strong>다른 곳에서 먼저 고쳤어요.</strong> 앱이나 다른 창에서 이 문서를 먼저 저장했어요. 지금 쓴 내용은 그대로 두었으니 복사해 둔 뒤, 문서를 다시 열어 주세요.
             </div>
           )}
+          {imagesPending ? (
+            <div className="carev-doc-notice" role="status" style={{ margin: '24px auto', maxWidth: 794 }}>올려 둔 사진을 문서로 옮기고 있어요…</div>
+          ) : (
           <DocComposer
             key={`doc:${approvalForm.templateId}:${editingDraftId ?? 'new'}:${modeEpoch}`}
             html={currentDocHtml}
@@ -1692,6 +1729,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
             onChange={(html) => setFormData(buildDocFormData(html))}
             workspace
           />
+          )}
         </DocWorkspace>
       )}
 

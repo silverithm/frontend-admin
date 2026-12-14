@@ -266,8 +266,16 @@
 .carev-doc-editor.is-fill .carev-field select { min-width: 0; width: min(100%, 16em); }
 /* 쓰는 화면: 칸 안에 채울 칸이 하나뿐이면(앞뒤 글 없이) 셀 안쪽 폭을 꽉 채운다. ProseMirror 가 끼우는 구분 img·br 은 센 것에서 뺀다.
    날짜·선택·체크는 지금 크기 그대로 */
-.carev-doc-editor.is-fill td > p > .carev-field:is([data-type="text"], [data-type="number"]):only-of-type { display: block; }
-.carev-doc-editor.is-fill td > p > .carev-field:is([data-type="text"], [data-type="number"]):only-of-type input[type="text"] { width: 100%; max-width: none; box-sizing: border-box; font-size: 14px; padding: 5px 8px; min-height: 30px; }
+.carev-doc-editor.is-fill td > p > .carev-field:is([data-type="text"], [data-type="textarea"], [data-type="number"]):only-of-type { display: block; }
+.carev-doc-editor.is-fill td > p > .carev-field:is([data-type="text"], [data-type="number"]):only-of-type input[type="text"] { width: 100%; max-width: none; box-sizing: border-box; font-size: 14px; padding: 3px 8px; min-height: 28px; }
+/* 칸 하나뿐인 줄은 에디터가 끼우는 구분 그림 두 개(칸 앞·뒤)와 빈 줄 표시가 빈 줄을 둘 더 만들어 줄이 두 배로 높아졌다 — 흐름 밖으로 뺀다 */
+.carev-doc-editor.is-fill td > p:has(> .carev-field:is([data-type="text"], [data-type="textarea"], [data-type="number"]):only-of-type) > img.ProseMirror-separator { position: absolute; width: 0; height: 0; }
+.carev-doc-editor.is-fill td > p:has(> .carev-field:is([data-type="text"], [data-type="textarea"], [data-type="number"]):only-of-type) > br.ProseMirror-trailingBreak { display: none; }
+/* 긴 글 칸 — 여러 줄, 쓴 만큼 높이가 늘고 손잡이는 없다 */
+.carev-field textarea { font: inherit; font-size: 14px; line-height: 1.5; width: 100%; box-sizing: border-box; min-height: 28px; max-height: 60vh; resize: none; overflow: auto; border: 0; border-bottom: 1px solid var(--cd-line-strong); background: #f6fbfa; padding: 3px 8px; border-radius: 3px 3px 0 0; field-sizing: content; }
+.carev-field[data-required="true"][data-empty="true"] textarea { background: #fdf3d9; }
+.carev-field.is-missing textarea { outline: 2px solid var(--cd-danger); }
+.carev-doc.v1 [data-carev-field="textarea"] { display: block; white-space: pre-wrap; border-bottom: 0; padding: 0; }
 .carev-doc-editor.is-fill td > p > .carev-field[data-type="number"]:only-of-type input[type="text"] { text-align: right; font-variant-numeric: tabular-nums; }
 /* 합계(읽기 전용): 칩이 아니라 셀 폭에 맞춘 오른쪽 정렬 글자 + 옅은 바탕 */
 .carev-doc-editor.is-fill td > p > .carev-field.is-calc:only-of-type { display: block; width: 100%; box-sizing: border-box; border-radius: 0; background: #f7f7f7; padding: 5px 8px; min-height: 30px; font-size: 14px; line-height: 1.5; }

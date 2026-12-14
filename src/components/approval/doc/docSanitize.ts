@@ -33,13 +33,13 @@ function validAttr(name: string, value: string): boolean {
     case 'data-indent': return /^[0-8]$/.test(value);
     case 'colspan': case 'rowspan': { const n = Number(value); return /^\d{1,2}$/.test(value) && n >= 1 && n <= 20; }
     case 'colwidth': return /^\d{1,4}(,\d{1,4})*$/.test(value);
-    case 'data-carev-field': return /^(text|date|number|select|checkbox)$/.test(value);
+    case 'data-carev-field': return /^(text|textarea|date|number|select|checkbox)$/.test(value);
     case 'data-key': case 'data-field-key': return KEY_RE.test(value);
     case 'data-sum-group': return GROUP_RE.test(value);
     case 'data-label': return value.length <= 40;
     case 'data-required': return value === 'true' || value === 'false';
     case 'data-options': return value.length <= 500;
-    case 'data-value': return value.length <= 200;
+    case 'data-value': return value.length <= 5000; // 긴 글 칸만 길다 — 칸 종류별 상한은 FieldNode 가 걸러 읽는다
     case 'data-calc': return /^sum:[a-z0-9_]{1,20}$/.test(value);
     case 'data-w': { const n = Number(value); return INT.test(value) && n >= 20 && n <= 1000; }
     case 'data-color': return /^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s,.%]+\))$/.test(value);

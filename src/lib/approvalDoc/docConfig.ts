@@ -40,13 +40,17 @@ export type DocOrientation = 'portrait' | 'landscape';
 export type BorderWidth = 'none' | 'thin' | 'medium' | 'thick';
 export type BorderSide = 'bt' | 'br' | 'bb' | 'bl';
 export type VAlign = 'top' | 'middle' | 'bottom';
-export type FieldType = 'text' | 'date' | 'number' | 'select' | 'checkbox';
+export type FieldType = 'text' | 'textarea' | 'date' | 'number' | 'select' | 'checkbox';
+/** 채울 칸 값 글자 수 상한 — 긴 글 칸만 길다(서버 소독 규칙과 같게) */
+export const FIELD_VALUE_MAX: Record<string, number> = { textarea: 5000 };
+export const FIELD_VALUE_DEFAULT_MAX = 200;
 
 export const BORDER_WIDTHS: BorderWidth[] = ['none', 'thin', 'medium', 'thick'];
 export const BORDER_LABEL: Record<BorderWidth, string> = { none: '없음', thin: '가는 선', medium: '보통 선', thick: '굵은 선' };
 export const VALIGN_LABEL: Record<VAlign, string> = { top: '위', middle: '가운데', bottom: '아래' };
 export const FIELD_TYPE_LABEL: Record<FieldType, string> = {
   text: '글자',
+  textarea: '긴 글',
   date: '날짜',
   number: '숫자',
   select: '선택',
