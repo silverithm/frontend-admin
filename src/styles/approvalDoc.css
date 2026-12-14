@@ -278,3 +278,27 @@
 .carev-ws .carev-chip-btn.is-on { background: var(--cd-accent-pale); border-color: #A9CFCB; color: #005348; font-weight: 600; }
 .carev-ws .carev-doc-composer, .carev-ws .carev-doc-builder { min-height: 100%; }
 .carev-ws-btn.is-primary:disabled { background: #d9dde0; border-color: #d9dde0; color: #6b7280; opacity: 1; }
+
+/* ── 폼 양식을 '문서로 쓰기(시험용)' — 전환 단추 + 전체 화면 종이 ── */
+.carev-mode-toggle { display: inline-flex; align-self: flex-start; border: 1px solid var(--color-border); border-radius: 10px; padding: 2px; background: var(--color-background-muted); gap: 2px; max-width: 100%; flex-wrap: wrap; }
+.carev-mode-toggle button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.carev-mode-toggle button[aria-pressed="true"] { background: var(--color-background-card); color: var(--color-text-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.carev-mode-toggle button:disabled { opacity: .5; cursor: default; }
+.carev-mode-toggle button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.carev-ws-left .carev-mode-toggle { align-self: center; }
+.carev-ws-scroll:has(.carev-skin-wrap) { background: #e5e7eb; }
+.carev-skin-wrap { padding: 24px 12px 48px; }
+.carev-skin-wrap > div:not(.carev-doc-notice):not(.carev-skin-attach) { max-width: 794px; margin: 0 auto; }
+.carev-skin-attach { max-width: 794px; margin: 16px auto 0; background: #fff; padding: 16px 20px; border-radius: 12px; }
+/* 입력은 칸 폭을 꽉 채우고 숫자는 오른쪽 정렬 */
+.carev-doc-skin .carev-doc-field-value { min-width: 0; }
+.carev-doc-skin .carev-doc-field-value[data-type="number"] input { text-align: right; font-variant-numeric: tabular-nums; }
+/* 합계(읽기 전용): 칩이 아니라 칸 폭 오른쪽 정렬 글자 + 옅은 바탕 */
+.carev-doc-calc { width: 100%; box-sizing: border-box; display: flex; justify-content: flex-end; align-items: center; min-height: 36px; padding: 6px 10px; background: #f7f7f7; border-radius: 6px; }
+/* 좁은 화면 — 한 줄에 여러 칸이면 가로로 끌어 볼 수 있게 둔다 */
+@media (max-width: 760px) {
+  .carev-skin-wrap { padding: 12px 6px 48px; }
+  /* 한 줄에 두세 칸이던 것도 "이름 | 입력" 한 쌍씩 위아래로 쌓는다 */
+  .carev-doc-skin .carev-doc-field-row:not(:has(> .carev-doc-section-row)) { grid-template-columns: 30% minmax(0, 1fr) !important; }
+  .carev-doc-skin .carev-doc-fields { overflow-x: auto; }
+}

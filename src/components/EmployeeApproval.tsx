@@ -37,7 +37,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { Loading } from '@/components/Loading';
 import MemberAvatar from '@/components/MemberAvatar';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { logApprovalAudit, updateApprovalLinks, getApprovalRequestById, getActiveApprovalTemplates, getMyApprovalRequests, createApprovalRequest, updateApprovalDraft, submitApprovalDraft, cancelApprovalRequest, updateApprovalAttachment, getApprovalRequesterId, uploadFileToServer, type ApprovalRequestPayload } from '@/lib/apiService';
+import { logApprovalAudit, updateApprovalLinks, getApprovalRequestById, getActiveApprovalTemplates, getMyApprovalRequests, createApprovalRequest, updateApprovalDraft, submitApprovalDraft, cancelApprovalRequest, updateApprovalAttachment, getApprovalRequesterId, uploadFileToServer, getApprovalSettings, type ApprovalRequestPayload } from '@/lib/apiService';
 import { ApprovalLink, ApprovalLineEntry, ApprovalRequest, ApprovalStatus, ApproverCandidate } from '@/types/approval';
 import { approvalStatusBadge } from '@/lib/approvalStatus';
 import { ApprovalTemplate } from '@/types/approvalTemplate';
@@ -45,6 +45,8 @@ import { useAlert } from './Alert';
 import { useConfirm } from './ConfirmDialog';
 import DocComposer, { clearDocBackup } from './approval/doc/DocComposer';
 import DocWorkspace from './approval/doc/DocWorkspace';
+import { hasAnyFormValue } from '@/lib/composeSkin';
+import ComposeModeToggle, { COMPOSE_MODE_KEY, type ComposeMode } from './approval/ComposeModeToggle';
 import DocRevisionCompare from './approval/doc/DocRevisionCompare';
 import { buildDocFormData, extractFieldInfos, isDocFormData, parseDocSchema } from '@/lib/approvalDoc/docModel';
 import { firstMissingRequired } from '@/lib/approvalDoc/docCalc';
@@ -109,6 +111,27 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     file: null as File | null,
   });
   const [formData, setFormData] = useState<Record<string, any> | null>(null);
+  // 폼 양식을 '문서로 쓰기(시험용)'로도 쓸 수 있는 기관인가, 어느 쪽으로 쓰는가(사용자별로 기억 — 기본은 폼)
+  const [docEnabledRaw, setDocEnabledRaw] = useState(false);
+  const [docEnabled, setDocEnabled] = useState(false);
+  const [composeMode, setComposeModeState] = useState<ComposeMode>('form');
+  const skinSubmitRef = useRef<(() => void) | null>(null);
+  // 쓰는 방식을 바꿀 때마다 올려서, 폼/문서 양쪽 FormRenderer 가 최신 formData 로 다시 시작하게 한다(닫혀 있던 쪽이 옛 값을 쥐고 있지 않게)
+  const [modeEpoch, setModeEpoch] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    getApprovalSettings().then((st) => { if (alive) setDocEnabledRaw(st.docEnabled); }).catch(() => {});
+    try { if (localStorage.getItem(COMPOSE_MODE_KEY) === 'doc') setComposeModeState('doc'); } catch { /* 저장소를 못 쓰면 폼으로 */ }
+    return () => { alive = false; };
+  }, []);
+  // 설정 응답이 작성 도중에 도착해도 쓰던 창이 갑자기 바뀌지 않게, 작성 창이 닫혀 있을 때만 반영한다
+  useEffect(() => { if (!showNewApproval) setDocEnabled(docEnabledRaw); }, [docEnabledRaw, showNewApproval]);
+  const setComposeMode = (m: ComposeMode) => {
+    if (m === composeMode) return;
+    setComposeModeState(m);
+    setModeEpoch((n) => n + 1);
+    try { localStorage.setItem(COMPOSE_MODE_KEY, m); } catch { /* noop */ }
+  };
   const [approvalLine, setApprovalLine] = useState<ApproverCandidate[]>([]);
   const [showSignatureManager, setShowSignatureManager] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1011,6 +1034,10 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   const selectedTemplateSchema = parseTemplateSchema(selectedTemplateInfo?.formSchema);
 
   const isDocTemplate = selectedTemplateInfo?.templateType === 'doc';
+  /** 폼·혼합 양식을 문서 모양으로 쓸 수 있나 / 지금 그렇게 쓰는 중인가 */
+  const canSkin = docEnabled && (selectedTemplateInfo?.templateType === 'form' || selectedTemplateInfo?.templateType === 'hybrid') && !!selectedTemplateSchema && selectedTemplateSchema.fields.length > 0;
+  const inSkin = canSkin && composeMode === 'doc';
+  const skinDirty = !!approvalForm.title.trim() || !!approvalForm.file || hasAnyFormValue(formData);
   const selectedDocSchema = isDocTemplate ? parseDocSchema(selectedTemplateInfo?.formSchema) : null;
   /** 문서형의 지금 본문 — 아직 안 만졌으면 양식 본문 그대로 */
   const currentDocHtml = isDocFormData(formData) ? formData.__doc : (selectedDocSchema?.docHtml ?? '');
@@ -1594,9 +1621,122 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         </DocWorkspace>
       )}
 
+      {/* 폼·혼합 양식을 '문서로 쓰기(시험용)' — 같은 formData 를 쓰므로 상신·임시저장·읽기 화면은 폼과 똑같다 */}
+      {showNewApproval && inSkin && selectedTemplateSchema && (
+        <DocWorkspace
+          label={revisedFrom ? '반려 기안 고쳐 올리기' : editingDraftId ? '임시저장 이어쓰기' : '새 기안 작성'}
+          dirty={skinDirty}
+          busy={isSavingDraft || isSubmitting}
+          onClose={closeNewApprovalModal}
+          panelLabel="기안 정보"
+          left={
+            <>
+              <input
+                className="carev-ws-title" aria-label="제목" placeholder="제목을 입력하세요 (필수)"
+                value={approvalForm.title} maxLength={100}
+                onChange={(e) => setApprovalForm((prev) => ({ ...prev, title: e.target.value }))}
+              />
+              <span className="carev-ws-chip">{selectedTemplateInfo?.name}</span>
+              <ComposeModeToggle mode={composeMode} onChange={setComposeMode} disabled={isSavingDraft || isSubmitting} />
+            </>
+          }
+          right={
+            <>
+              <button type="button" className="carev-ws-btn" disabled={!approvalForm.templateId} onClick={() => setShowPreview(true)}>미리보기</button>
+              <button
+                type="button" className="carev-ws-btn"
+                disabled={isSavingDraft || isSubmitting || !approvalForm.templateId || !approvalForm.title.trim()}
+                onClick={handleSaveDraft}
+              >{isSavingDraft ? '저장 중…' : '임시저장'}</button>
+              <button
+                type="button" className="carev-ws-btn is-primary"
+                disabled={isSavingDraft || isSubmitting || !approvalForm.templateId || !approvalForm.title.trim() || approvalLine.length === 0}
+                title={approvalLine.length === 0 ? '양식에 결재선이 지정돼 있지 않아요' : undefined}
+                onClick={() => skinSubmitRef.current?.()}
+              >{isSubmitting ? '제출 중…' : '제출'}</button>
+            </>
+          }
+          panel={
+            <>
+              <div>
+                <Text type="label" weight="medium" color="primary">양식</Text>
+                <Text type="supporting" color="secondary">{selectedTemplateInfo?.name}</Text>
+              </div>
+              <div>
+                <Text type="label" weight="medium" color="primary">결재선 (양식에 지정됨)</Text>
+                {approvalLine.length === 0 ? (
+                  <Text type="supporting" color="secondary">지정된 결재선이 없어요. 관리자에게 양식의 결재선을 요청해 주세요.</Text>
+                ) : (
+                  <VStack gap={1}>
+                    {approvalLine.map((a, i) => (
+                      <HStack key={`${a.approverType}:${a.approverId}`} gap={1} vAlign="center">
+                        <MemberAvatar name={a.name} id={a.approverId} type={a.approverType} imageUrl={a.profileImageUrl} size={20} />
+                        <Text type="supporting" color="secondary">{`${i + 1}. ${a.name}${a.position ? ` (${a.position})` : ''}`}</Text>
+                      </HStack>
+                    ))}
+                  </VStack>
+                )}
+              </div>
+              <div>
+                <Text type="label" weight="medium" color="primary">관련 문서 (선택)</Text>
+                {composeLinks.length > 0 && <Text type="supporting" color="secondary">{composeLinks.map((link) => linkTitle(link)).join(' · ')}</Text>}
+                <button type="button" className="carev-ws-btn" style={{ marginTop: 6 }} onClick={() => setShowLinksDialog(true)}>
+                  {composeLinks.length > 0 ? '관련 문서 고치기' : '관련 문서 연결'}
+                </button>
+              </div>
+              {(selectedTemplateInfo?.defaultViewers?.length ?? 0) > 0 && (
+                <div>
+                  <Text type="label" weight="medium" color="primary">열람 대상 (양식에 지정됨)</Text>
+                  <Text type="supporting" color="secondary">
+                    {selectedTemplateInfo!.defaultViewers!.map((v) => (v.viewerType === 'POSITION' ? `${v.viewerName} 직책 전원` : v.viewerName)).join(', ')}
+                  </Text>
+                </div>
+              )}
+            </>
+          }
+        >
+          <div className="carev-skin-wrap">
+            {revisedFrom && (
+              <div className="carev-doc-notice" role="status" style={{ margin: '0 auto 12px', maxWidth: 794 }}>
+                <strong>반려된 기안을 고쳐 새로 올려요.</strong>{' '}
+                {revisedFrom.rejectReason
+                  || revisedFrom.approvalLine?.find((step) => step.status === 'REJECTED')?.rejectReason
+                  || '반려 사유가 기록되지 않았어요. 결재자에게 확인해 주세요.'}
+              </div>
+            )}
+            <FormRenderer
+              // 폼 보기와 같은 값으로 시작한다(전환해도 값 유지). 모드가 key 에 있어 전환 때 다시 마운트된다
+              key={`skin:${approvalForm.templateId}:${editingDraftId ?? 'new'}:${modeEpoch}`}
+              initialValues={formData ?? undefined}
+              schema={selectedTemplateSchema}
+              onSubmit={handleFormRendererSubmit}
+              onValuesChange={setFormData}
+              skin
+              hideSubmit
+              submitRef={skinSubmitRef}
+              onInvalid={(n) => showAlert({ type: 'error', title: '입력 오류', message: `채워야 하는 칸이 ${n}곳 남았어요. 표시된 칸을 확인해 주세요.` })}
+              documentFrame={{
+                companyName,
+                title: approvalForm.title,
+                requesterName: (typeof window !== 'undefined' && localStorage.getItem('userName')) || '기안자',
+                approvalLine,
+              }}
+            />
+            {selectedTemplateInfo?.templateType === 'hybrid' && (
+              <div className="carev-skin-attach">
+                <VStack gap={2}>
+                  {renderTemplateFileActions()}
+                  {renderFileDropzone('추가 파일 첨부')}
+                </VStack>
+              </div>
+            )}
+          </div>
+        </DocWorkspace>
+      )}
+
       {/* 새 기안 작성 모달 */}
       <Dialog
-        isOpen={showNewApproval && !(isDocTemplate && !!selectedDocSchema)}
+        isOpen={showNewApproval && !(isDocTemplate && !!selectedDocSchema) && !inSkin}
         onOpenChange={(open) => { if (!open) closeNewApprovalModal(); }}
         purpose="form"
         width={isWideModal ? 'min(1180px, 92vw)' : 460}
@@ -1688,6 +1828,9 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                   description={selectedTemplateInfo?.description || '찾는 양식이 없으면 관리자에게 양식 등록(양식 관리 → 새 양식 등록·대량 양식 업로드)을 요청해 주세요.'}
                 />
 
+                {/* 폼 양식을 문서 모양으로도 쓸 수 있는 기관 — 폼 바로 옆에 전환 단추(시험용) */}
+                {canSkin && <ComposeModeToggle mode={composeMode} onChange={setComposeMode} disabled={isSavingDraft || isSubmitting} />}
+
                 {/* 제목 */}
                 <TextInput
                   label="제목"
@@ -1767,7 +1910,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                     // 빈칸으로 마운트되고, 마운트 직후 onValuesChange(빈 값)가 부모의 복원값까지
                     // 덮어써서 다시 저장하는 순간 내용이 진짜로 지워진다(실제 제보).
                     // key는 다른 임시저장/양식을 열 때 이전 입력이 남지 않게 다시 마운트시킨다.
-                    key={`form:${approvalForm.templateId}:${editingDraftId ?? 'new'}`}
+                    key={`form:${approvalForm.templateId}:${editingDraftId ?? 'new'}:${modeEpoch}`}
                     initialValues={formData ?? undefined}
                     schema={selectedTemplateSchema}
                     onSubmit={handleFormRendererSubmit}
@@ -1789,7 +1932,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                   <VStack gap={4}>
                     <VStack gap={3}>
                       <FormRenderer
-                        key={`hybrid:${approvalForm.templateId}:${editingDraftId ?? 'new'}`}
+                        key={`hybrid:${approvalForm.templateId}:${editingDraftId ?? 'new'}:${modeEpoch}`}
                         initialValues={formData ?? undefined}
                         schema={selectedTemplateSchema}
                         onSubmit={(data) => setFormData(data)}

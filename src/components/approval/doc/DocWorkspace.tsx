@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import '@/styles/approvalDoc.css';
 
 interface Props {
   /** 위쪽 바 왼쪽 — 제목·양식명 입력 등 */
