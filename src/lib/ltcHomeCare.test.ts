@@ -12,14 +12,23 @@
  * - 2025년 제18조 표(2026-12-09): 보건복지부고시 제2024-295호(2025.1.1. 시행) 일부개정고시 PDF(공단 건강Law 연혁 첨부) 글자
  *   "제18조 표를 다음과 같이 한다" — 가-1 16,940 · 가-2 24,580 · 가-3 33,120 · 가-4 42,160 · 가-5 49,160 · 가-6 55,350 ·
  *   가-7 61,670 · 가-8 68,030 (원). 국가법령정보센터 연혁 세 판(제2024-295호·제2025-27호·제2025-115호)의 그림도 같다.
+ * - 2025년 중증 가산·종일 방문요양(2026-12-14): 연혁 세 판 본문 글자 — 제19조의2제1항 "1회 180분 이상 제공하는 경우 수급자 1인당
+ *   일 3,000원을 가산한다", 제36조의2제1항 "연간 11일 이내", 제36조의3제2항제1호 "1회당 기본 95,960원", 제2호 "1회 제공 당
+ *   76,510원을 가산금으로". 제2025-247호 개정문이 "11일"→"12일", "95,960원"→"98,860원", "76,510원"→"78,820원"으로 고쳤다.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  ALL_DAY_HOME_CARE,
+  ALL_DAY_HOME_CARE_2025,
+  ALL_DAY_RAISE_ROWS,
   HOME_CARE_FEES_2025,
   HOME_CARE_FEES_2026,
+  SEVERE_ADD_ON_2025,
   codeAllowedForGrade,
+  raisePercentOf,
+  severeAddOnPerDay2025,
   homeCareFee,
   homeCareMonth,
   homeCareRaise,
@@ -98,6 +107,48 @@ test('중증 수급자 가산 — 구간 경계와 1일 상한', () => {
   assert.equal(severeAddOnPerDay([120, 120]), 6000);
   // 60분 세 번 = 6,000 (상한과 같음)
   assert.equal(severeAddOnPerDay([60, 60, 60]), 6000);
+});
+
+test('2025년 중증 가산·종일 방문요양 — 원문 글자 그대로', () => {
+  assert.deepEqual({ ...SEVERE_ADD_ON_2025 }, { minMinutes: 180, wonPerDay: 3000 });
+  assert.deepEqual({ ...ALL_DAY_HOME_CARE_2025 }, { daysPerYear: 11, baseWon: 95960, extraWon: 76510 });
+  // 2026년(제2025-247호부터): 연간 12일, 기본 98,860원, 가산금 78,820원
+  assert.equal(ALL_DAY_HOME_CARE.daysPerYear, 12);
+  assert.equal(ALL_DAY_HOME_CARE.baseWon, 98860);
+  assert.equal(ALL_DAY_HOME_CARE.extraWon, 78820);
+});
+
+test('2025년 규정의 하루 중증 가산 — 1회 180분 이상 방문이 있는 날만 일 3,000원', () => {
+  assert.equal(severeAddOnPerDay2025([240]), 3000);
+  assert.equal(severeAddOnPerDay2025([180]), 3000);
+  assert.equal(severeAddOnPerDay2025([179]), 0);
+  // 120분 한 번: 2025년 0원 → 2026년 4,000원
+  assert.equal(severeAddOnPerDay2025([120]), 0);
+  assert.equal(severeAddOnPerDay([120]), 4000);
+  // 60분 세 번: 2025년 0원 → 2026년 6,000원
+  assert.equal(severeAddOnPerDay2025([60, 60, 60]), 0);
+  assert.equal(severeAddOnPerDay([60, 60, 60]), 6000);
+  // 예시 2(1등급 240분 30일): 2025년 3,000 × 30 = 90,000원, 2026년 6,000 × 30 = 180,000원
+  assert.equal(severeAddOnPerDay2025([240]) * 30, 90000);
+  assert.equal(severeAddOnPerDay([240]) * 30, 180000);
+});
+
+test('종일 방문요양 2025년 대비 인상액·인상률 (손으로 뺀 값)', () => {
+  assert.deepEqual(
+    ALL_DAY_RAISE_ROWS.map((r) => [r.basis, r.won2025, r.won2026]),
+    [
+      ['제36조의3제2항제1호', 95960, 98860],
+      ['제36조의3제2항제2호', 76510, 78820],
+    ]
+  );
+  // 98,860 − 95,960 = 2,900 · 78,820 − 76,510 = 2,310
+  assert.deepEqual(
+    ALL_DAY_RAISE_ROWS.map((r) => r.won2026 - r.won2025),
+    [2900, 2310]
+  );
+  // 2,900 / 95,960 = 3.0221% → 3.02 · 2,310 / 76,510 = 3.0192% → 3.02
+  assert.equal(raisePercentOf(95960, 98860), 3.02);
+  assert.equal(raisePercentOf(76510, 78820), 3.02);
 });
 
 test('가-7·가-8은 1·2등급만, 5등급·인지지원등급은 일반 방문요양 표 밖', () => {

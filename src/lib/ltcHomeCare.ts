@@ -13,6 +13,7 @@
  *   → 현행 '15,000원'). 제2026-189호 부칙 제2조: 제22조 개정규정은 "이 고시 시행 후 최초로 제공하는 급여분부터 적용"
  *   (= 2026.10.1. 이후 제공분). 제21조 거리별 표 그림(160912035 → 169768525)은 두 판이 거의 같은 파일이지만 흐려서
  *   '거-3' 금액은 화면에 숫자로 싣지 않았다(공단 PDF 34쪽도 같은 그림을 옮긴 것이라 독립 자료가 아니다).
+ * - 2025년 비교: 제18조 표(2026-12-09), 제19조의2제1항·제36조의2제1항·제36조의3제2항(2026-12-14) — 각 상수 주석 참조.
  * - 산정 규칙: 제17조(제공기준·5등급 제한), 제19조(1일 3회·2시간 간격·가-7/가-8), 제19조의2(1·2등급 중증 가산),
  *   제20조(심야·일요일·유급휴일 가산), 제23조(가족인 요양보호사), 제36조의2·제36조의3(종일 방문요양), 제2조제3항(인지지원등급).
  * - 월 한도액: 같은 고시 제13조제1항(그림 flSeq=169768521, 공단 현행 전문 PDF·연혁판 그림과 일치) — ltc2026.MONTHLY_LIMIT_2026.
@@ -84,9 +85,9 @@ export function homeCareRaise(code: HomeCareCode): number {
   return homeCareFee(code) - HOME_CARE_FEES_2025[code];
 }
 
-/** 2025년 대비 인상률(%) — 인상액 ÷ 2025년 금액, 소수 둘째 자리 반올림. 케어브이 계산값(고시에 인상률 표는 없다). */
+/** 2025년 대비 인상률(%) — 인상액 ÷ 2025년 금액, 소수 셋째 자리에서 반올림. 케어브이 계산값(고시에 인상률 표는 없다). */
 export function homeCareRaisePercent(code: HomeCareCode): number {
-  return Math.round((homeCareRaise(code) * 10000) / HOME_CARE_FEES_2025[code]) / 100;
+  return raisePercentOf(HOME_CARE_FEES_2025[code], homeCareFee(code));
 }
 
 /**
@@ -129,6 +130,22 @@ export function severeAddOnPerDay(visitMinutes: ReadonlyArray<number>): number {
   return Math.min(SEVERE_ADD_ON_DAILY_CAP, sum);
 }
 
+/**
+ * 2025년 제19조의2제1항 — 2025년에 시행된 세 판(제2024-295호 2025.1.1.·제2025-27호 2025.2.11.·제2025-115호 2025.7.1.)의
+ * 본문 글자: "요양보호사가 1등급 또는 2등급 수급자에게 방문요양을 1회 180분 이상 제공하는 경우 수급자 1인당 일 3,000원을 가산한다."
+ * 2026.1.1. 시행 제2025-247호 개정문 "제19조의2제1항을 다음과 같이 한다"가 지금의 구간(SEVERE_ADD_ON_BANDS)과
+ * 1일 6,000원 상한으로 바꿨다(개정이유 주요내용 마목 '방문요양 중증 수급자 가산 확대'). 제2항(수급자 부담 없음, 요양보호사에게
+ * 지급)과 제13조제2항제6호(월 한도액 밖)는 그대로다.
+ * 2026-12-14: 국가법령정보센터 다섯 판 본문(admRulLsInfoR.do)을 받아 판끼리 조문 글자를 비교했다(scripts/chardiff-1214.py) —
+ * 2025년 세 판끼리 같고, 제2025-115호 → 제2025-247호에서 제1항만 다르며, 제2025-247호 → 현행 제2026-189호는 같다.
+ */
+export const SEVERE_ADD_ON_2025 = { minMinutes: 180, wonPerDay: 3000 } as const;
+
+/** 2025년 규정의 하루 중증 가산(원) — 그날 1회 180분 이상 제공한 방문이 있으면 수급자 1인당 일 3,000원, 없으면 0. */
+export function severeAddOnPerDay2025(visitMinutes: ReadonlyArray<number>): number {
+  return visitMinutes.some((m) => m >= SEVERE_ADD_ON_2025.minMinutes) ? SEVERE_ADD_ON_2025.wonPerDay : 0;
+}
+
 /** 제20조제1항 — 시간·날짜 가산(제18조 표 금액 기준 %). 동시에 해당해도 중복하지 않는다. 제1호는 삭제. */
 export const TIME_SURCHARGES: ReadonlyArray<{ when: string; percent: number; basis: string; note?: string }> = [
   { when: '22시 이후 06시 이전', percent: 30, basis: '제20조제1항제2호', note: '인지활동형 방문요양은 가산하지 않음' },
@@ -166,6 +183,43 @@ export const ALL_DAY_HOME_CARE = {
   /** 제3호 — 같은 가정의 수급자 2명을 요양보호사 1명이 돌보면 각 80% */
   twoRecipientsPercent: 80,
 } as const;
+
+/**
+ * 2025년 종일 방문요양 — 2025년에 시행된 세 판의 제36조의2제1항 "연간 11일 이내", 제36조의3제2항제1호 "1회당 기본 95,960원",
+ * 제2호 "1회 제공 당 76,510원을 가산금으로" (본문 글자, 세 판 같음). 두 금액은 2025.1.1. 시행 제2024-295호 일부개정고시 PDF
+ * (공단 건강Law 연혁 SEQ_HISTORY=593772 첨부, FILE_SEQ 1966193) 개정문 "… "1회당 기본 95,960원"으로 하고, 같은 항 제2호 중
+ * "75,090원"을 "76,510원"으로 …"에도 글자로 있다.
+ * 2026.1.1. 시행 제2025-247호 개정문: "제36조의2제1항 중 "11일"을 "12일"로 한다.", "제36조의3제2항제1호 각 목 외의 부분 중
+ * "95,960원"을 "98,860원"으로 하고, 같은 항 제2호 중 "76,510원"을 "78,820원"으로 한다." — 두 조문에서 바뀐 글자는 이것뿐이다
+ * (2026-12-14 다섯 판 글자 비교). 개정이유 주요내용: 가목 '2026년 급여유형별 급여비용을 고시(안 … 제36조의3 …)', 바목 '장기요양
+ * 가족휴가제 확대(안 제36조의2)'.
+ */
+export const ALL_DAY_HOME_CARE_2025 = {
+  daysPerYear: 11,
+  baseWon: 95960,
+  extraWon: 76510,
+} as const;
+
+/** 종일 방문요양 금액 두 가지의 2025년·2026년 비교 — 제36조의3제2항 호 순서. */
+export const ALL_DAY_RAISE_ROWS: ReadonlyArray<{ item: string; basis: string; won2025: number; won2026: number }> = [
+  {
+    item: '종일 방문요양 1회당 기본 급여비용',
+    basis: '제36조의3제2항제1호',
+    won2025: ALL_DAY_HOME_CARE_2025.baseWon,
+    won2026: ALL_DAY_HOME_CARE.baseWon,
+  },
+  {
+    item: '종일 방문요양 1회 제공당 가산금(수급자 부담 없음)',
+    basis: '제36조의3제2항제2호',
+    won2025: ALL_DAY_HOME_CARE_2025.extraWon,
+    won2026: ALL_DAY_HOME_CARE.extraWon,
+  },
+];
+
+/** 인상률(%) — 인상액 ÷ 2025년 금액을 백분율로, 소수 셋째 자리에서 반올림. 케어브이 계산값(고시에 인상률은 없다). */
+export function raisePercentOf(won2025: number, won2026: number): number {
+  return Math.round(((won2026 - won2025) * 10000) / won2025) / 100;
+}
 
 /** 재가급여 본인부담률(%) — 시행령 제15조의8제1호 */
 export const HOME_CARE_COPAY_PERCENT = 15;
@@ -227,11 +281,11 @@ export const HOME_CARE_SOURCES: ReadonlyArray<{ name: string; url: string }> = [
     url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시',
   },
   {
-    name: '같은 고시 연혁 — 보건복지부고시 제2025-247호(2025.12.30. 발령, 2026.1.1. 시행) 제13조·제18조 표, 제22조제4항',
+    name: '같은 고시 연혁 — 보건복지부고시 제2025-247호(2025.12.30. 발령, 2026.1.1. 시행) 제13조·제18조 표, 제22조제4항(개정 전 글자), 제19조의2·제36조의2·제36조의3 개정(제정·개정문)',
     url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2025-247,20251230)',
   },
   {
-    name: '같은 고시 연혁 — 보건복지부고시 제2024-295호(2024.12.31. 발령, 2025.1.1. 시행) 제18조 표(2025년 방문요양 수가)',
+    name: '같은 고시 연혁 — 보건복지부고시 제2024-295호(2024.12.31. 발령, 2025.1.1. 시행) 제18조 표·제19조의2·제36조의2·제36조의3(2025년 방문요양 수가·중증 가산·종일 방문요양)',
     url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시/(2024-295,20241231)',
   },
   {
@@ -239,11 +293,11 @@ export const HOME_CARE_SOURCES: ReadonlyArray<{ name: string; url: string }> = [
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637',
   },
   {
-    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2025-247호판(2026.1.1. 시행) 고시 전문 PDF(제18조 표)',
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2025-247호판(2026.1.1. 시행) 고시 전문 PDF(제18조 표, 제19조의2·제36조의2·제36조의3)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=595646',
   },
   {
-    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제18조 표, 신·구조문대비표)',
+    name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제18조 표, 제36조의2·제36조의3 개정문, 신·구조문대비표)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=593772',
   },
   {
