@@ -1864,6 +1864,8 @@ export interface ApprovalRequestPayload {
     revisedFromId?: number;
     /** 문서형 — 내가 마지막으로 본 문서 버전. 다른 곳에서 고쳤으면 서버가 409(DOC_CONFLICT)로 막는다 */
     expectedDocRev?: number;
+    /** 폼·혼합 양식을 '문서로 쓰기'로 쓴 기안 — true 면 문서 본문으로 저장, false 면 문서로 저장돼 있던 임시저장을 폼으로 되돌린다(웹만 보냄) */
+    docMode?: boolean;
 }
 
 // 백엔드 DTO의 formData는 String(JSON) — 객체를 그대로 보내면 역직렬화에 실패한다

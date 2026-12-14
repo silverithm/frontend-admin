@@ -45,10 +45,10 @@ import { useAlert } from './Alert';
 import { useConfirm } from './ConfirmDialog';
 import DocComposer, { clearDocBackup } from './approval/doc/DocComposer';
 import DocWorkspace from './approval/doc/DocWorkspace';
-import { hasAnyFormValue } from '@/lib/composeSkin';
+import { docHtmlToFormValues, formToDocHtml, hasFileField } from '@/lib/approvalDoc/formToDoc';
 import ComposeModeToggle, { COMPOSE_MODE_KEY, type ComposeMode } from './approval/ComposeModeToggle';
 import DocRevisionCompare from './approval/doc/DocRevisionCompare';
-import { buildDocFormData, extractFieldInfos, isDocFormData, parseDocSchema } from '@/lib/approvalDoc/docModel';
+import { buildDocFormData, extractFieldInfos, isDocFormData, parseDocSchema, type DocSchema } from '@/lib/approvalDoc/docModel';
 import { firstMissingRequired } from '@/lib/approvalDoc/docCalc';
 import { sanitizeDocHtml } from './approval/doc/docSanitize';
 import FormRenderer from './approval/FormRenderer';
@@ -115,7 +115,8 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   const [docEnabledRaw, setDocEnabledRaw] = useState(false);
   const [docEnabled, setDocEnabled] = useState(false);
   const [composeMode, setComposeModeState] = useState<ComposeMode>('form');
-  const skinSubmitRef = useRef<(() => void) | null>(null);
+  /** 서버에 doc_mode 로 저장된 임시저장을 이어 쓰는 중인가 — 폼으로 되돌려 저장할 때 docMode:false 를 명시해 보낸다 */
+  const serverDocDraft = useRef(false);
   // 쓰는 방식을 바꿀 때마다 올려서, 폼/문서 양쪽 FormRenderer 가 최신 formData 로 다시 시작하게 한다(닫혀 있던 쪽이 옛 값을 쥐고 있지 않게)
   const [modeEpoch, setModeEpoch] = useState(0);
   useEffect(() => {
@@ -126,11 +127,30 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   }, []);
   // 설정 응답이 작성 도중에 도착해도 쓰던 창이 갑자기 바뀌지 않게, 작성 창이 닫혀 있을 때만 반영한다
   useEffect(() => { if (!showNewApproval) setDocEnabled(docEnabledRaw); }, [docEnabledRaw, showNewApproval]);
-  const setComposeMode = (m: ComposeMode) => {
+  /** 문서 → 폼: 채울 칸 값은 같은 칸 id 로 옮기고, 그 밖에 고친 글·서식·표는 사라지니 먼저 묻는다 */
+  const setComposeMode = async (m: ComposeMode, opts?: { remember?: boolean }) => {
     if (m === composeMode) return;
+    if (m === 'form' && showNewApproval && selectedTemplateSchema && isDocFormData(formData)) {
+      const values = docHtmlToFormValues(formData.__doc, selectedTemplateSchema);
+      const plain = (h: string) => sanitizeDocHtml(h).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      // 글 말고 사진·표 줄·목록이 늘거나 줄었는지도 본다 — 글이 같아도 이런 것은 폼으로 옮겨지지 않는다
+      const shape = (h: string) => `${(h.match(/<img\b/g) ?? []).length}/${(h.match(/<tr\b/g) ?? []).length}/${(h.match(/<(ul|ol)\b/g) ?? []).length}`;
+      const regen = formToDocHtml(selectedTemplateSchema, values);
+      const lossless = plain(regen) === plain(formData.__doc) && shape(regen) === shape(formData.__doc);
+      if (!lossless) {
+        const goOn = await confirm({
+          title: '폼으로 돌아갈까요?',
+          message: '채울 칸에 쓴 값은 그대로 옮겨요. 하지만 문서에서 따로 고친 글·글자 모양·표는 사라져요.',
+          confirmText: '폼으로 돌아가기',
+          cancelText: '문서로 계속 쓰기',
+        });
+        if (!goOn) return;
+      }
+      setFormData(values);
+    }
     setComposeModeState(m);
     setModeEpoch((n) => n + 1);
-    try { localStorage.setItem(COMPOSE_MODE_KEY, m); } catch { /* noop */ }
+    if (opts?.remember !== false) { try { localStorage.setItem(COMPOSE_MODE_KEY, m); } catch { /* noop */ } }
   };
   const [approvalLine, setApprovalLine] = useState<ApproverCandidate[]>([]);
   const [showSignatureManager, setShowSignatureManager] = useState(false);
@@ -529,8 +549,8 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       return;
     }
 
-    // 문서형: 필수 칸이 비었는지, 양식 그대로인지 올리기 전에 확인한다
-    if (templateType === 'doc') {
+    // 문서로 쓴 기안: 필수 칸이 비었는지, 양식 그대로인지 올리기 전에 확인한다
+    if (isDocFlow) {
       const missing = firstMissingRequired(extractFieldInfos(currentDocHtml));
       if (missing) {
         showAlert({ type: 'error', title: '빈 칸이 있어요', message: `‘${missing.label}’ 칸은 꼭 채워야 해요.` });
@@ -572,10 +592,11 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         approvalLine: buildApprovalLinePayload(),
         // 반려 건을 고쳐 올리는 중이면 원본에 잇는다 — 서버가 다음 차수로 기록한다
         ...(revisedFrom ? { revisedFromId: Number(revisedFrom.id) } : {}),
-        ...(isDocTemplate && editingDraftId && docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
+        ...(isDocFlow && editingDraftId && docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
+        ...docModePart(),
       });
 
-      if (isDocTemplate) clearDocBackup(docBackupTarget);
+      if (isDocFlow) clearDocBackup(docBackupTarget);
       // 제출하는 사이 화면을 떠났거나 다른 기안으로 바뀌었다면 그 화면은 건드리지 않는다
       if (session !== composeSession.current) { loadApprovals(); return; }
       showAlert({
@@ -666,6 +687,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         message: '결재 요청이 성공적으로 제출되었습니다.',
       });
 
+      clearDocBackup(docBackupTarget); // 문서로 쓰다 폼으로 돌아와 올린 경우 남은 문서 백업은 지운다
       closeNewApprovalModal();
       loadApprovals();
       setActiveTab('my-approvals');
@@ -725,6 +747,9 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     setLinksTouched(false);
     linksTouchedRef.current = false;
     linksSeq.current += 1;
+    serverDocDraft.current = false;
+    // 문서로 쓴 기안을 열려고 잠깐 바꿨던 쓰는 방식은 기억해 둔 값으로 되돌린다
+    try { setComposeModeState(localStorage.getItem(COMPOSE_MODE_KEY) === 'doc' ? 'doc' : 'form'); } catch { /* noop */ }
     docRevRef.current = null;
     setDocRev(null);
     setDocConflict(false);
@@ -752,7 +777,6 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     const obj = ((res as { approval?: unknown })?.approval ?? res) as { docRev?: unknown } | undefined;
     if (typeof obj?.docRev === 'number') { docRevRef.current = obj.docRev; setDocRev(obj.docRev); }
   };
-  const docBackupTarget = editingDraftId ? `req:${editingDraftId}` : `tpl:${approvalForm.templateId}`;
 
   /** 문서형 — 쓰던 기안을 접고 다른 양식을 고른다. 서버에 올라간 임시저장본·문서 번호까지 모두 새 기안처럼 비운다 */
   const changeDocTemplate = async () => {
@@ -792,12 +816,13 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         title: approvalForm.title,
         ...(outgoingFormData() ? { formData: outgoingFormData()! } : {}),
         approvalLine: buildApprovalLinePayload(),
+        ...docModePart(),
       };
 
       if (editingDraftId) {
         const saved = await updateApprovalDraft(editingDraftId, {
           ...payload,
-          ...(isDocTemplate && docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
+          ...(isDocFlow && docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
         });
         if (session === composeSession.current) syncDocRev(saved);
         await applyComposeLinks(editingDraftId);
@@ -812,7 +837,8 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       }
       if (session !== composeSession.current) { loadApprovals(); return; }
       savedTitle.current = approvalForm.title;
-      if (isDocTemplate) {
+      serverDocDraft.current = inDocMode;
+      if (isDocFlow) {
         lastSavedDocHtml.current = currentDocHtml;
         setDocConflict(false);
         // 저장하는 동안 더 쓴 내용이 있으면 그 브라우저 백업은 남긴다
@@ -881,6 +907,21 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     }
   };
 
+  /** 문서로 쓴 기안(docMode)을 폼 양식으로 열 때는 쓴 모양 그대로 문서로 연다 — 기억해 둔 쓰는 방식은 바꾸지 않는다 */
+  const openInSavedMode = (approval: ApprovalRequest, data: Record<string, any> | null): Record<string, any> | null => {
+    if (!(approval.docMode || isDocFormData(data))) return data;
+    const tpl = templates.find((t) => String(t.id) === String(approval.templateId));
+    if (tpl?.templateType !== 'form' && tpl?.templateType !== 'hybrid') return data;
+    if (docEnabled && isDocFormData(data)) {
+      setComposeModeState('doc');
+      setModeEpoch((n) => n + 1);
+      return data;
+    }
+    // 이 기관이 문서로 쓰기를 쓸 수 없으면 채울 칸 값만 폼으로 옮겨 연다 — 문서 본문이 폼 값에 섞이지 않게
+    const schema = parseTemplateSchema(tpl.formSchema);
+    return isDocFormData(data) && schema ? docHtmlToFormValues(data.__doc, schema) : data;
+  };
+
   /** 임시저장 문서를 작성 모달로 다시 불러온다 */
   const openDraft = (approval: ApprovalRequest) => {
     savedTitle.current = approval.title ?? '';
@@ -893,7 +934,9 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       title: approval.title ?? '',
       file: null,
     });
-    setFormData(parseFormData(approval.formData));
+    const draftData = parseFormData(approval.formData);
+    serverDocDraft.current = !!approval.docMode || isDocFormData(draftData);
+    setFormData(openInSavedMode(approval, draftData));
     setApprovalLine(toApproverCandidates(approval));
     setComposeLinks([]);
     setLinksTouched(false);
@@ -924,7 +967,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       // 첨부는 복사하지 않는다 — 파일은 서버에 있고, 고쳐 올릴 때 다시 고르는 게 맞다
       file: null,
     });
-    setFormData(parseFormData(approval.formData));
+    setFormData(openInSavedMode(approval, parseFormData(approval.formData)));
     setApprovalLine(toApproverCandidates(approval));
     setRevisedFrom(approval);
     setSelectedApproval(null);
@@ -1034,35 +1077,53 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
   const selectedTemplateSchema = parseTemplateSchema(selectedTemplateInfo?.formSchema);
 
   const isDocTemplate = selectedTemplateInfo?.templateType === 'doc';
-  /** 폼·혼합 양식을 문서 모양으로 쓸 수 있나 / 지금 그렇게 쓰는 중인가 */
-  const canSkin = docEnabled && (selectedTemplateInfo?.templateType === 'form' || selectedTemplateInfo?.templateType === 'hybrid') && !!selectedTemplateSchema && selectedTemplateSchema.fields.length > 0;
-  const inSkin = canSkin && composeMode === 'doc';
-  const skinDirty = !!approvalForm.title.trim() || !!approvalForm.file || hasAnyFormValue(formData);
-  const selectedDocSchema = isDocTemplate ? parseDocSchema(selectedTemplateInfo?.formSchema) : null;
-  /** 문서형의 지금 본문 — 아직 안 만졌으면 양식 본문 그대로 */
-  const currentDocHtml = isDocFormData(formData) ? formData.__doc : (selectedDocSchema?.docHtml ?? '');
+  /** 폼·혼합 양식을 '문서로 쓰기'로도 쓸 수 있나 / 지금 그렇게 쓰는 중인가 — 파일 칸만 있는 폼은 문서에 둘 자리가 없어 폼으로만 쓴다 */
+  const canDocMode = docEnabled
+    && (selectedTemplateInfo?.templateType === 'form' || selectedTemplateInfo?.templateType === 'hybrid')
+    && !!selectedTemplateSchema && selectedTemplateSchema.fields.length > 0
+    && (selectedTemplateInfo?.templateType === 'hybrid' || !hasFileField(selectedTemplateSchema));
+  const inDocMode = canDocMode && composeMode === 'doc';
+  /** 문서 편집기로 쓰는 중 — 문서형 양식이거나, 폼 양식을 문서로 쓰는 중 */
+  const isDocFlow = isDocTemplate || inDocMode;
+  const parsedDocSchema = isDocTemplate ? parseDocSchema(selectedTemplateInfo?.formSchema) : null;
+  /** 폼 양식을 문서로 옮긴 빈 본문 — 문서로 쓰기의 '양식 그대로' 기준 */
+  const virtualDocHtml = inDocMode && selectedTemplateSchema ? formToDocHtml(selectedTemplateSchema, null) : '';
+  const selectedDocSchema: DocSchema | null = parsedDocSchema
+    ?? (inDocMode ? { kind: 'doc', v: 1, docHtml: virtualDocHtml, orientation: 'portrait', protectHeaders: true } : null);
+  /** 문서의 지금 본문 — 아직 안 만졌으면 양식 본문 그대로(문서로 쓰기는 폼에 쓴 값을 채운 본문) */
+  const currentDocHtml = isDocFormData(formData)
+    ? formData.__doc
+    : inDocMode && selectedTemplateSchema ? formToDocHtml(selectedTemplateSchema, formData) : (selectedDocSchema?.docHtml ?? '');
   /** 저장하지 않은 글이 있는가 — 본문·제목 모두 본다 (이어쓰기 중 제목만 고쳐도 센다) */
-  const docWorkspaceDirty = isDocTemplate && !!selectedDocSchema && (
+  const docWorkspaceDirty = isDocFlow && !!selectedDocSchema && (
     (currentDocHtml !== selectedDocSchema.docHtml && currentDocHtml !== lastSavedDocHtml.current)
     || (editingDraftId ? approvalForm.title.trim() !== savedTitle.current.trim() : approvalForm.title.trim() !== '')
+    || (inDocMode && !!approvalForm.file)
   );
-  /** 문서형이면 formData 를 항상 {__v, __doc} 모양으로 맞춰 보낸다 */
+  /** 문서로 쓴 기안이면 formData 를 항상 {__v, __doc} 모양으로 맞춰 보낸다 */
   const outgoingFormData = (): Record<string, any> | null =>
-    isDocTemplate ? buildDocFormData(currentDocHtml, selectedDocSchema?.orientation) : formData;
+    isDocFlow ? buildDocFormData(currentDocHtml, selectedDocSchema?.orientation) : formData;
+  /** 요청 본문에 더할 docMode — 문서로 쓰면 true, 문서로 저장돼 있던 임시저장을 폼으로 되돌렸으면 false 를 명시 */
+  const docModePart = (): { docMode?: boolean } =>
+    inDocMode ? { docMode: true } : (editingDraftId && serverDocDraft.current ? { docMode: false } : {});
+
+  /** 쓰던 내용의 브라우저 백업 키 재료 — 폼 양식을 문서로 쓸 때는 문서형 양식과 키가 겹치지 않게 구분 */
+  const docBackupTarget = (editingDraftId ? `req:${editingDraftId}` : `tpl:${approvalForm.templateId}`) + (isDocTemplate ? '' : ':asdoc');
 
   const isWideModal = selectedTemplateInfo?.templateType === 'form' || selectedTemplateInfo?.templateType === 'hybrid' || isDocTemplate;
 
   // 문서형은 길게 쓰는 일이 많아 30초마다 조용히 임시저장한다 (이미 임시저장본이 있고 내용이 바뀐 때만)
   // 타이머는 한 번만 걸고 최신 값은 ref 로 읽는다 — 글을 계속 쓰는 동안에도 30초마다 돈다
-  const autoLatest = React.useRef({ html: '', title: '', templateId: '', orientation: undefined as 'portrait' | 'landscape' | undefined, busy: false });
+  const autoLatest = React.useRef({ html: '', title: '', templateId: '', orientation: undefined as 'portrait' | 'landscape' | undefined, busy: false, docMode: false });
   autoLatest.current = {
     html: currentDocHtml, title: approvalForm.title, templateId: approvalForm.templateId,
     orientation: selectedDocSchema?.orientation, busy: isSavingDraft || isSubmitting,
+    docMode: inDocMode,
   };
   const buildLineRef = React.useRef(buildApprovalLinePayload);
   buildLineRef.current = buildApprovalLinePayload;
   useEffect(() => {
-    if (!showNewApproval || !isDocTemplate || !editingDraftId || docConflict) return;
+    if (!showNewApproval || !isDocFlow || !editingDraftId || docConflict) return;
     // 이어쓰기를 연 시점의 본문을 '저장된 상태'로 본다
     lastSavedDocHtml.current = autoLatest.current.html;
     let cancelled = false; // 모달을 닫고 다른 문서를 연 뒤 늦게 온 응답은 버린다
@@ -1077,8 +1138,10 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
             title: cur.title,
             formData: buildDocFormData(cur.html, cur.orientation),
             approvalLine: buildLineRef.current(),
+            ...(cur.docMode ? { docMode: true } : {}),
             ...(docRevRef.current != null ? { expectedDocRev: docRevRef.current } : {}),
           });
+          if (cur.docMode) serverDocDraft.current = true; // 서버에는 이미 반영됐으니 창을 바꿨어도 기억해 둔다
           if (cancelled) return;
           syncDocRev(saved);
           lastSavedDocHtml.current = cur.html;
@@ -1093,7 +1156,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
     }, 30_000);
     return () => { cancelled = true; window.clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showNewApproval, isDocTemplate, editingDraftId, docConflict]);
+  }, [showNewApproval, isDocFlow, editingDraftId, docConflict]);
 
 
   // 파일 첨부 드롭존 (공용 렌더)
@@ -1524,7 +1587,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
       </div>
 
       {/* 문서형 작성 — 전체 화면 작업 공간 (양식을 고르면 작은 창 대신 이 화면이 열린다) */}
-      {showNewApproval && isDocTemplate && selectedDocSchema && (
+      {showNewApproval && isDocFlow && selectedDocSchema && (
         <DocWorkspace
           label={revisedFrom ? '반려 기안 고쳐 올리기' : editingDraftId ? '임시저장 이어쓰기' : '새 기안 작성'}
           dirty={docWorkspaceDirty}
@@ -1539,7 +1602,9 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                 onChange={(e) => setApprovalForm((prev) => ({ ...prev, title: e.target.value }))}
               />
               <span className="carev-ws-chip">{selectedTemplateInfo?.name}</span>
-              <Badge variant="orange" label="시험용" />
+              {inDocMode
+                ? <ComposeModeToggle mode={composeMode} onChange={setComposeMode} disabled={isSavingDraft || isSubmitting} />
+                : <Badge variant="orange" label="시험용" />}
             </>
           }
           right={
@@ -1569,6 +1634,15 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                   onClick={changeDocTemplate}
                 >다른 양식 고르기</button>
               </div>
+              {inDocMode && selectedTemplateInfo?.templateType === 'hybrid' && (
+                <div>
+                  <Text type="label" weight="medium" color="primary">첨부 파일</Text>
+                  <VStack gap={2}>
+                    {renderTemplateFileActions()}
+                    {renderFileDropzone('작성한 양식 첨부')}
+                  </VStack>
+                </div>
+              )}
               <div>
                 <Text type="label" weight="medium" color="primary">결재선 (양식에 지정됨)</Text>
                 {approvalLine.length === 0 ? (
@@ -1609,7 +1683,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
             </div>
           )}
           <DocComposer
-            key={`doc:${approvalForm.templateId}`}
+            key={`doc:${approvalForm.templateId}:${editingDraftId ?? 'new'}:${modeEpoch}`}
             html={currentDocHtml}
             templateHtml={selectedDocSchema.docHtml}
             orientation={selectedDocSchema.orientation}
@@ -1621,122 +1695,9 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
         </DocWorkspace>
       )}
 
-      {/* 폼·혼합 양식을 '문서로 쓰기(시험용)' — 같은 formData 를 쓰므로 상신·임시저장·읽기 화면은 폼과 똑같다 */}
-      {showNewApproval && inSkin && selectedTemplateSchema && (
-        <DocWorkspace
-          label={revisedFrom ? '반려 기안 고쳐 올리기' : editingDraftId ? '임시저장 이어쓰기' : '새 기안 작성'}
-          dirty={skinDirty}
-          busy={isSavingDraft || isSubmitting}
-          onClose={closeNewApprovalModal}
-          panelLabel="기안 정보"
-          left={
-            <>
-              <input
-                className="carev-ws-title" aria-label="제목" placeholder="제목을 입력하세요 (필수)"
-                value={approvalForm.title} maxLength={100}
-                onChange={(e) => setApprovalForm((prev) => ({ ...prev, title: e.target.value }))}
-              />
-              <span className="carev-ws-chip">{selectedTemplateInfo?.name}</span>
-              <ComposeModeToggle mode={composeMode} onChange={setComposeMode} disabled={isSavingDraft || isSubmitting} />
-            </>
-          }
-          right={
-            <>
-              <button type="button" className="carev-ws-btn" disabled={!approvalForm.templateId} onClick={() => setShowPreview(true)}>미리보기</button>
-              <button
-                type="button" className="carev-ws-btn"
-                disabled={isSavingDraft || isSubmitting || !approvalForm.templateId || !approvalForm.title.trim()}
-                onClick={handleSaveDraft}
-              >{isSavingDraft ? '저장 중…' : '임시저장'}</button>
-              <button
-                type="button" className="carev-ws-btn is-primary"
-                disabled={isSavingDraft || isSubmitting || !approvalForm.templateId || !approvalForm.title.trim() || approvalLine.length === 0}
-                title={approvalLine.length === 0 ? '양식에 결재선이 지정돼 있지 않아요' : undefined}
-                onClick={() => skinSubmitRef.current?.()}
-              >{isSubmitting ? '제출 중…' : '제출'}</button>
-            </>
-          }
-          panel={
-            <>
-              <div>
-                <Text type="label" weight="medium" color="primary">양식</Text>
-                <Text type="supporting" color="secondary">{selectedTemplateInfo?.name}</Text>
-              </div>
-              <div>
-                <Text type="label" weight="medium" color="primary">결재선 (양식에 지정됨)</Text>
-                {approvalLine.length === 0 ? (
-                  <Text type="supporting" color="secondary">지정된 결재선이 없어요. 관리자에게 양식의 결재선을 요청해 주세요.</Text>
-                ) : (
-                  <VStack gap={1}>
-                    {approvalLine.map((a, i) => (
-                      <HStack key={`${a.approverType}:${a.approverId}`} gap={1} vAlign="center">
-                        <MemberAvatar name={a.name} id={a.approverId} type={a.approverType} imageUrl={a.profileImageUrl} size={20} />
-                        <Text type="supporting" color="secondary">{`${i + 1}. ${a.name}${a.position ? ` (${a.position})` : ''}`}</Text>
-                      </HStack>
-                    ))}
-                  </VStack>
-                )}
-              </div>
-              <div>
-                <Text type="label" weight="medium" color="primary">관련 문서 (선택)</Text>
-                {composeLinks.length > 0 && <Text type="supporting" color="secondary">{composeLinks.map((link) => linkTitle(link)).join(' · ')}</Text>}
-                <button type="button" className="carev-ws-btn" style={{ marginTop: 6 }} onClick={() => setShowLinksDialog(true)}>
-                  {composeLinks.length > 0 ? '관련 문서 고치기' : '관련 문서 연결'}
-                </button>
-              </div>
-              {(selectedTemplateInfo?.defaultViewers?.length ?? 0) > 0 && (
-                <div>
-                  <Text type="label" weight="medium" color="primary">열람 대상 (양식에 지정됨)</Text>
-                  <Text type="supporting" color="secondary">
-                    {selectedTemplateInfo!.defaultViewers!.map((v) => (v.viewerType === 'POSITION' ? `${v.viewerName} 직책 전원` : v.viewerName)).join(', ')}
-                  </Text>
-                </div>
-              )}
-            </>
-          }
-        >
-          <div className="carev-skin-wrap">
-            {revisedFrom && (
-              <div className="carev-doc-notice" role="status" style={{ margin: '0 auto 12px', maxWidth: 794 }}>
-                <strong>반려된 기안을 고쳐 새로 올려요.</strong>{' '}
-                {revisedFrom.rejectReason
-                  || revisedFrom.approvalLine?.find((step) => step.status === 'REJECTED')?.rejectReason
-                  || '반려 사유가 기록되지 않았어요. 결재자에게 확인해 주세요.'}
-              </div>
-            )}
-            <FormRenderer
-              // 폼 보기와 같은 값으로 시작한다(전환해도 값 유지). 모드가 key 에 있어 전환 때 다시 마운트된다
-              key={`skin:${approvalForm.templateId}:${editingDraftId ?? 'new'}:${modeEpoch}`}
-              initialValues={formData ?? undefined}
-              schema={selectedTemplateSchema}
-              onSubmit={handleFormRendererSubmit}
-              onValuesChange={setFormData}
-              skin
-              hideSubmit
-              submitRef={skinSubmitRef}
-              onInvalid={(n) => showAlert({ type: 'error', title: '입력 오류', message: `채워야 하는 칸이 ${n}곳 남았어요. 표시된 칸을 확인해 주세요.` })}
-              documentFrame={{
-                companyName,
-                title: approvalForm.title,
-                requesterName: (typeof window !== 'undefined' && localStorage.getItem('userName')) || '기안자',
-                approvalLine,
-              }}
-            />
-            {selectedTemplateInfo?.templateType === 'hybrid' && (
-              <div className="carev-skin-attach">
-                <VStack gap={2}>
-                  {renderTemplateFileActions()}
-                  {renderFileDropzone('추가 파일 첨부')}
-                </VStack>
-              </div>
-            )}
-          </div>
-        </DocWorkspace>
-      )}
-
       {/* 새 기안 작성 모달 */}
       <Dialog
-        isOpen={showNewApproval && !(isDocTemplate && !!selectedDocSchema) && !inSkin}
+        isOpen={showNewApproval && !(isDocFlow && !!selectedDocSchema)}
         onOpenChange={(open) => { if (!open) closeNewApprovalModal(); }}
         purpose="form"
         width={isWideModal ? 'min(1180px, 92vw)' : 460}
@@ -1829,7 +1790,7 @@ export default function EmployeeApproval({ autoOpenNew = false, onAutoOpened }: 
                 />
 
                 {/* 폼 양식을 문서 모양으로도 쓸 수 있는 기관 — 폼 바로 옆에 전환 단추(시험용) */}
-                {canSkin && <ComposeModeToggle mode={composeMode} onChange={setComposeMode} disabled={isSavingDraft || isSubmitting} />}
+                {canDocMode && <ComposeModeToggle mode={composeMode} onChange={setComposeMode} disabled={isSavingDraft || isSubmitting} />}
 
                 {/* 제목 */}
                 <TextInput

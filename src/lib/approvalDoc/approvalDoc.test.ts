@@ -192,3 +192,92 @@ test('예시 양식 표는 모든 줄의 칸 수가 같다 (칸이 삐져나오�
     }
   }
 });
+
+// ── 폼 → 문서 변환 ──
+import { docHtmlToFormValues, formToDocHtml, hasFileField, readFilledFields } from './formToDoc.ts';
+const SCHEMA: any = {
+  version: 1,
+  fields: [
+    { id: 'sec', type: 'section', label: '기본 사항', required: false },
+    { id: 'name', type: 'text', label: '담당자', required: true, width: 'half' },
+    { id: 'kind', type: 'select', label: '구분', required: false, width: 'half', options: [{ label: '일반', value: 'n' }, { label: '특별', value: 's' }] },
+    { id: 'term', type: 'dateRange', label: '기간', required: true },
+    { id: 'tags', type: 'checkbox', label: '표시', required: false, options: [{ label: '긴급', value: 'u' }, { label: '비공개', value: 'p' }] },
+    { id: 'amt', type: 'number', label: '금액', required: true, width: 'third' },
+    { id: 'total', type: 'computed', label: '합계', required: false, computed: { operation: 'sum', sourceFieldIds: ['amt'], sourceRepeaterId: 'items', sourceRepeaterFieldId: 'price', unit: '원' } },
+    { id: 'why', type: 'textarea', label: '사유', required: true },
+    { id: 'photo', type: 'image', label: '현장 사진', required: false },
+    { id: 'file1', type: 'file', label: '첨부', required: false },
+    { id: 'sp', type: 'text', label: '특별 사유', required: true, visibleWhen: { match: 'all', conditions: [{ fieldId: 'kind', operator: 'equals', value: 's' }] } },
+    { id: 'items', type: 'repeater', label: '품목', required: false, repeater: { minRows: 1, fields: [
+      { id: 'iname', type: 'text', label: '품명', required: true },
+      { id: 'icnt', type: 'number', label: '수량', required: false },
+      { id: 'price', type: 'number', label: '단가', required: false },
+    ] } },
+  ],
+};
+const VALUES = { name: '김이름', kind: 's', term_start: '2026-12-20', term_end: '2026-12-22', tags: ['p'], amt: '5000', why: '이어 쓰는\n사유', sp: '특별', items: [{ iname: '종이', icnt: '3', price: '1000' }, { iname: '볼펜', icnt: '10', price: '500' }] };
+
+test('폼→문서: 표·채울 칸이 만들어지고 파일 칸은 본문에 없다', () => {
+  const html = formToDocHtml(SCHEMA, VALUES);
+  assert.match(html, /<table data-fit="page">/);
+  assert.match(html, /<th[^>]*><p>담당자<\/p><\/th>/);
+  assert.equal(/첨부/.test(html), false);
+  assert.equal(hasFileField(SCHEMA), true);
+  const f = readFilledFields(html);
+  assert.ok(f.every((x) => /^[a-z0-9_]{1,40}$/.test(x.key)), '모든 칸 key 가 규칙에 맞는다');
+  // 필수 표시: 담당자는 필수, 조건부 칸은 필수 해제
+  assert.match(html, /data-label="담당자" data-required="true"/);
+  assert.match(html, /data-label="특별 사유" data-required="false"/);
+  // 합계 칸은 더할 묶음에 연결
+  assert.match(html, /data-calc="sum:s1"/);
+  assert.match(html, /data-sum-group="s1"/);
+});
+
+test('폼→문서→폼: 채울 칸 값은 그대로 돌아온다(글 상자·사진은 제외)', () => {
+  const html = formToDocHtml(SCHEMA, VALUES);
+  const back = docHtmlToFormValues(html, SCHEMA);
+  assert.equal(back.name, '김이름');
+  assert.equal(back.kind, 's');
+  assert.equal(back.term_start, '2026-12-20');
+  assert.equal(back.term_end, '2026-12-22');
+  assert.deepEqual(back.tags, ['p']);
+  assert.equal(back.amt, '5000');
+  assert.equal(back.sp, '특별');
+  assert.deepEqual(back.items, [
+    { iname: '종이', icnt: '3', price: '1000' },
+    { iname: '볼펜', icnt: '10', price: '500' },
+  ]);
+  assert.equal('why' in back, false);
+});
+
+test('빈 값이면 필수 반복 줄 한 줄이 놓이고, 같은 값이면 같은 본문이 나온다', () => {
+  const a = formToDocHtml(SCHEMA, {});
+  assert.equal(a, formToDocHtml(SCHEMA, null));
+  assert.equal(docHtmlToFormValues(a, SCHEMA).items.length, 1);
+  const again = formToDocHtml(SCHEMA, docHtmlToFormValues(formToDocHtml(SCHEMA, VALUES), SCHEMA));
+  assert.equal(again.replace(/<p>이어 쓰는<\/p><p>사유<\/p>/, '<p><br></p>'), formToDocHtml(SCHEMA, { ...VALUES, why: '' }));
+});
+
+test('값 속 따옴표·꺾쇠는 깨지지 않고 되돌아온다', () => {
+  const v = { name: '"A" <b>&', items: [{ iname: 'x"y', icnt: '', price: '' }] };
+  const back = docHtmlToFormValues(formToDocHtml(SCHEMA, v), SCHEMA);
+  assert.equal(back.name, '"A" <b>&');
+  assert.equal(back.items[0].iname, 'x"y');
+});
+
+test('합계 칸은 처음 본문에도 계산돼 들어가고, 속성값 속 > 도 읽힌다', () => {
+  const html = formToDocHtml(SCHEMA, VALUES);
+  // 금액 5000 + 단가 1000 + 500 = 6500 (합계는 금액·단가 열을 더한다)
+  assert.match(html, /data-calc="sum:s1"[^>]*>/);
+  assert.ok(readFilledFields(html).some((x) => x.value === '6500'));
+  const tricky = '<p><span data-carev-field="text" data-key="name" data-label="a > b" data-required="false" data-value="x > y">x &gt; y</span></p>';
+  assert.equal(readFilledFields(tricky)[0].value, 'x > y');
+});
+
+test('줄이 꼭 필요하지 않은 반복 그룹의 빈 한 줄은 필수가 아니다', () => {
+  const s: any = { version: 1, fields: [{ id: 'r', type: 'repeater', label: '목록', required: false, repeater: { fields: [{ id: 'a', type: 'text', label: '이름', required: true }] } }] };
+  assert.match(formToDocHtml(s, {}), /data-label="이름" data-required="false"/);
+  s.fields[0].repeater.minRows = 1;
+  assert.match(formToDocHtml(s, {}), /data-label="이름" data-required="true"/);
+});

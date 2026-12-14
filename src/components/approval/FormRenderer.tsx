@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { uploadFileToServer } from '@/lib/apiService';
 import { FormSchema, FormFieldSchema, AGGREGATE_LABEL } from '@/types/formSchema';
 import {
@@ -30,8 +30,6 @@ import { FieldStatus } from '@astryxdesign/core/FieldStatus';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconPlus, IconTrash, IconCalculator } from '@tabler/icons-react';
 import ApprovalImageValue from './ApprovalImageValue';
-import SkinRepeater from './SkinRepeater';
-import { SkinFileControl, SkinImageControl } from './SkinAttach';
 
 /** 이미지 필드 값 — 업로드된 파일의 서버 경로. 문서 본문에 그대로 그려진다(첨부 목록이 아님) */
 export interface ImageFieldValue {
@@ -132,16 +130,6 @@ interface FormRendererProps {
   onValuesChange?: (formData: FormValues) => void;
   readOnly?: boolean;
   submitLabel?: string;
-  /**
-   * '문서로 쓰기' 작업 공간용 — 전체 화면 종이 위에서 쓴다.
-   * skin: 입력을 칸 폭에 꽉 채우고(숫자는 오른쪽 정렬) 합계는 옅은 바탕 글자로 보인다.
-   * hideSubmit: 아래쪽 제출 단추를 감춘다(위쪽 바의 제출이 submitRef 로 같은 검사를 부른다).
-   * onInvalid: 필수 칸 검사에서 막혔을 때 알린다.
-   */
-  skin?: boolean;
-  hideSubmit?: boolean;
-  submitRef?: { current: (() => void) | null };
-  onInvalid?: (count: number) => void;
   /** 지정하면 실제 공문 문서 모양 위에서 빈칸을 바로 입력하는 레이아웃으로 렌더한다 */
   documentFrame?: {
     companyName: string;
@@ -152,7 +140,7 @@ interface FormRendererProps {
 }
 
 /** 단일 입력 컨트롤 (그리드 래핑 없이 컨트롤만) — 반복 행 안에서도 재사용한다 */
-export function FieldControl({
+function FieldControl({
   field,
   value,
   error,
@@ -580,13 +568,8 @@ export default function FormRenderer({
   onValuesChange,
   readOnly = false,
   submitLabel = '제출',
-  skin = false,
-  hideSubmit = false,
-  submitRef,
-  onInvalid,
   documentFrame,
 }: FormRendererProps) {
-  const pageRef = useRef<HTMLDivElement>(null);
   const schema = normalizeSchema(rawSchema);
   const buildInitialValues = (): FormValues => {
     const vals: FormValues = { ...initialValues };
@@ -655,23 +638,10 @@ export default function FormRenderer({
   const handleSubmit = () => {
     const newErrors = validateForm(schema, formValues);
     setErrors(newErrors);
-    if (Object.keys(newErrors).length > 0) {
-      onInvalid?.(Object.keys(newErrors).length);
-      // 종이가 길면 막힌 칸이 화면 밖에 있다 — 첫 번째 막힌 칸으로 데려간다
-      window.requestAnimationFrame(() => {
-        const el = pageRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        el?.focus?.({ preventScroll: true });
-      });
-      return;
-    }
+    if (Object.keys(newErrors).length > 0) return;
     // 계산 결과를 제출 시점 값으로 함께 저장한다
     onSubmit(withComputedValues(schema, formValues));
   };
-
-  // 위쪽 바의 제출이 부르는 검사 — 칸이 없는 양식은 폼 보기처럼 제출 자체가 없다
-  if (submitRef) submitRef.current = schema.fields.length === 0 ? null : handleSubmit;
-  useEffect(() => () => { if (submitRef) submitRef.current = null; }, [submitRef]);
 
   if (schema.fields.length === 0) {
     return (
@@ -689,23 +659,14 @@ export default function FormRenderer({
         ? errors[`${field.id}_start`] || errors[`${field.id}_end`]
         : errors[field.id];
 
-      if (skin && field.type === 'image') {
-        return <SkinImageControl label={field.label} value={formValues[field.id]} readOnly={readOnly} error={error} onChange={(v) => handleChange(field.id, v)} />;
-      }
-      if (skin && field.type === 'file') {
-        return <SkinFileControl label={field.label} value={formValues[field.id] instanceof File ? formValues[field.id] : null} readOnly={readOnly} error={error} onChange={(f) => handleChange(field.id, f ?? '')} />;
-      }
-
       if (field.type === 'computed') {
         const result = computeFieldValue(field.computed, formValues);
-        const resultText = (
+        return (
           <Text type="body" weight="bold" hasTabularNumbers>
             {result === null ? '-' : result.toLocaleString('ko-KR')}
             {field.computed?.unit ? ` ${field.computed.unit}` : ''}
           </Text>
         );
-        // 문서로 쓰기: 칩이 아니라 칸 폭 오른쪽 정렬 글자 + 옅은 바탕(읽기 전용 표시)
-        return skin ? <div className="carev-doc-calc">{resultText}</div> : resultText;
       }
 
       if (field.type === 'dateRange') {
@@ -792,7 +753,7 @@ export default function FormRenderer({
 
     return (
       <VStack gap={5}>
-        <div ref={pageRef} className={`carev-doc-page${skin ? ' carev-doc-skin' : ''}`} style={{ width: '100%' }}>
+        <div className="carev-doc-page" style={{ width: '100%' }}>
           <div className="carev-doc-letterhead">{documentFrame.companyName}</div>
 
           <div className="carev-doc-topbar">
@@ -846,7 +807,7 @@ export default function FormRenderer({
                   {row.map((field) => (
                     <Fragment key={field.id}>
                       <div className="carev-doc-field-label">{field.label}{field.required ? ' *' : ''}</div>
-                      <div className="carev-doc-field-value" data-type={field.type}>{renderDocControl(field)}</div>
+                      <div className="carev-doc-field-value">{renderDocControl(field)}</div>
                     </Fragment>
                   ))}
                 </div>
@@ -854,19 +815,7 @@ export default function FormRenderer({
             })}
           </div>
 
-          {skin && repeaterFields.map((field) => (
-            <SkinRepeater
-              key={field.id}
-              field={field}
-              rows={Array.isArray(formValues[field.id]) ? formValues[field.id] : []}
-              errors={errors}
-              readOnly={readOnly}
-              onRowsChange={(rows) => handleRowsChange(field.id, rows)}
-              renderCell={(sub, _i, value, onChange, error) => <FieldControl field={sub} value={value} error={error} readOnly={readOnly} compact onChange={onChange} />}
-            />
-          ))}
-
-          {!skin && repeaterFields.length > 0 && (
+          {repeaterFields.length > 0 && (
             <div style={{ marginTop: 'var(--spacing-4)' }}>
               <Grid columns={12} gap={4}>
                 {repeaterFields.map((field) => (
@@ -885,7 +834,7 @@ export default function FormRenderer({
           )}
         </div>
 
-        {!readOnly && !hideSubmit && (
+        {!readOnly && (
           <HStack hAlign="end">
             <Button label={submitLabel} variant="primary" type="button" onClick={handleSubmit} />
           </HStack>
