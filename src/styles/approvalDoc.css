@@ -366,3 +366,9 @@
 }
 .carev-doc-skin .carev-doc-field-value[data-type="dateRange"] .astryx-stack { flex-wrap: nowrap; align-items: center; gap: 0; width: 100%; }
 .carev-doc-skin .carev-doc-field-value[data-type="dateRange"] .astryx-field { width: auto; flex: 1 1 0; min-width: 0; }
+/* 기간 — 좁은 화면에선 시작일·종료일을 위아래로(위의 한 줄 규칙보다 뒤에 둬야 먹는다) */
+@media (max-width: 760px) {
+  .carev-doc-skin .carev-doc-field-value[data-type="dateRange"] .astryx-stack { flex-wrap: wrap; }
+  .carev-doc-skin .carev-doc-field-value[data-type="dateRange"] .astryx-field { flex: 1 1 100%; }
+  .carev-doc-skin .carev-doc-field-value[data-type="dateRange"] .astryx-stack > :not(.astryx-field) { display: none; }
+}
