@@ -7,6 +7,7 @@
  * - 노인성 질병의 종류: 같은 시행령 별표 1 <개정 2022. 12. 20.> (PDF 글자 + 그림 대조, 2026-11-27)
  * - 장기요양인정 점수 산정 방법(52개 항목·영역별 판단기준·치매 보정): 「장기요양등급판정기준에 관한 고시」
  *   (보건복지부고시 제2018-146호, 2018.8.1. 시행) 제2조 — 항목 표와 점수표는 본문 그림(flSeq 35746907·35746903)을 확대해 읽었다.
+ *   영역별 100점 득점 환산표(그림 35746899·35746901)는 화소 판독 + 공단 건강Law 고시 전문(HWP) 글자 표 79칸 대조(2026-12-15).
  * - 등급별로 이용할 수 있는 급여: 「장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시」(제2026-189호) 제2조 등
  */
 
@@ -315,6 +316,83 @@ export function rawScoreRange(domain: AssessmentDomain): { min: number; max: num
   return { min, max };
 }
 
+/**
+ * 등급판정기준 고시 제2조제2호 <영역별 100점 득점 환산표>의 한 영역.
+ * hundredths[i]는 원점수 (fromRaw + i)의 '영역별 100점 환산점수' × 100 — 원문은 소수 둘째 자리까지 적었다(0점은 '.00').
+ */
+export interface ConversionColumn {
+  /** ASSESSMENT_DOMAINS의 name과 같다 */
+  domain: string;
+  /** 표 머리글에 쓰는 짧은 이름 */
+  shortName: string;
+  fromRaw: number;
+  hundredths: ReadonlyArray<number>;
+}
+
+/**
+ * 영역별 100점 득점 환산표 — 고시 본문 그림(flSeq 35746899·35746901, 1비트 BMP)을 화소 단위로 읽었다.
+ * 원점수 칸(연속 정수)의 숫자로 글자 견본을 만들고, 환산점수 칸은 견본과 화소가 완전히 같은 것만 숫자로 받았다.
+ * 그 결과를 국민건강보험공단 건강Law의 고시 전문(HWP, 제2018-146호까지 반영) 글자 표와 79칸 대조 — 다른 칸 0 (2026-12-15).
+ */
+export const CONVERSION_TABLE: ReadonlyArray<ConversionColumn> = [
+  {
+    domain: '신체기능(기본적 일상생활기능)',
+    shortName: '신체기능',
+    fromRaw: 12,
+    hundredths: [
+      0, 1319, 2224, 2804, 3238, 3592, 3896, 4168, 4418, 4652, 4876, 5093, 5306, 5517, 5730, 5946, 6171, 6406, 6659, 6936,
+      7250, 7622, 8102, 8840, 10000,
+    ],
+  },
+  {
+    domain: '인지기능',
+    shortName: '인지기능',
+    fromRaw: 0,
+    hundredths: [0, 1971, 3381, 4461, 5478, 6571, 8006, 10000],
+  },
+  {
+    domain: '행동변화',
+    shortName: '행동변화',
+    fromRaw: 0,
+    hundredths: [0, 1558, 2555, 3210, 3729, 4180, 4595, 4994, 5393, 5808, 6259, 6780, 7437, 8437, 10000],
+  },
+  {
+    domain: '간호처치',
+    shortName: '간호처치',
+    fromRaw: 0,
+    hundredths: [0, 1984, 3690, 4784, 5581, 6253, 6898, 7611, 8586, 10000],
+  },
+  {
+    domain: '재활',
+    shortName: '재활',
+    fromRaw: 10,
+    hundredths: [
+      0, 1151, 1943, 2472, 2893, 3262, 3606, 3946, 4296, 4669, 5072, 5497, 5920, 6319, 6693, 7053, 7416, 7807, 8275, 8957, 10000,
+    ],
+  },
+];
+
+/** 환산점수 × 100 → "53.06" (0은 "0.00", 원문 표기는 ".00") */
+export function formatConverted(hundredths: number): string {
+  return `${Math.floor(hundredths / 100)}.${String(hundredths % 100).padStart(2, '0')}`;
+}
+
+/** 영역의 원점수에 해당하는 환산점수 × 100. 그 영역에 없는 원점수면 null. */
+export function convertedHundredths(domain: string, raw: number): number | null {
+  const column = CONVERSION_TABLE.find((c) => c.domain === domain);
+  if (!column) throw new RangeError(`없는 영역: ${domain}`);
+  if (!Number.isInteger(raw)) return null;
+  const value = column.hundredths[raw - column.fromRaw];
+  return value === undefined ? null : value;
+}
+
+/** 환산표 행에 쓰는 원점수 — 모든 영역 원점수의 합집합(0~36) */
+export function conversionRawScores(): number[] {
+  const min = Math.min(...CONVERSION_TABLE.map((c) => c.fromRaw));
+  const max = Math.max(...CONVERSION_TABLE.map((c) => c.fromRaw + c.hundredths.length - 1));
+  return Array.from({ length: max - min + 1 }, (_, i) => min + i);
+}
+
 /** 노인성 질병의 종류 — 시행령 별표 1 <개정 2022. 12. 20.> (한국표준질병·사인분류). */
 export interface GeriatricDisease {
   mark: string;
@@ -370,6 +448,10 @@ export const GRADE_CRITERIA_SOURCES: ReadonlyArray<GradeCriteriaSource> = [
   {
     name: '장기요양등급판정기준에 관한 고시 (보건복지부고시 제2018-146호, 2018.8.1. 시행) 제2조·제3조',
     url: 'https://www.law.go.kr/행정규칙/장기요양등급판정기준에관한고시',
+  },
+  {
+    name: '국민건강보험공단 건강Law — 장기요양등급판정기준에 관한 고시 전문(HWP, 제2018-146호까지 반영) — 제2조제2호 영역별 100점 득점 환산표 대조',
+    url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=104&LAWGROUP=2',
   },
   {
     name: '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 (보건복지부고시 제2026-189호, 2026.10.1. 시행) 제2조·제17조·제30조·제36조의2·제71조',

@@ -10,6 +10,9 @@
  *   제5호 — 75점 미만 + 치매 요건 + 회귀모형 0.5 이상이면 한 단계 위 등급의 최저점수.
  *   영역별 100점 득점 환산표(그림 35746899·35746901)의 원점수 칸도 신체기능 12~36, 인지기능 0~7, 행동변화 0~14,
  *   간호처치 0~9, 재활 10~30으로 되어 있다 — 아래 원점수 범위와 같다.
+ *   환산점수 칸은 공단 건강Law 고시 전문(HWP) 글자 표에서 손으로 옮겼다(2026-12-15): 신체기능 13→13.19·24→53.06·35→88.40,
+ *   인지기능 3→44.61·6→80.06, 행동변화 1→15.58·13→84.37, 간호처치 2→36.90·8→85.86, 재활 11→11.51·20→50.72·29→89.57,
+ *   각 영역 처음 칸 .00·끝 칸 100.00.
  * - 시행령 별표 1: 노인성 질병 가~처 24개, 질병명에 '치매'가 들어간 것은 가~라(F00*·F01·F02*·F03).
  */
 import test from 'node:test';
@@ -17,10 +20,14 @@ import assert from 'node:assert/strict';
 
 import {
   ASSESSMENT_DOMAINS,
+  CONVERSION_TABLE,
   GERIATRIC_DISEASES,
   GRADE_CRITERIA,
   INITIAL_VALIDITY_YEARS,
+  conversionRawScores,
+  convertedHundredths,
   dementiaAdjustedScore,
+  formatConverted,
   domainItemCount,
   gradeById,
   gradeFor,
@@ -115,6 +122,95 @@ test('영역별 원점수 범위 — 항목 수 × 최저·최고 점수 = 환�
       ['재활', { min: 10, max: 30 }], // (4 + 6) × 1, (4 + 6) × 3
     ],
   );
+});
+
+test('환산표 — 영역 다섯, 원점수 칸이 원점수 범위와 같고 79칸', () => {
+  assert.deepEqual(
+    CONVERSION_TABLE.map((c) => c.domain),
+    ASSESSMENT_DOMAINS.map((d) => d.name),
+  );
+  for (const column of CONVERSION_TABLE) {
+    const domain = ASSESSMENT_DOMAINS.find((d) => d.name === column.domain);
+    assert.ok(domain);
+    const range = rawScoreRange(domain);
+    assert.equal(column.fromRaw, range.min, column.domain);
+    assert.equal(column.fromRaw + column.hundredths.length - 1, range.max, column.domain);
+  }
+  // 25 + 8 + 15 + 10 + 21
+  assert.equal(
+    CONVERSION_TABLE.reduce((sum, c) => sum + c.hundredths.length, 0),
+    79,
+  );
+  assert.deepEqual(conversionRawScores(), Array.from({ length: 37 }, (_, i) => i));
+});
+
+test('환산표 — 원문 칸(공단 고시 전문 HWP 글자 표에서 손으로 옮김)', () => {
+  const read = (domain: string, raw: number) => {
+    const h = convertedHundredths(domain, raw);
+    return h === null ? null : formatConverted(h);
+  };
+  const body = '신체기능(기본적 일상생활기능)';
+  assert.equal(read(body, 12), '0.00');
+  assert.equal(read(body, 13), '13.19');
+  assert.equal(read(body, 24), '53.06');
+  assert.equal(read(body, 35), '88.40');
+  assert.equal(read(body, 36), '100.00');
+  assert.equal(read('인지기능', 0), '0.00');
+  assert.equal(read('인지기능', 3), '44.61');
+  assert.equal(read('인지기능', 6), '80.06');
+  assert.equal(read('인지기능', 7), '100.00');
+  assert.equal(read('행동변화', 1), '15.58');
+  assert.equal(read('행동변화', 13), '84.37');
+  assert.equal(read('행동변화', 14), '100.00');
+  assert.equal(read('간호처치', 2), '36.90');
+  assert.equal(read('간호처치', 8), '85.86');
+  assert.equal(read('간호처치', 9), '100.00');
+  assert.equal(read('재활', 10), '0.00');
+  assert.equal(read('재활', 11), '11.51');
+  assert.equal(read('재활', 20), '50.72');
+  assert.equal(read('재활', 29), '89.57');
+  assert.equal(read('재활', 30), '100.00');
+  // 그 영역에 없는 원점수
+  assert.equal(read(body, 11), null);
+  assert.equal(read(body, 37), null);
+  assert.equal(read('인지기능', 8), null);
+  assert.equal(read('재활', 9), null);
+  assert.equal(read('재활', 31), null);
+  assert.equal(read('간호처치', 2.5), null);
+});
+
+test('환산표 — 원점수가 오르면 환산점수도 오른다(모든 영역)', () => {
+  for (const column of CONVERSION_TABLE) {
+    for (let i = 1; i < column.hundredths.length; i++) {
+      assert.ok(column.hundredths[i] > column.hundredths[i - 1], `${column.domain} ${column.fromRaw + i}`);
+    }
+  }
+});
+
+test('환산 예시 — 항목 점수를 더한 원점수로 표를 찾는다', () => {
+  // 신체기능 12개 항목 모두 부분도움(2점): 12 × 2 = 24 → 53.06
+  assert.equal(formatConverted(convertedHundredths('신체기능(기본적 일상생활기능)', 12 * 2) ?? -1), '53.06');
+  // 인지기능 7개 중 3개 '예'(1점): 3 → 44.61
+  assert.equal(formatConverted(convertedHundredths('인지기능', 3) ?? -1), '44.61');
+  // 재활 10개 항목 모두 2점(불완전운동장애·한쪽관절제한): 4 × 2 + 6 × 2 = 20 → 50.72
+  assert.equal(formatConverted(convertedHundredths('재활', 4 * 2 + 6 * 2) ?? -1), '50.72');
+  // 원점수 1점이 오를 때 환산점수가 오르는 폭(신체기능): 12→13 13.19, 24→25 55.17 − 53.06 = 2.11, 35→36 100 − 88.40 = 11.60
+  const body = (raw: number) => convertedHundredths('신체기능(기본적 일상생활기능)', raw) ?? NaN;
+  assert.equal(body(13) - body(12), 1319);
+  assert.equal(body(25) - body(24), 211);
+  assert.equal(body(36) - body(35), 1160);
+});
+
+test('환산점수 표기 — 소수 둘째 자리까지', () => {
+  assert.equal(formatConverted(0), '0.00');
+  assert.equal(formatConverted(5), '0.05');
+  assert.equal(formatConverted(1319), '13.19');
+  assert.equal(formatConverted(3690), '36.90');
+  assert.equal(formatConverted(10000), '100.00');
+});
+
+test('없는 영역은 거절', () => {
+  assert.throws(() => convertedHundredths('신체기능', 12), RangeError);
 });
 
 test('치매 보정 — 한 단계 위 등급의 최저점수, 75점 이상은 대상 아님', () => {

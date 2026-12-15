@@ -11,6 +11,7 @@ import {
 } from '@/components/ltc/LtcParts';
 import {
   ASSESSMENT_DOMAINS,
+  CONVERSION_TABLE,
   DECISION_DAYS,
   DEMENTIA_ADJUST_BELOW,
   GERIATRIC_DISEASES,
@@ -20,8 +21,11 @@ import {
   INITIAL_VALIDITY_YEARS,
   RENEWAL_WINDOW_DAYS,
   VALIDITY_ADJUST_MONTHS,
+  conversionRawScores,
+  convertedHundredths,
   dementiaAdjustedScore,
   domainItemCount,
+  formatConverted,
   gradeById,
   gradeFor,
   rawScoreRange,
@@ -46,6 +50,21 @@ const representative = (minScore: number | null) => minScore ?? 0;
 const ADJUSTABLE = GRADE_CRITERIA.filter((g) => g.belowScore !== null && g.belowScore <= DEMENTIA_ADJUST_BELOW);
 
 const TOTAL_ITEMS = totalItemCount();
+
+const BODY_DOMAIN = '신체기능(기본적 일상생활기능)';
+/** 환산표 한 칸 — 그 영역에 없는 원점수는 '—' */
+const convertedCell = (domain: string, raw: number) => {
+  const h = convertedHundredths(domain, raw);
+  return h === null ? '—' : formatConverted(h);
+};
+/** 신체기능 원점수의 환산점수 × 100 — 표에 없는 원점수면 빌드에서 멈춘다 */
+const bodyHundredths = (raw: number) => {
+  const h = convertedHundredths(BODY_DOMAIN, raw);
+  if (h === null) throw new RangeError(`신체기능 환산표에 없는 원점수: ${raw}`);
+  return h;
+};
+/** 원점수 1점이 오를 때 환산점수가 오르는 폭 — 케어브이 계산 */
+const bodyStep = (raw: number) => formatConverted(bodyHundredths(raw + 1) - bodyHundredths(raw));
 
 export const metadata: Metadata = {
   title: `${TITLE} — 1~5등급·인지지원등급 점수 구간과 등급별 이용 급여`,
@@ -96,7 +115,7 @@ const FAQ: LtcFaqItem[] = [
   {
     question: '장기요양인정 점수는 52개 항목 점수를 더한 것인가요?',
     answer:
-      '아닙니다. 52개 항목 점수를 영역별로 더한 원점수를 100점 환산점수로 바꾸고, 이를 청결·배설·식사·기능보조·행동변화대응·간접지원·간호처치·재활훈련 8개 서비스 군의 수형분석도에 적용해 나온 서비스 군별 점수를 더합니다. 75점 미만이고 치매 요건과 회귀모형 기준을 충족하면 한 단계 위 등급의 최저점수로 합니다(장기요양등급판정기준에 관한 고시 제2조).',
+      '아닙니다. 52개 항목 점수를 영역별로 더한 원점수를 100점 환산점수로 바꾸고, 이를 청결·배설·식사·기능보조·행동변화대응·간접지원·간호처치·재활훈련 8개 서비스 군의 수형분석도에 적용해 나온 서비스 군별 점수를 더합니다. 75점 미만이고 치매 요건과 회귀모형 기준을 충족하면 한 단계 위 등급의 최저점수로 합니다(장기요양등급판정기준에 관한 고시 제2조). 예를 들어 신체기능 12개 항목이 모두 부분도움(2점)이면 원점수 24점이고, 고시의 영역별 100점 득점 환산표에 따라 환산점수 53.06점이 됩니다. 이 환산점수도 장기요양인정 점수가 아니라 수형분석도에 넣는 값입니다.',
   },
   {
     question: '장기요양등급 판정은 얼마나 걸리나요?',
@@ -111,12 +130,20 @@ const datasetJsonLd = {
   '@id': `${URL}#dataset`,
   name: '장기요양등급 판정기준 — 1~5등급·인지지원등급 장기요양인정 점수 구간, 유효기간, 52개 조사항목, 노인성 질병',
   description:
-    '노인장기요양보험법 시행령 제7조제1항의 등급별 장기요양인정 점수 구간과 치매 요건, 제8조의 유효기간, 별표 1의 노인성 질병 24개를 옮기고, 장기요양등급판정기준에 관한 고시 제2조의 52개 조사항목·영역별 점수표·치매 보정 규칙을 정리해 점수·치매 여부별 등급, 영역별 원점수 범위, 치매 보정 후 점수를 계산한 표입니다.',
+    '노인장기요양보험법 시행령 제7조제1항의 등급별 장기요양인정 점수 구간과 치매 요건, 제8조의 유효기간, 별표 1의 노인성 질병 24개를 옮기고, 장기요양등급판정기준에 관한 고시 제2조의 52개 조사항목·영역별 점수표·영역별 100점 득점 환산표(5개 영역 79칸)·치매 보정 규칙을 정리해 점수·치매 여부별 등급, 영역별 원점수 범위, 치매 보정 후 점수를 계산한 표입니다.',
   url: URL,
   inLanguage: 'ko-KR',
   dateModified: GRADE_CRITERIA_VERIFIED_AT,
   isBasedOn: GRADE_CRITERIA_SOURCES.map((source) => source.url),
-  variableMeasured: ['장기요양등급', '장기요양인정 점수', '갱신 후 유효기간(년)', '조사항목', '영역별 원점수', '질병코드'],
+  variableMeasured: [
+    '장기요양등급',
+    '장기요양인정 점수',
+    '갱신 후 유효기간(년)',
+    '조사항목',
+    '영역별 원점수',
+    '영역별 100점 환산점수',
+    '질병코드',
+  ],
   creator: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: '케어브이' },
   publisher: { '@id': `${SITE_URL}/#organization` },
 };
@@ -256,7 +283,9 @@ export default function LtcGradeCriteriaPage() {
               <li>
                 {TOTAL_ITEMS}개 항목마다 영역별 판단기준에 따라 점수를 매기고, 영역별로 더해 &lsquo;영역별 원점수&rsquo;를 냅니다(제1호).
               </li>
-              <li>영역별 원점수를 &lsquo;영역별 100점 득점 환산표&rsquo;에 따라 &lsquo;영역별 100점 환산점수&rsquo;로 바꿉니다(제2호).</li>
+              <li>
+                영역별 원점수를 &lsquo;영역별 100점 득점 환산표&rsquo;(아래 표)에 따라 &lsquo;영역별 100점 환산점수&rsquo;로 바꿉니다(제2호).
+              </li>
               <li>
                 {TOTAL_ITEMS}개 항목 조사 결과와 영역별 100점 환산점수를 청결·배설·식사·기능보조·행동변화대응·간접지원·간호처치·재활훈련
                 8개 서비스 군의 수형분석도(고시 별표 1)에 적용해 서비스 군별 요양인정점수를 냅니다(제3호).
@@ -349,8 +378,49 @@ export default function LtcGradeCriteriaPage() {
           <div className="carev-ltc-prose">
             <p>
               원점수 범위는 항목 수에 판단기준의 가장 낮은·높은 점수를 곱해 케어브이가 계산한 값입니다. 고시의 &lsquo;영역별 100점 득점
-              환산표&rsquo;도 원점수 칸이 같은 범위로 되어 있고, 영역마다 가장 낮은 원점수는 0점, 가장 높은 원점수는 100점으로 바뀝니다.
-              그 사이 환산점수와 수형분석도(별표 1)는 이 페이지에 싣지 않았습니다.
+              환산표&rsquo;도 원점수 칸이 같은 범위로 되어 있습니다.
+            </p>
+            <h3>영역별 100점 득점 환산표 — 제2호</h3>
+            <p>
+              영역별 원점수를 아래 표에서 찾으면 &lsquo;영역별 100점 환산점수&rsquo;입니다. 고시 원문 표의 값을 그대로 옮겼고(원문은
+              0점을 &lsquo;.00&rsquo;으로 적었습니다), &lsquo;—&rsquo;는 그 영역에 없는 원점수입니다. 영역마다 가장 낮은 원점수가 0점,
+              가장 높은 원점수가 100점으로 환산됩니다. 환산점수는 장기요양인정 점수가 아니라 제3호의 수형분석도에 넣는 값입니다.
+            </p>
+          </div>
+          <div className="carev-ltc-tablewrap">
+            <table className="carev-ltc-table">
+              <thead>
+                <tr>
+                  <th scope="col">원점수</th>
+                  {CONVERSION_TABLE.map((column) => (
+                    <th key={column.domain} scope="col" className="carev-ltc-num">
+                      {column.shortName}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {conversionRawScores().map((raw) => (
+                  <tr key={raw}>
+                    <th scope="row">{raw}</th>
+                    {CONVERSION_TABLE.map((column) => (
+                      <td key={column.domain} className="carev-ltc-num">
+                        {convertedCell(column.domain, raw)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="carev-ltc-prose">
+            <p>
+              예를 들어 신체기능 12개 항목이 모두 부분도움(2점)이면 원점수 24점이라 환산점수 {convertedCell(BODY_DOMAIN, 24)}점, 인지기능
+              7개 항목 중 3개가 &lsquo;예&rsquo;이면 원점수 3점이라 {convertedCell('인지기능', 3)}점, 재활 10개 항목이 모두
+              2점(불완전운동장애·한쪽관절제한)이면 원점수 20점이라 {convertedCell('재활', 20)}점입니다. 환산은 원점수에 비례하지 않습니다 —
+              신체기능은 원점수가 1점 오를 때 12점에서 13점으로는 {bodyStep(12)}점, 24점에서 25점으로는 {bodyStep(24)}점, 35점에서
+              36점으로는 {bodyStep(35)}점 오릅니다(표의 두 칸 차이, 케어브이 계산). 수형분석도(별표 1)는 이 페이지에 싣지
+              않았습니다.
             </p>
             <h3>치매 보정 — 제5호</h3>
             <p>
@@ -592,8 +662,11 @@ export default function LtcGradeCriteriaPage() {
           note={
             <p>
               장기요양등급판정기준에 관한 고시의 52개 항목 표와 영역별 조사항목 점수표는 고시 본문에 그림으로만 실려 있어, 그림을 내려받아
-              확대해 칸마다 읽었습니다. 시행령 별표 1은 PDF 글자와 그림을 대조했습니다. 점수·치매 여부별 등급 표, 영역별 원점수 범위,
-              치매 보정 표는 원문 규칙을 적용해 케어브이가 계산한 값입니다.
+              확대해 칸마다 읽었습니다. 영역별 100점 득점 환산표(본문 그림 2장)는 화소 단위로 읽고(같은 그림의 원점수 숫자와 화소가 완전히
+              같은지로 숫자를 가름), 국민건강보험공단 건강Law에 올라 있는 고시 전문(HWP)의 글자 표와 79칸을 대조했습니다(2026년 12월
+              15일, 다른 칸 없음). 시행령 별표 1은 PDF 글자와 그림을
+              대조했습니다. 점수·치매 여부별 등급 표, 영역별 원점수 범위, 치매 보정 표, 환산점수가 오르는 폭은 원문 규칙을 적용해 케어브이가
+              계산한 값입니다.
             </p>
           }
         />

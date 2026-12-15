@@ -72,7 +72,7 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
     path: '/ltc/ltc-grade-criteria',
     title: '장기요양등급 판정기준',
-    summary: '1~5등급·인지지원등급의 장기요양인정 점수 구간(95·75·60·51·45점), 치매 요건, 52개 조사항목과 점수 산정 순서, 등급별 이용 급여, 유효기간과 갱신.',
+    summary: '1~5등급·인지지원등급의 장기요양인정 점수 구간(95·75·60·51·45점), 치매 요건, 52개 조사항목과 점수 산정 순서, 영역별 100점 득점 환산표, 등급별 이용 급여, 유효기간과 갱신.',
     lastModified: GRADE_CRITERIA_VERIFIED_AT,
   },
   {
