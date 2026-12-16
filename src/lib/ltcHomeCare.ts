@@ -11,8 +11,7 @@
  *   제13조 그림(161513939)을 내려받아 3배 확대해 읽었다 — 금액이 현행과 같다. 두 판의 제2조·제13조~제23조·제36조의2·
  *   제36조의3 글자는 공백을 빼면 같고, 제22조제4항만 다르다(섬 지역 1일 원거리교통비용: 연혁 '제21조의 표 중 거-3의 급여비용'
  *   → 현행 '15,000원'). 제2026-189호 부칙 제2조: 제22조 개정규정은 "이 고시 시행 후 최초로 제공하는 급여분부터 적용"
- *   (= 2026.10.1. 이후 제공분). 제21조 거리별 표 그림(160912035 → 169768525)은 두 판이 거의 같은 파일이지만 흐려서
- *   '거-3' 금액은 화면에 숫자로 싣지 않았다(공단 PDF 34쪽도 같은 그림을 옮긴 것이라 독립 자료가 아니다).
+ *   (= 2026.10.1. 이후 제공분). 제21조 거리별 표는 현행 그림(169768525)이 흐려 2026-12-16에야 실었다 — REMOTE_TRAVEL_FEES 주석.
  * - 2025년 비교: 제18조 표(2026-12-09), 제19조의2제1항·제36조의2제1항·제36조의3제2항(2026-12-14) — 각 상수 주석 참조.
  * - 산정 규칙: 제17조(제공기준·5등급 제한), 제19조(1일 3회·2시간 간격·가-7/가-8), 제19조의2(1·2등급 중증 가산),
  *   제20조(심야·일요일·유급휴일 가산), 제23조(가족인 요양보호사), 제36조의2·제36조의3(종일 방문요양), 제2조제3항(인지지원등급).
@@ -274,10 +273,117 @@ export function homeCareMonth(grade: CareGrade, code: HomeCareCode, visits: numb
   };
 }
 
+/**
+ * 원거리교통비용 — 고시 제21조제1항 표(분류번호 거-1~거-7), 방문당 금액(원).
+ * 2026-12-16 대조:
+ * - 현행 본문 그림(169768525)과 연혁 제2025-247호(160912035)·제2025-115호(153964949) 그림은 흐려 숫자를 가르는 근거로 쓰지 않았다.
+ * - 같은 표가 또렷한 자료: 보건복지부가 제2024-295호 게시글(list_no=1484177)에 첨부한 고시 전문 HWPX 안의 그림(491×142),
+ *   국가법령정보센터 연혁 2016.1.1. 시행 제2015-202호 ~ 2024.1.1. 시행 제2023-289호의 그림(2016~2021년 판은 손실 없는 BMP).
+ *   일곱 칸이 모두 같다(scripts/dist-history-1216.py·dist-check-1216.py — 2016.1.1. 이후 24개 판, 서로 다른 그림 파일 12개).
+ * - 그 뒤 개정문 네 개(제2025-27호·제2025-115호·제2025-247호·제2026-189호)에 제21조를 고친 곳이 없고, 다섯 판의 제21조 글자가 같다.
+ */
+export interface RemoteTravelFeeRow {
+  code: string;
+  /** "N km 이상" */
+  fromKm: number;
+  /** "N km 미만" — 거-7은 상한 없음 */
+  toKm: number | null;
+  /** 방문당 금액(원) */
+  won: number;
+}
+
+export const REMOTE_TRAVEL_FEES: ReadonlyArray<RemoteTravelFeeRow> = [
+  { code: '거-1', fromKm: 5, toKm: 10, won: 3400 },
+  { code: '거-2', fromKm: 10, toKm: 15, won: 5100 },
+  { code: '거-3', fromKm: 15, toKm: 20, won: 6800 },
+  { code: '거-4', fromKm: 20, toKm: 25, won: 8500 },
+  { code: '거-5', fromKm: 25, toKm: 30, won: 10200 },
+  { code: '거-6', fromKm: 30, toKm: 35, won: 11900 },
+  { code: '거-7', fromKm: 35, toKm: null, won: 13600 },
+];
+
+/** 거리(km)가 들어가는 표의 행. 5km 미만은 표에 칸이 없어 null. */
+export function remoteTravelRow(km: number): RemoteTravelFeeRow | null {
+  return REMOTE_TRAVEL_FEES.find((r) => km >= r.fromKm && (r.toKm === null || km < r.toKm)) ?? null;
+}
+
+/** 제22조제4항 — 섬지역 안에 방문요양·방문간호 기관이 없으면 거리와 관계없이 1일 15,000원(2026.10.1. 이후 제공분, 그 전은 거-3 금액). */
+export const REMOTE_TRAVEL_ISLAND_DAILY = 15000;
+
+/** 제22조제1항제1호 — 별표 1 점수 합계가 7점 이상이면 적용대상. */
+export const REMOTE_TRAVEL_MIN_SCORE = 7;
+
+/**
+ * 별표 1 「방문요양 및 방문간호 원거리교통비 점수산출 기준」(개정 2020.1.1.) — 1점~5점 칸의 글자.
+ * 2026-12-16: 현행 HWP(flSeq=169770177)의 글자를 옮기고 현행 PDF(169770341) 글자와 대조했다. 제2024-295호(148671631)·
+ * 제2025-247호(169770681)판의 HWP와 sha256이 같은 파일이다.
+ */
+export interface RemoteScoreRow {
+  factor: string;
+  /** 1점, 2점, 3점, 4점, 5점 순서 */
+  points: readonly [string, string, string, string, string];
+  note?: string;
+}
+
+/** 별표 1 제2호 육지지역 */
+export const REMOTE_SCORE_LAND: ReadonlyArray<RemoteScoreRow> = [
+  {
+    factor: '가장 가까운 대중교통수단 이용지점까지의 거리',
+    points: ['2km 미만', '2km 이상 3km 미만', '3km 이상 4km 미만', '4km 이상 5km 미만', '5km 이상'],
+    note: '방문요양은 6km 이상인 경우, 1km당 1점씩 가산',
+  },
+  {
+    factor: '1일 대중교통 운행횟수(편도)',
+    points: ['8회 이상', '6회 이상 8회 미만', '4회 이상 6회 미만', '2회 이상 4회 미만', '1회 이하'],
+  },
+  {
+    factor: '가장 가까운 방문요양(간호)기관까지의 거리',
+    points: ['5km 미만', '5km 이상 10km 미만', '10km 이상 15km 미만', '15km 이상 20km 미만', '20km 이상'],
+    note: '방문간호는 25km 이상인 경우 5km당 1점씩 가산',
+  },
+];
+
+/** 별표 1 제1호 섬지역 */
+export const REMOTE_SCORE_ISLAND: ReadonlyArray<RemoteScoreRow> = [
+  {
+    factor: '가장 가까운 육지항구까지의 정기여객선 운항소요시간',
+    points: ['1시간 미만', '1시간 이상 2시간 미만', '2시간 이상 3시간 미만', '3시간 이상 4시간 미만', '4시간 이상'],
+  },
+  {
+    factor: '선착장까지의 거리',
+    points: ['2km 미만', '2km 이상 3km 미만', '3km 이상 4km 미만', '4km 이상 5km 미만', '5km 이상'],
+  },
+  {
+    factor: '1일 정기여객선 운항횟수',
+    points: ['10회 이상', '6회 이상 9회 이하', '3회 이상 6회 미만', '1회 이상 3회 미만', '1회 미만'],
+  },
+  {
+    factor: '가장 가까운 방문요양(간호)기관까지의 거리',
+    points: ['6km 미만', '6km 이상 11km 미만', '11km 이상 16km 미만', '16km 이상 21km 미만', '21km 이상'],
+  },
+];
+
+/**
+ * 육지지역 점수 — 세 기준요소의 1~5점과 합계. 5점 칸을 넘는 가산(비고: 방문요양 대중교통 6km 이상 1km당 1점, 방문간호 기관
+ * 25km 이상 5km당 1점)은 몇 km부터 1점이 붙는지 문장만으로 정해지지 않아 셈하지 않는다 — 그 구간 값은 오류로 돌려보낸다.
+ */
+export function landRemoteScore(input: { transitKm: number; transitRunsPerDay: number; agencyKm: number }): {
+  points: readonly [number, number, number];
+  total: number;
+} {
+  const { transitKm, transitRunsPerDay, agencyKm } = input;
+  if (transitKm >= 6 || agencyKm >= 25) throw new RangeError('비고의 가산 구간은 계산하지 않는다');
+  if (!Number.isInteger(transitRunsPerDay) || transitRunsPerDay < 0) throw new RangeError('운행횟수는 0 이상의 정수여야 한다');
+  const transit = transitKm < 2 ? 1 : transitKm < 3 ? 2 : transitKm < 4 ? 3 : transitKm < 5 ? 4 : 5;
+  const runs = transitRunsPerDay >= 8 ? 1 : transitRunsPerDay >= 6 ? 2 : transitRunsPerDay >= 4 ? 3 : transitRunsPerDay >= 2 ? 4 : 5;
+  const agency = agencyKm < 5 ? 1 : agencyKm < 10 ? 2 : agencyKm < 15 ? 3 : agencyKm < 20 ? 4 : 5;
+  return { points: [transit, runs, agency], total: transit + runs + agency };
+}
+
 /** 원문 출처. 페이지 하단 출처 목록과 구조화 데이터 isBasedOn이 같은 값을 쓴다. */
 export const HOME_CARE_SOURCES: ReadonlyArray<{ name: string; url: string }> = [
   {
-    name: '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 (보건복지부고시 제2026-189호, 2026.10.1. 시행) 제2조·제13조~제23조·제36조의2·제36조의3',
+    name: '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 (보건복지부고시 제2026-189호, 2026.10.1. 시행) 제2조·제13조~제23조·제36조의2·제36조의3·별표 1',
     url: 'https://www.law.go.kr/행정규칙/장기요양급여제공기준및급여비용산정방법등에관한고시',
   },
   {
@@ -299,6 +405,18 @@ export const HOME_CARE_SOURCES: ReadonlyArray<{ name: string; url: string }> = [
   {
     name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제18조 표, 제36조의2·제36조의3 개정문, 신·구조문대비표)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=593772',
+  },
+  {
+    name: '보건복지부 — 고시 제2024-295호 게시글 첨부 고시 전문(제21조 원거리교통비용 표, 별표 1)',
+    url: 'https://www.mohw.go.kr/board.es?mid=a10409020000&bid=0026&act=view&list_no=1484177',
+  },
+  {
+    name: '보건복지부 — 고시 제2026-189호 게시글 첨부 일부개정고시안(제22조제4항 개정문, 부칙 제2조 적용례)',
+    url: 'https://www.mohw.go.kr/board.es?mid=a10409020000&bid=0026&act=view&list_no=1492059',
+  },
+  {
+    name: '가족요양비 지급 및 의사소견서 제출 제외대상 섬·벽지지역 고시 (보건복지부고시 제2026-198호, 2026.10.1. 시행) 제2조·별표 1',
+    url: 'https://www.law.go.kr/행정규칙/가족요양비지급및의사소견서제출제외대상섬ㆍ벽지지역고시',
   },
   {
     name: '노인장기요양보험법 시행령 제15조의8(본인부담금)',

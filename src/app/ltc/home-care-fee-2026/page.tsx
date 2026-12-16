@@ -21,13 +21,20 @@ import {
   HOME_CARE_GRADES,
   HOME_CARE_SOURCES,
   HOME_CARE_VERIFIED_AT,
+  REMOTE_SCORE_ISLAND,
+  REMOTE_SCORE_LAND,
+  REMOTE_TRAVEL_FEES,
+  REMOTE_TRAVEL_ISLAND_DAILY,
+  REMOTE_TRAVEL_MIN_SCORE,
   SEVERE_ADD_ON_2025,
   SEVERE_ADD_ON_DAILY_CAP,
   homeCareFee,
   homeCareMonth,
   homeCareRaise,
   homeCareRaisePercent,
+  landRemoteScore,
   raisePercentOf,
+  remoteTravelRow,
   severeAddOnPerDay,
   severeAddOnPerDay2025,
   visitsWithinLimit,
@@ -75,11 +82,24 @@ const EX3 = homeCareMonth('4', '가-6', 26);
 // 1·2등급이 240분을 31일 매일 받을 때
 const DAILY_240_31 = homeCareFee('가-8') * 31;
 
+// 원거리교통비용 — 표의 첫 칸·마지막 칸, 거-3(2026년 9월 30일까지 섬 지역 1일 금액)
+const REMOTE_FIRST = REMOTE_TRAVEL_FEES[0];
+const REMOTE_LAST = REMOTE_TRAVEL_FEES[REMOTE_TRAVEL_FEES.length - 1];
+const REMOTE_3 = REMOTE_TRAVEL_FEES[2];
+// 예시 — 육지지역, 기관까지 12km: 대중교통 이용지점 3.5km·하루 5회 / 1km·하루 10회
+const REMOTE_EX_KM = 12;
+const REMOTE_EX_VISITS = 22;
+const REMOTE_EX_YES = landRemoteScore({ transitKm: 3.5, transitRunsPerDay: 5, agencyKm: REMOTE_EX_KM });
+const REMOTE_EX_NO = landRemoteScore({ transitKm: 1, transitRunsPerDay: 10, agencyKm: REMOTE_EX_KM });
+const REMOTE_EX_ROW = remoteTravelRow(REMOTE_EX_KM) ?? REMOTE_FIRST;
+const remoteDistance = (row: { fromKm: number; toKm: number | null }) =>
+  row.toKm === null ? `${row.fromKm}km 이상` : `${row.fromKm}km 이상 ${row.toKm}km 미만`;
+
 export const metadata: Metadata = {
   title: `${TITLE} — 급여제공시간별 1회 급여비용`,
   description: DESCRIPTION,
   keywords:
-    '2026 방문요양 수가, 방문요양 수가표, 방문요양 급여비용, 2026 장기요양 수가, 방문요양 시간별 수가, 방문요양 본인부담금, 가족요양 수가, 방문요양 중증 가산, 종일 방문요양, 장기요양 가족휴가제',
+    '2026 방문요양 수가, 방문요양 수가표, 방문요양 급여비용, 2026 장기요양 수가, 방문요양 시간별 수가, 방문요양 본인부담금, 가족요양 수가, 방문요양 중증 가산, 방문요양 원거리교통비, 종일 방문요양, 장기요양 가족휴가제',
   openGraph: {
     title: `${TITLE} | 케어브이`,
     description: DESCRIPTION,
@@ -116,6 +136,10 @@ const FAQ: LtcFaqItem[] = [
       '요양보호사가 1·2등급 수급자에게 방문요양을 제공하면 1회 60분 이상 120분 미만 2,000원, 120분 이상 180분 미만 4,000원, 180분 이상 6,000원을 더하며, 수급자 1인당 1일 6,000원을 넘을 수 없습니다. 이 가산은 수급자가 부담하지 않고, 기관은 해당 요양보호사에게 지급해야 하며, 월 한도액에도 포함되지 않습니다(고시 제19조의2, 제13조제2항제6호). 2025년에는 1회 180분 이상 제공한 경우에만 수급자 1인당 일 3,000원이었고, 2026년 1월 1일 시행 제2025-247호가 지금의 구간으로 바꿨습니다.',
   },
   {
+    question: '방문요양 원거리교통비는 얼마인가요?',
+    answer: `수급자의 실거주지에서 운영 중인 가장 가까운 방문요양·방문간호기관까지의 거리에 따라 방문당 ${won(REMOTE_FIRST.won)}(${remoteDistance(REMOTE_FIRST)})부터 ${won(REMOTE_LAST.won)}(${remoteDistance(REMOTE_LAST)})까지 일곱 단계입니다. 고시 별표 1의 점수 합계가 ${REMOTE_TRAVEL_MIN_SCORE}점 이상이거나 고시로 정한 섬·벽지지역에 사는 수급자가 대상이고, 수급자는 부담하지 않으며 월 한도액에도 들어가지 않습니다. 섬지역 안에 방문요양 또는 방문간호 기관이 없으면 거리와 관계없이 1일 ${won(REMOTE_TRAVEL_ISLAND_DAILY)}입니다(2026년 10월 1일 이후 제공분부터, 그 전 제공분은 ${won(REMOTE_3.won)}). 제공기관의 신청에 따라 산정하고, 방문한 종사자가 수급자와 가족이거나 5km 미만의 거리에 거주하면 산정하지 않습니다(고시 제21조·제22조, 제13조제2항제1호).`,
+  },
+  {
     question: '밤이나 일요일·공휴일에 방문요양을 받으면 수가가 달라지나요?',
     answer:
       '22시 이후 06시 이전에 제공하면 표 금액의 30%(인지활동형 방문요양은 제외), 일요일은 30%, 근로기준법상 유급휴일과 근로자의 날은 50%를 가산합니다. 동시에 해당해도 중복하지 않고, 일요일과 유급휴일이 겹치면 50%를 적용합니다(고시 제20조제1항).',
@@ -143,7 +167,7 @@ const datasetJsonLd = {
   '@id': `${URL}#dataset`,
   name: '2026년 방문요양 1회 급여비용(수가)표와 등급별 월 한도액 안 이용 횟수',
   description:
-    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제18조의 방문요양 1회 방문당 급여비용(분류번호 가-1~가-8, 2026년 1월 1일 시행)을 급여제공시간별로 옮기고, 2025년 1월 1일 시행 금액(보건복지부고시 제2024-295호 제18조)과 인상액을 함께 적고, 제19조의2 중증 수급자 가산, 제20조 시간·날짜 가산, 제23조 가족인 요양보호사 산정 기준, 제36조의3 종일 방문요양 급여비용을 정리하고, 2026년 1월 1일 시행 제2025-247호가 바꾼 중증 수급자 가산(제19조의2제1항)과 종일 방문요양(제36조의2제1항 연간 이용일, 제36조의3제2항 금액)의 2025년 값을 함께 적은 뒤, 제13조제1항 월 한도액으로 등급별 이용 가능 횟수를 계산한 표입니다.',
+    '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제18조의 방문요양 1회 방문당 급여비용(분류번호 가-1~가-8, 2026년 1월 1일 시행)을 급여제공시간별로 옮기고, 2025년 1월 1일 시행 금액(보건복지부고시 제2024-295호 제18조)과 인상액을 함께 적고, 제19조의2 중증 수급자 가산, 제20조 시간·날짜 가산, 제21조 원거리교통비용의 거리별 방문당 금액(거-1~거-7)과 별표 1 점수 기준, 제23조 가족인 요양보호사 산정 기준, 제36조의3 종일 방문요양 급여비용을 정리하고, 2026년 1월 1일 시행 제2025-247호가 바꾼 중증 수급자 가산(제19조의2제1항)과 종일 방문요양(제36조의2제1항 연간 이용일, 제36조의3제2항 금액)의 2025년 값을 함께 적은 뒤, 제13조제1항 월 한도액으로 등급별 이용 가능 횟수를 계산한 표입니다.',
   url: URL,
   inLanguage: 'ko-KR',
   temporalCoverage: '2026',
@@ -156,6 +180,7 @@ const datasetJsonLd = {
     '2025년 1회 방문당 급여비용(원)',
     '2025년 대비 인상액(원)',
     '종일 방문요양 2025년·2026년 급여비용과 가산금(원)',
+    '원거리교통비용 방문당 금액(원)',
     '장기요양등급',
     '월 한도액 안 이용 횟수(회)',
   ],
@@ -226,7 +251,7 @@ export default function HomeCareFee2026Page() {
               단위 원, 1회 방문당. 고시 제18조 표(분류번호 가-1~가-8). 2025년 금액은 2025년 1월 1일 시행 제2024-295호의 제18조 표이고,
               2025년 중 시행된 개정(제2025-27호·제2025-115호)에서는 바뀌지 않았습니다. 인상액은 두 해의 금액을 케어브이가 뺀 값입니다. 급여제공시간은 요양보호사가 수급자의
               가정에 도착했을 때부터 준비·제공·마무리에 걸린 총 시간이고(제16조제1항), 이동 교통비는 이 금액에 포함되어
-              있습니다(제16조제2항).
+              있습니다. 다만 제21조의 원거리교통비용은 별도로 산정할 수 있습니다(제16조제2항).
             </p>
           }
         >
@@ -360,8 +385,9 @@ export default function HomeCareFee2026Page() {
                 <tr>
                   <th scope="row">원거리교통비용</th>
                   <td>
-                    거리별 방문당 금액(고시 제21조 표). 섬 안에 방문요양·방문간호 기관이 없으면 거리와 관계없이 1일 15,000원(제2026-189호 —
-                    2026년 10월 1일 이후 제공한 급여분부터. 그 전 제공분은 제21조 표 &lsquo;거-3&rsquo;의 금액)
+                    거리별 방문당 {won(REMOTE_FIRST.won)}~{won(REMOTE_LAST.won)}(고시 제21조 표 — 아래 &lsquo;원거리교통비용&rsquo;). 섬 안에
+                    방문요양 또는 방문간호 기관이 없으면 거리와 관계없이 1일 {won(REMOTE_TRAVEL_ISLAND_DAILY)}(제2026-189호 — 2026년 10월 1일
+                    이후 제공한 급여분부터. 그 전 제공분은 제21조 표 &lsquo;거-3&rsquo;의 금액 {won(REMOTE_3.won)})
                   </td>
                   <td>수급자가 부담하지 않음</td>
                   <td>제21조·제22조</td>
@@ -377,9 +403,8 @@ export default function HomeCareFee2026Page() {
                 계획서나 급여제공기록지에 적어야 합니다(제3항).
               </li>
               <li>
-                중증 수급자 가산은 기관이 해당 요양보호사에게 지급해야 합니다(제19조의2제2항). 원거리교통비용은 별표 1 점수 합계가 7점
-                이상이거나 섬·벽지 지역에 사는 수급자가 대상이고, 방문한 종사자가 수급자와 가족이거나 5km 미만의 거리에 거주하면 산정하지
-                않습니다(제21조제1항, 제22조제1항).
+                중증 수급자 가산은 기관이 해당 요양보호사에게 지급해야 합니다(제19조의2제2항). 원거리교통비용의 거리별 금액과 대상은 바로
+                아래에 정리했습니다.
               </li>
               <li>
                 제13조제2항의 &lsquo;월 한도액에 포함되지 않는 비용&rsquo; 가운데 방문요양과 관련된 것은 원거리교통비용(제1호), 종일 방문요양 등
@@ -389,6 +414,141 @@ export default function HomeCareFee2026Page() {
                 수급자 15명 이상인 기관이 사회복지사·간호(조무)사·팀장급 요양보호사를 두고 매월 모든 수급자 가정을 방문해 급여관리를 하면
                 받는 기관 가산은 <Link href="/ltc/home-care-social-worker-bonus">방문요양 사회복지사 등 배치 가산</Link>에
                 정리했습니다(제57조·제58조).
+              </li>
+            </ul>
+          </div>
+        </LtcBlock>
+
+        <LtcBlock
+          title="원거리교통비용 — 고시 제21조·제22조·별표 1"
+          description={
+            <p>
+              단위 원, 방문당. 고시 제21조제1항 표(분류번호 거-1~거-7)입니다. 거리는 적용대상 수급자의 실거주지부터 운영 중인 가장 가까운
+              방문요양·방문간호기관까지의 거리이고, 방문요양과 방문간호에 같은 표를 씁니다. 수급자는 이 비용을 부담하지 않고(제22조제2항),
+              월 한도액에도 들어가지 않습니다(제13조제2항제1호).
+            </p>
+          }
+        >
+          <ScrollTable>
+            <table className="carev-ltc-table">
+              <thead>
+                <tr>
+                  <th scope="col">분류번호</th>
+                  <th scope="col">거리</th>
+                  <th scope="col" className="carev-ltc-num carev-ltc-focus">방문당 금액</th>
+                </tr>
+              </thead>
+              <tbody>
+                {REMOTE_TRAVEL_FEES.map((row) => (
+                  <tr key={row.code}>
+                    <th scope="row">{row.code}</th>
+                    <td>{remoteDistance(row)}</td>
+                    <td className="carev-ltc-num carev-ltc-focus">{won(row.won)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollTable>
+          <div className="carev-ltc-prose">
+            <ul>
+              <li>
+                <strong>대상 수급자</strong> — ① 방문요양·종일 방문요양·방문간호를 이용하면서 별표 1의 기준요소별 점수 합계가{' '}
+                {REMOTE_TRAVEL_MIN_SCORE}점 이상인 수급자, ② 「가족요양비 지급 및 의사소견서 제출 제외대상 섬ㆍ벽지지역 고시」 별표 1의
+                지역에 사는 수급자입니다(제22조제1항).
+              </li>
+              <li>
+                <strong>산정하지 않는 경우</strong> — 방문한 종사자가 수급자와 가족이거나 5km 미만의 거리에 거주하면 산정하지
+                않습니다(제21조제1항). 표는 5km부터 시작해, 가장 가까운 기관이 5km 미만이면 해당하는 칸이 없습니다.
+              </li>
+              <li>
+                <strong>섬 안에 기관이 없을 때</strong> — 섬지역 안에 방문요양 또는 방문간호 기관이 없으면 거리와 관계없이 1일{' '}
+                {won(REMOTE_TRAVEL_ISLAND_DAILY)}을 산정합니다(제22조제4항). 제2026-189호가 바꾼 규정으로 2026년 10월 1일 이후 제공한
+                급여분부터이고, 그 전에는 거-3의 금액인 1일 {won(REMOTE_3.won)}이었습니다.
+              </li>
+              <li>
+                <strong>신청과 지급</strong> — 제공기관의 신청에 따라 산정하고(제22조제2항), 기관의 장은 이 비용을 대상 수급자를 방문한
+                장기요양요원과 급여관리 업무를 하는 사회복지사 등에게 지급해야 합니다(제21조제2항). 사회복지사 등이 급여관리 업무로 같은 수급자를 월 1회
+                이상 방문해도 원거리교통비용은 월 1회만 산정합니다(제22조제3항). 신청·중단·변경 절차는 국민건강보험공단 이사장이
+                정합니다(제22조제5항).
+              </li>
+              <li>
+                일곱 칸의 금액은 국가법령정보센터 연혁에서 2016년 1월 1일 시행분부터 현행까지 같습니다. &lsquo;방문당 산정한다&rsquo;는 문구는
+                제2017-83호가 넣어 2017년 6월 1일 이후 제공한 급여분부터 적용됐습니다.
+              </li>
+            </ul>
+            <h3>육지지역 점수 — 별표 1 제2호</h3>
+            <p>
+              기준요소 세 가지의 점수를 더해 {REMOTE_TRAVEL_MIN_SCORE}점 이상이면 대상입니다. 거리는 수급자의 실거주지를 기준으로 재고, 기관은
+              실제 운영하는 기관을 기준으로 합니다. 주소지 반경 1km 이내에 버스 정류장이 2개 이상이면 운행 횟수가 가장 많은 정류장의 횟수를
+              씁니다.
+            </p>
+          </div>
+          <ScrollTable>
+            <table className="carev-ltc-table">
+              <thead>
+                <tr>
+                  <th scope="col">기준요소</th>
+                  {[1, 2, 3, 4, 5].map((point) => (
+                    <th key={point} scope="col">{point}점</th>
+                  ))}
+                  <th scope="col">비고</th>
+                </tr>
+              </thead>
+              <tbody>
+                {REMOTE_SCORE_LAND.map((row) => (
+                  <tr key={row.factor}>
+                    <th scope="row">{row.factor}</th>
+                    {row.points.map((text) => (
+                      <td key={text}>{text}</td>
+                    ))}
+                    <td>{row.note ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollTable>
+          <div className="carev-ltc-prose">
+            <h3>섬지역 점수 — 별표 1 제1호</h3>
+            <p>
+              기준요소가 네 가지이고, 마찬가지로 합계 {REMOTE_TRAVEL_MIN_SCORE}점 이상이면 대상입니다. 거리는 수급자의
+              실거주지를, 기관은 실제 운영하는 기관을 기준으로 합니다. 연륙교가 놓여 육지화된 지역과 섬지역 안에
+              방문요양(간호)기관이 있는 경우에는 육지지역 기준을 적용합니다.
+            </p>
+          </div>
+          <ScrollTable>
+            <table className="carev-ltc-table">
+              <thead>
+                <tr>
+                  <th scope="col">기준요소</th>
+                  {[1, 2, 3, 4, 5].map((point) => (
+                    <th key={point} scope="col">{point}점</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {REMOTE_SCORE_ISLAND.map((row) => (
+                  <tr key={row.factor}>
+                    <th scope="row">{row.factor}</th>
+                    {row.points.map((text) => (
+                      <td key={text}>{text}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollTable>
+          <div className="carev-ltc-prose">
+            <h3>예시 — 육지지역, 가장 가까운 기관까지 {REMOTE_EX_KM}km</h3>
+            <ul>
+              <li>
+                대중교통 이용지점까지 3.5km({REMOTE_EX_YES.points[0]}점), 하루 운행 5회({REMOTE_EX_YES.points[1]}점), 기관까지{' '}
+                {REMOTE_EX_KM}km({REMOTE_EX_YES.points[2]}점)이면 합계 {REMOTE_EX_YES.total}점으로 대상입니다. {REMOTE_EX_KM}km는{' '}
+                {REMOTE_EX_ROW.code}라 방문당 {won(REMOTE_EX_ROW.won)}, 한 달 {REMOTE_EX_VISITS}회 방문이면{' '}
+                <strong>{won(REMOTE_EX_ROW.won * REMOTE_EX_VISITS)}</strong>입니다(22회 모두 위의 &lsquo;산정하지 않는 경우&rsquo;가 아닐 때).
+              </li>
+              <li>
+                기관까지 거리가 같아도 대중교통 이용지점까지 1km({REMOTE_EX_NO.points[0]}점), 하루 운행 10회({REMOTE_EX_NO.points[1]}점)이면
+                합계 {REMOTE_EX_NO.total}점으로, 섬·벽지지역에 살지 않는 한 대상이 아닙니다.
               </li>
             </ul>
           </div>
@@ -658,8 +818,12 @@ export default function HomeCareFee2026Page() {
               연혁 두 항목은 2026년 12월 9일에 받아 대조했습니다. &lsquo;2025년과 달라진 것&rsquo;의 중증 가산(제19조의2)과 종일
               방문요양(제36조의2·제36조의3)은 2026년 12월 14일에 국가법령정보센터 다섯 판(2025년에 시행된 세 판, 제2025-247호, 현행
               제2026-189호)의 본문 글자를 받아 판끼리 조문 글자를 비교하고, 제2025-247호 제정·개정문과 건강Law의 제2024-295호
-              일부개정고시 PDF(제36조의2·제36조의3 개정문)·제2025-247호판 고시 전문 PDF의 글자와 대조했습니다. 이 페이지의
-              인상액·인상률, &lsquo;월 한도액으로 몇 번 받을 수 있나&rsquo; 표와 계산 예시는 원문 금액으로 케어브이가 계산한 값입니다.
+              일부개정고시 PDF(제36조의2·제36조의3 개정문)·제2025-247호판 고시 전문 PDF의 글자와 대조했습니다. 원거리교통비용은 2026년
+              12월 16일에 대조했습니다. 제21조 표는 현행 본문의 그림이 흐려, 같은 표가 또렷한 보건복지부 게시글 첨부 고시
+              전문(제2024-295호)의 그림과 국가법령정보센터 연혁 판(2016년 1월 1일 시행분부터)의 그림을 읽고, 제2024-295호 뒤의 개정문
+              네 개(제2025-27호·제2025-115호·제2025-247호·제2026-189호)에 제21조를 고친 곳이 없음을 확인했습니다. 별표 1은 현행 HWP
+              파일의 글자를 옮기고 PDF와 대조했습니다(2020년 1월 1일 개정 뒤 그대로). 점수 예시는 별표 1을 케어브이가 적용한 것입니다. 이
+              페이지의 인상액·인상률, &lsquo;월 한도액으로 몇 번 받을 수 있나&rsquo; 표와 계산 예시는 원문 금액으로 케어브이가 계산한 값입니다.
             </p>
           }
         />

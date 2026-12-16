@@ -15,6 +15,9 @@
  * - 2025년 중증 가산·종일 방문요양(2026-12-14): 연혁 세 판 본문 글자 — 제19조의2제1항 "1회 180분 이상 제공하는 경우 수급자 1인당
  *   일 3,000원을 가산한다", 제36조의2제1항 "연간 11일 이내", 제36조의3제2항제1호 "1회당 기본 95,960원", 제2호 "1회 제공 당
  *   76,510원을 가산금으로". 제2025-247호 개정문이 "11일"→"12일", "95,960원"→"98,860원", "76,510원"→"78,820원"으로 고쳤다.
+ * - 원거리교통비용(2026-12-16): 제21조 표 — 보건복지부 제2024-295호 고시 전문 HWPX의 그림·연혁 2016~2024년 판 그림에서 읽은 값.
+ *   5km 이상 10km 미만 3,400 · 15km 미만 5,100 · 20km 미만 6,800 · 25km 미만 8,500 · 30km 미만 10,200 · 35km 미만 11,900 ·
+ *   35km 이상 13,600 (원, 방문당). 별표 1 육지지역: 대중교통 이용지점 거리·1일 운행횟수·기관까지 거리 1~5점, 7점 이상이 대상.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +28,11 @@ import {
   ALL_DAY_RAISE_ROWS,
   HOME_CARE_FEES_2025,
   HOME_CARE_FEES_2026,
+  REMOTE_SCORE_ISLAND,
+  REMOTE_SCORE_LAND,
+  REMOTE_TRAVEL_FEES,
+  REMOTE_TRAVEL_ISLAND_DAILY,
+  REMOTE_TRAVEL_MIN_SCORE,
   SEVERE_ADD_ON_2025,
   codeAllowedForGrade,
   raisePercentOf,
@@ -33,6 +41,8 @@ import {
   homeCareMonth,
   homeCareRaise,
   homeCareRaisePercent,
+  landRemoteScore,
+  remoteTravelRow,
   rowForMinutes,
   severeAddOnPerDay,
   severeAddOnPerVisit,
@@ -217,4 +227,69 @@ test('homeCareFee — 없는 분류는 오류', () => {
   assert.equal(homeCareFee('가-5'), 50640);
   // @ts-expect-error 일부러 잘못된 분류번호
   assert.throws(() => homeCareFee('가-9'), RangeError);
+});
+
+test('원거리교통비용 — 제21조 표 일곱 칸', () => {
+  assert.deepEqual(
+    REMOTE_TRAVEL_FEES.map((r) => [r.code, r.fromKm, r.toKm, r.won]),
+    [
+      ['거-1', 5, 10, 3400],
+      ['거-2', 10, 15, 5100],
+      ['거-3', 15, 20, 6800],
+      ['거-4', 20, 25, 8500],
+      ['거-5', 25, 30, 10200],
+      ['거-6', 30, 35, 11900],
+      ['거-7', 35, null, 13600],
+    ]
+  );
+  assert.equal(REMOTE_TRAVEL_ISLAND_DAILY, 15000);
+});
+
+test('원거리교통비용 — 거리 경계(이상·미만)', () => {
+  // 5km 미만은 표에 칸이 없다
+  assert.equal(remoteTravelRow(4.9), null);
+  assert.equal(remoteTravelRow(5)?.won, 3400);
+  assert.equal(remoteTravelRow(9.9)?.won, 3400);
+  assert.equal(remoteTravelRow(10)?.won, 5100);
+  assert.equal(remoteTravelRow(19.9)?.code, '거-3');
+  assert.equal(remoteTravelRow(20)?.code, '거-4');
+  assert.equal(remoteTravelRow(34.9)?.won, 11900);
+  assert.equal(remoteTravelRow(35)?.won, 13600);
+  assert.equal(remoteTravelRow(80)?.won, 13600);
+});
+
+test('별표 1 육지지역 점수 — 손으로 매긴 값', () => {
+  assert.equal(REMOTE_TRAVEL_MIN_SCORE, 7);
+  // 대중교통 이용지점 3.5km(3점) + 하루 5회(3점) + 기관 12km(3점) = 9점 → 대상, 12km = 거-2 5,100원, 22회 = 112,200원
+  assert.deepEqual(landRemoteScore({ transitKm: 3.5, transitRunsPerDay: 5, agencyKm: 12 }), { points: [3, 3, 3], total: 9 });
+  assert.equal(remoteTravelRow(12)!.won * 22, 112200);
+  // 1km(1점) + 10회(1점) + 12km(3점) = 5점 → 7점 미만
+  assert.deepEqual(landRemoteScore({ transitKm: 1, transitRunsPerDay: 10, agencyKm: 12 }), { points: [1, 1, 3], total: 5 });
+  // 경계: 2km → 2점, 8회 → 1점, 5km → 2점 / 5km → 5점, 1회 → 5점, 20km → 5점
+  assert.deepEqual(landRemoteScore({ transitKm: 2, transitRunsPerDay: 8, agencyKm: 5 }).points, [2, 1, 2]);
+  assert.deepEqual(landRemoteScore({ transitKm: 5, transitRunsPerDay: 1, agencyKm: 20 }), { points: [5, 5, 5], total: 15 });
+  assert.deepEqual(landRemoteScore({ transitKm: 4, transitRunsPerDay: 2, agencyKm: 15 }).points, [4, 4, 4]);
+  // 비고의 가산 구간은 셈하지 않는다
+  assert.throws(() => landRemoteScore({ transitKm: 6, transitRunsPerDay: 1, agencyKm: 12 }), RangeError);
+  assert.throws(() => landRemoteScore({ transitKm: 1, transitRunsPerDay: 1, agencyKm: 25 }), RangeError);
+});
+
+test('별표 1 기준요소 글자 — 육지 3개·섬 4개', () => {
+  assert.deepEqual(
+    REMOTE_SCORE_LAND.map((r) => r.points),
+    [
+      ['2km 미만', '2km 이상 3km 미만', '3km 이상 4km 미만', '4km 이상 5km 미만', '5km 이상'],
+      ['8회 이상', '6회 이상 8회 미만', '4회 이상 6회 미만', '2회 이상 4회 미만', '1회 이하'],
+      ['5km 미만', '5km 이상 10km 미만', '10km 이상 15km 미만', '15km 이상 20km 미만', '20km 이상'],
+    ]
+  );
+  assert.deepEqual(
+    REMOTE_SCORE_ISLAND.map((r) => r.points),
+    [
+      ['1시간 미만', '1시간 이상 2시간 미만', '2시간 이상 3시간 미만', '3시간 이상 4시간 미만', '4시간 이상'],
+      ['2km 미만', '2km 이상 3km 미만', '3km 이상 4km 미만', '4km 이상 5km 미만', '5km 이상'],
+      ['10회 이상', '6회 이상 9회 이하', '3회 이상 6회 미만', '1회 이상 3회 미만', '1회 미만'],
+      ['6km 미만', '6km 이상 11km 미만', '11km 이상 16km 미만', '16km 이상 21km 미만', '21km 이상'],
+    ]
+  );
 });
