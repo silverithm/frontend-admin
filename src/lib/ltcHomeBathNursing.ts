@@ -22,13 +22,14 @@
  * 2026년에 새로 생긴 규정(제26조의2, 제28조제8항)의 신설 근거를 더했다 — 근거는 그 상수 주석.
  *
  * 급여비용은 원 단위 정수다(표 금액이 모두 10원 단위, 80%·70%·50%를 곱해도 원 단위).
- * 본인부담 15%는 88,990원처럼 0.5원이 생기는 금액이 있다. 고시에는 본인부담금 끝전 처리가 없어(단기보호 원장과 같은 이유)
- * 15% 계산값을 그대로 돌려주고, 화면에 "끝전 처리 전 계산값"이라고 적는다.
+ * 본인부담 15%는 88,990원처럼 0.5원이 생기는 금액이 있다. 2026-12-17: 한 달 치(visitsTotal)는 처리기준 제14조·별첨 1에 따라
+ * 10원 미만을 버리고(ltcCopayRounding.ts), 1회치(copayExact)는 버리기 전 계산값으로 둔다.
  * 제20조 시간·날짜 가산은 계산법을 공단 이사장이 정하므로(제20조제2항) 금액을 계산하지 않는다.
  */
 
 import { MONTHLY_LIMIT_2026, type CareGrade } from './ltc2026.ts';
-import { copayExact, percentOfWhole, raisePercent } from './ltcShortTermCare.ts';
+import { CLAIM_RULE_SOURCE, claimCopay } from './ltcCopayRounding.ts';
+import { percentOfWhole, raisePercent } from './ltcShortTermCare.ts';
 
 export { copayExact, hasFraction, percentOfWhole, raisePercent } from './ltcShortTermCare.ts';
 
@@ -305,16 +306,16 @@ export const BATH_NURSING_GRADES: ReadonlyArray<Exclude<CareGrade, 'cognitive'>>
 
 export interface VisitMonth {
   totalFee: number;
-  /** 15% 계산값(끝전 처리 전) */
+  /** 15%에서 10원 미만을 버린 금액 */
   copay: number;
   insurerShare: number;
 }
 
-/** 같은 금액으로 n회 받을 때의 급여비용과 본인부담금(15%). 가산·월 한도 초과·다른 재가급여는 넣지 않는다. */
+/** 같은 금액으로 한 달 n회 받을 때의 급여비용과 본인부담금(15%, 10원 미만 절사). 가산·월 한도 초과·다른 재가급여는 넣지 않는다. */
 export function visitsTotal(feePerVisit: number, visits: number): VisitMonth {
   if (!Number.isInteger(visits) || visits < 0) throw new RangeError(`횟수는 0 이상의 정수여야 한다: ${visits}`);
   const totalFee = feePerVisit * visits;
-  const copay = copayExact(totalFee, HOME_CARE_COPAY_PERCENT);
+  const copay = claimCopay(totalFee, HOME_CARE_COPAY_PERCENT);
   return { totalFee, copay, insurerShare: totalFee - copay };
 }
 
@@ -349,6 +350,7 @@ export const HOME_BATH_NURSING_SOURCES: ReadonlyArray<{ name: string; url: strin
     name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제25조·제28조·제78조 표, 신·구조문대비표)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=593772',
   },
+  CLAIM_RULE_SOURCE,
   {
     name: '노인장기요양보험법 제23조(장기요양급여의 종류)·제40조(본인부담금)',
     url: 'https://www.law.go.kr/법령/노인장기요양보험법/제23조',

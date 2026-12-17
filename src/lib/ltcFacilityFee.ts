@@ -21,9 +21,13 @@
  * - 시설급여 월 한도액: 시행규칙 제22조제2항(1일당 급여비용 × 월간 일수), 법 제28조.
  * 2026-12-11: 2025년 금액(FACILITY_FEES_2025·DEMENTIA_FACILITY_FEES_2025)과 인상액 비교 행을 더했다 — 근거는 그 상수 주석.
  *
+ * 2026-12-17: 한 달 본인부담금은 10원 미만을 버린다(처리기준 제14조·별첨 1 — ltcCopayRounding.ts).
+ *
  * 금액은 원 단위 정수로 셈한다. 표의 금액이 모두 10원 단위라 20%·50%를 곱해도 원 미만이 생기지 않는다
  * (예외가 생기면 테스트가 잡는다). 비율은 정수 퍼센트로 들고 있다가 /100 한다.
  */
+
+import { CLAIM_RULE_SOURCE, claimCopay } from './ltcCopayRounding.ts';
 
 /** 원문을 마지막으로 대조한 날. 페이지의 "원문 대조"와 구조화 데이터 dateModified로 쓴다. */
 export const FACILITY_FEE_VERIFIED_AT = '2026-11-28';
@@ -250,7 +254,7 @@ export interface FacilityMonth {
   insurerShare: number;
 }
 
-/** 한 달 급여비용과 본인부담금(20%). 가산·감액·비급여는 넣지 않는다. */
+/** 한 달 급여비용과 본인부담금(20%, 10원 미만 절사). 가산·감액·비급여는 넣지 않는다. */
 export function facilityMonth({ dailyFee, fullDays, overnightDays = 0, shortDays = 0 }: FacilityMonthInput): FacilityMonth {
   for (const n of [fullDays, overnightDays, shortDays]) {
     if (!Number.isInteger(n) || n < 0) throw new RangeError(`날 수는 0 이상의 정수여야 한다: ${n}`);
@@ -260,7 +264,7 @@ export function facilityMonth({ dailyFee, fullDays, overnightDays = 0, shortDays
     dailyFee * fullDays +
     percentOf(dailyFee, OVERNIGHT.percent) * overnightDays +
     percentOf(dailyFee, ADMISSION_DAY.shortPercent) * shortDays;
-  const copay = percentOf(totalFee, FACILITY_COPAY_PERCENT);
+  const copay = claimCopay(totalFee, FACILITY_COPAY_PERCENT);
   return { totalFee, copay, insurerShare: totalFee - copay };
 }
 
@@ -290,6 +294,7 @@ export const FACILITY_FEE_SOURCES: ReadonlyArray<{ name: string; url: string }> 
     name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제44조·제74조제2항 표, 신·구조문대비표)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=593772',
   },
+  CLAIM_RULE_SOURCE,
   {
     name: '노인장기요양보험법 시행령 제15조의8(본인부담금)·제6조(의사소견서 제출 제외자)',
     url: 'https://www.law.go.kr/법령/노인장기요양보험법시행령/제15조의8',

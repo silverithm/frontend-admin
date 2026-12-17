@@ -245,7 +245,8 @@ export const MAX_DAYS_IN_MONTH = 31;
 /**
  * 주·야간보호 한 달 본인부담금 어림 계산.
  * 1일 급여비용 × 이용일수만 다룬다 — 야간·공휴일 가산, 미이용일 급여비용, 3시간 미만 산정은 넣지 않는다.
- * 원 미만은 버린다. 원 단위 끝전 처리 규정은 고시에서 확인하지 못했으므로 화면에 "몇 원 차이가 날 수 있다"고 함께 적는다.
+ * 원 미만만 버린다. 제품의 본인부담금 화면(lab/copayBill.ts)이 이 값을 쓴다.
+ * 청구명세서의 본인부담금은 10원 미만을 버린다(처리기준 제14조) — /ltc 계산기는 ltcCopayRounding.ts의 claimDaycareCopay를 쓴다.
  */
 export function calcDaycareCopay(input: DaycareCopayInput): DaycareCopayResult | null {
   const fee = dailyFee(input.grade, input.unit, input.band);

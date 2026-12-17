@@ -10,7 +10,8 @@ import {
   buildLtcFaqJsonLd,
   type LtcFaqItem,
 } from '@/components/ltc/LtcParts';
-import { CARE_GRADES, LTC_SOURCES, calcDaycareCopay, formatWon } from '@/lib/ltc2026';
+import { CARE_GRADES, LTC_SOURCES, formatWon } from '@/lib/ltc2026';
+import { CLAIM_RULE_SOURCE, claimDaycareCopay } from '@/lib/ltcCopayRounding';
 import { OG_IMAGES, SITE_URL, buildBreadcrumbJsonLd, jsonLdScriptProps } from '@/lib/seo';
 
 const PATH = '/ltc/daycare-copay-calculator';
@@ -38,7 +39,12 @@ const FAQ: LtcFaqItem[] = [
   {
     question: '주·야간보호 본인부담금은 어떻게 계산하나요?',
     answer:
-      '한 달 급여비용(1일 급여비용 × 이용일수) 가운데 월 한도액 안의 금액에 본인부담률을 곱하고, 한도를 넘는 금액이 있으면 그 금액을 전부 더합니다. 일반 수급자의 본인부담률은 15%입니다(노인장기요양보험법 시행령 제15조의8).',
+      '한 달 급여비용(1일 급여비용 × 이용일수) 가운데 월 한도액 안의 금액에 본인부담률을 곱하고, 한도를 넘는 금액이 있으면 그 금액을 전부 더합니다. 일반 수급자의 본인부담률은 15%입니다(노인장기요양보험법 시행령 제15조의8). 한도 안 본인부담금은 10원 미만을 버립니다.',
+  },
+  {
+    question: '본인부담금에 10원 미만 끝수가 나오면 어떻게 하나요?',
+    answer:
+      '버립니다. 장기요양기관이 공단에 내는 청구명세서에는 산정총액에 본인부담률을 곱한 금액에서 10원 미만을 절사한 금액을 본인부담금으로 적습니다(장기요양급여비용 청구 및 심사·지급업무 처리기준, 보건복지부고시 제2026-113호 제14조·별첨 1). 하루치마다 버리는 것이 아니라, 장기요양기관이 급여종류별로 한 달 치를 합쳐 쓴 명세서 금액에서 한 번 버립니다(제10조제2항·제11조제1항). 그달에 장기요양등급이나 본인부담률 등이 바뀌면 명세서를 나눠 쓰므로(제11조제2항) 나눈 명세서마다 버립니다. 예를 들어 4등급이 하루 8~10시간씩 20일 이용하고 본인부담률이 9%라면 1,160,200원 × 9% = 104,418원에서 10원 미만을 버린 104,410원입니다.',
   },
   {
     question: '4등급이 하루 8~10시간씩 20일 다니면 본인부담금은 얼마인가요?',
@@ -70,7 +76,7 @@ const breadcrumbJsonLd = buildBreadcrumbJsonLd([
 /** 등급별 예시 — 하루 8~10시간, 월 20일, 일반(15%). 계산기와 같은 함수로 서버에서 만든다. */
 const EXAMPLE_ROWS = CARE_GRADES.map((grade) => ({
   grade,
-  result: calcDaycareCopay({ grade: grade.id, unit: 'general', band: 'h8to10', days: 20, copayClass: 'standard' }),
+  result: claimDaycareCopay({ grade: grade.id, unit: 'general', band: 'h8to10', days: 20, copayClass: 'standard' }),
 }));
 
 export default function DaycareCopayCalculatorPage() {
@@ -111,7 +117,8 @@ export default function DaycareCopayCalculatorPage() {
                 이용하면 추가 산정 비율만큼 늘어납니다.
               </li>
               <li>
-                <strong>한도 안 본인부담금</strong> = 한도 안 급여비용 × 본인부담률(일반 15%, 감경 9%·6%, 의료급여 수급자 0%).
+                <strong>한도 안 본인부담금</strong> = 한도 안 급여비용 × 본인부담률(일반 15%, 감경 9%·6%, 의료급여 수급자 0%)에서 10원
+                미만을 버린 금액.
               </li>
               <li>
                 <strong>한도 초과분</strong> = 한도를 넘은 급여비용 전액. 수급자가 모두 냅니다(노인장기요양보험법 제40조제3항).
@@ -165,7 +172,11 @@ export default function DaycareCopayCalculatorPage() {
               <li>송영(이동서비스) 비용과 목욕서비스 가산금 — 수급자가 부담하지 않습니다.</li>
               <li>식사재료비 등 비급여 — 장기요양급여 범위 밖이라 급여비용과 별도입니다(시행규칙 제14조).</li>
               <li>미이용일(결석) 급여비용과 3시간 미만 이용 — 산정 조건이 따로 있습니다(고시 제32조).</li>
-              <li>원 단위 끝전 — 계산기는 원 미만을 버립니다. 실제 청구서와 몇 원 차이가 날 수 있습니다.</li>
+              <li>
+                한도 추가 산정의 끝수 — 고시 제13조제8항은 비율(30%)만 정하고 끝수 처리는 적지 않았습니다. 인지지원등급이 치매전담실을
+                이용해 늘어난 한도를 넘으면 초과분과 공단 부담금이 1원 단위까지 나올 수 있습니다. 청구명세서에는 급여비용 총액과 청구액도 10원 미만을
+                버리고 적습니다(처리기준 제14조).
+              </li>
               <li>방문요양 등 다른 재가급여를 같은 달에 함께 쓰면 월 한도액을 나눠 쓰게 됩니다. 계산기는 주·야간보호만 이용한다고 봅니다.</li>
             </ul>
           </div>
@@ -176,11 +187,19 @@ export default function DaycareCopayCalculatorPage() {
         <LtcSources
           sources={[
             LTC_SOURCES.feeNotice,
+            CLAIM_RULE_SOURCE,
             LTC_SOURCES.decree15_8,
             LTC_SOURCES.act40,
             LTC_SOURCES.reductionNotice,
             LTC_SOURCES.rule14,
           ]}
+          note={
+            <p>
+              본인부담금의 10원 미만 절사는 「장기요양급여비용 청구 및 심사·지급업무 처리기준」(보건복지부고시 제2026-113호)
+              제10조·제11조·제14조와 별첨 1 작성요령을 2026년 12월 17일에 국가법령정보센터에서 받아 확인했습니다. 2026년 5월 13일까지 시행된
+              이전 판(제2025-66호)의 제14조와 별첨 1의 본인부담금 문장도 같습니다.
+            </p>
+          }
         />
 
         <LtcRelated currentPath={PATH} />

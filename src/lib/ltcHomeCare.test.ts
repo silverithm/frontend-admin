@@ -194,13 +194,13 @@ test('월 한도액 ÷ 1회 금액 (소수점 버림)', () => {
 });
 
 test('한 달 본인부담 — 한도 안', () => {
-  // 3등급, 180분(57,020원) 22회 = 1,254,440원 ≤ 1,528,200원 → 15% = 188,166원, 공단 1,066,274원
+  // 3등급, 180분(57,020원) 22회 = 1,254,440원 ≤ 1,528,200원 → 15% = 188,166원→188,160원(10원 미만 버림), 공단 1,254,440−188,160=1,066,280원
   const m = homeCareMonth('3', '가-6', 22);
   assert.equal(m.totalFee, 1254440);
   assert.equal(m.overLimit, 0);
-  assert.equal(m.copayWithinLimit, 188166);
-  assert.equal(m.insurerShare, 1066274);
-  assert.equal(m.totalCopay, 188166);
+  assert.equal(m.copayWithinLimit, 188160);
+  assert.equal(m.insurerShare, 1066280);
+  assert.equal(m.totalCopay, 188160);
 });
 
 test('한 달 본인부담 — 1·2등급 240분 매일', () => {
@@ -214,13 +214,13 @@ test('한 달 본인부담 — 1·2등급 240분 매일', () => {
 });
 
 test('한 달 본인부담 — 한도 초과', () => {
-  // 4등급, 180분 26회 = 1,482,520원 > 1,409,700원 → 초과 72,820원, 한도 안 15% = 211,455원, 합 284,275원
+  // 4등급, 180분 26회 = 1,482,520원 > 1,409,700원 → 초과 72,820원, 한도 안 15% = 211,455원→211,450원(10원 미만 버림), 합 284,270원
   const m = homeCareMonth('4', '가-6', 26);
   assert.equal(m.totalFee, 1482520);
   assert.equal(m.coveredFee, 1409700);
   assert.equal(m.overLimit, 72820);
-  assert.equal(m.copayWithinLimit, 211455);
-  assert.equal(m.totalCopay, 284275);
+  assert.equal(m.copayWithinLimit, 211450);
+  assert.equal(m.totalCopay, 284270);
 });
 
 test('homeCareFee — 없는 분류는 오류', () => {

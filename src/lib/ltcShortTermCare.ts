@@ -20,14 +20,14 @@
  * 2026-12-12: 2025년 금액(SHORT_TERM_FEES_2025)과 인상액 비교 행, 2025년 가족휴가제 일수를 더했다 — 근거는 그 상수 주석.
  *
  * 급여비용은 원 단위 정수다(표 금액이 모두 10원 단위, 50%를 곱해도 5원 단위).
- * 본인부담 15%는 3등급(63,350원)처럼 0.5원이 생기는 금액이 있다. 고시에는 본인부담금 끝전 처리가 없고, 법 제64조가
- * 단수처리에 관하여 국민건강보험법 조문을 준용하지만 그것을 어느 단계(일별·월 합계, 본인부담·공단부담)에 적용하는지는
- * 확인하지 못했다. 그래서 15% 계산값을 그대로 돌려주고, 화면에 "끝전은 다를 수 있다"고 적는다.
- * 0.5원 단위가 아닌 값이 나오면(계산 실수) 멈춘다.
+ * 본인부담 15%는 3등급(63,350원)처럼 0.5원이 생기는 금액이 있다. 2026-12-17: 처리기준 제14조·별첨 1을 찾아, 한 달 명세서
+ * 금액(shortTermStay)은 10원 미만을 버리고(ltcCopayRounding.ts) 하루치(copayExact)는 버리기 전 계산값으로 둔다.
+ * copayExact는 0.5원 단위가 아닌 값이 나오면(계산 실수) 멈춘다.
  * 제38조제5항 감산(5%·15%)은 감산한 금액의 단수 처리 조문을 확인하지 않아 금액을 계산하지 않는다.
  */
 
 import { MONTHLY_LIMIT_2026 } from './ltc2026.ts';
+import { CLAIM_RULE_SOURCE, claimCopay } from './ltcCopayRounding.ts';
 
 /** 원문을 마지막으로 대조한 날. 페이지의 "원문 대조"와 구조화 데이터 dateModified로 쓴다. */
 export const SHORT_TERM_VERIFIED_AT = '2026-11-30';
@@ -148,7 +148,7 @@ export function percentOfWhole(amount: number, percent: number): number {
 }
 
 /**
- * 본인부담금 계산값(원). 15%는 0.5원이 생길 수 있어 그대로 돌려준다(원 미만 처리 규정은 고시에 없다).
+ * 하루치·1회치 본인부담 계산값(원). 10원 미만 절사는 한 달 명세서 금액에 하므로(claimCopay) 여기서는 0.5원도 그대로 돌려준다.
  * 0.5원 단위가 아니면 입력이 잘못된 것이므로 멈춘다.
  */
 export function copayExact(totalFee: number, percent: number = HOME_CARE_COPAY_PERCENT): number {
@@ -178,13 +178,13 @@ export interface ShortTermStay {
   insurerShare: number;
 }
 
-/** 한 번 이용의 급여비용과 본인부담금(15%). 가산·감액·감산·비급여는 넣지 않는다. */
+/** 그달 이용한 단기보호의 급여비용과 본인부담금(15%, 10원 미만 절사). 가산·감액·감산·비급여는 넣지 않는다. */
 export function shortTermStay({ dailyFee, fullDays, shortDays = 0 }: ShortTermStayInput): ShortTermStay {
   for (const n of [fullDays, shortDays]) {
     if (!Number.isInteger(n) || n < 0) throw new RangeError(`날 수는 0 이상의 정수여야 한다: ${n}`);
   }
   const totalFee = dailyFee * fullDays + percentOfWhole(dailyFee, ADMISSION_DAY.shortPercent) * shortDays;
-  const copay = copayExact(totalFee);
+  const copay = claimCopay(totalFee, HOME_CARE_COPAY_PERCENT);
   return { totalFee, copay, insurerShare: totalFee - copay };
 }
 
@@ -226,6 +226,7 @@ export const SHORT_TERM_SOURCES: ReadonlyArray<{ name: string; url: string }> = 
     name: '국민건강보험공단 건강Law — 같은 고시 연혁 제2024-295호 일부개정고시 PDF(제37조제1항 표, 신·구조문대비표)',
     url: 'https://www.nhis.or.kr/lm/lmxsrv/law/lawDetail.do?SEQ=1637&SEQ_HISTORY=593772',
   },
+  CLAIM_RULE_SOURCE,
   {
     name: '노인장기요양보험법 시행규칙 제11조(단기보호 급여기간)·제14조(장기요양급여의 범위 등)·제15조(수급자에 대한 안내)·제17조(장기요양급여 중복수급 금지)·제32조(재가 및 시설 급여비용의 산정방법 및 항목)',
     url: 'https://www.law.go.kr/법령/노인장기요양보험법시행규칙',

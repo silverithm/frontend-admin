@@ -73,15 +73,18 @@ test('1일 본인부담 20% — 아홉 칸 손계산', () => {
   );
 });
 
-test('30일·31일 본인부담 — 1일 본인부담 × 일수', () => {
+test('30일·31일 본인부담 — 한 달 급여비용의 20%, 10원 미만 버림(처리기준 제14조)', () => {
   // 30일: 18,614×30=558,420 / 17,268×30=518,040 / 16,308×30=489,240 / 12,760×30=382,800
   assert.equal(facilityMonth({ dailyFee: 93070, fullDays: 30 }).copay, 558420);
   assert.equal(facilityMonth({ dailyFee: 86340, fullDays: 30 }).copay, 518040);
   assert.equal(facilityMonth({ dailyFee: 81540, fullDays: 30 }).copay, 489240);
   assert.equal(facilityMonth({ dailyFee: 63800, fullDays: 30 }).copay, 382800);
-  // 31일: 558,420+18,614=577,034 / 13,842×31=429,102 / 치매전담실 가형 2등급 19,390×31=601,090
-  assert.equal(facilityMonth({ dailyFee: 93070, fullDays: 31 }).copay, 577034);
-  assert.equal(facilityMonth({ dailyFee: 69210, fullDays: 31 }).copay, 429102);
+  // 31일: 558,420+18,614=577,034→577,030 / 17,268×31=535,308→535,300 / 16,308×31=505,548→505,540
+  //       13,842×31=429,102→429,100 / 치매전담실 가형 2등급 19,390×31=601,090
+  assert.equal(facilityMonth({ dailyFee: 93070, fullDays: 31 }).copay, 577030);
+  assert.equal(facilityMonth({ dailyFee: 86340, fullDays: 31 }).copay, 535300);
+  assert.equal(facilityMonth({ dailyFee: 81540, fullDays: 31 }).copay, 505540);
+  assert.equal(facilityMonth({ dailyFee: 69210, fullDays: 31 }).copay, 429100);
   assert.equal(facilityMonth({ dailyFee: 96950, fullDays: 31 }).copay, 601090);
   // 치매전담형 공동생활가정 3~5등급 79,100×0.2=15,820, ×30=474,600
   assert.equal(facilityMonth({ dailyFee: 79100, fullDays: 30 }).copay, 474600);
@@ -97,20 +100,20 @@ test('예시 1 — 1등급, 제1호 시설, 30일', () => {
 });
 
 test('예시 2 — 2등급, 제1호 시설, 31일 중 입원 외박 3일', () => {
-  // 86,340×28=2,417,520 + 외박 86,340×50%=43,170 ×3=129,510 → 2,547,030 · 20%=509,406 · 공단 2,037,624
+  // 86,340×28=2,417,520 + 외박 86,340×50%=43,170 ×3=129,510 → 2,547,030 · 20%=509,406→509,400 · 공단 2,547,030−509,400=2,037,630
   assert.deepEqual(facilityMonth({ dailyFee: 86340, fullDays: 28, overnightDays: 3 }), {
     totalFee: 2547030,
-    copay: 509406,
-    insurerShare: 2037624,
+    copay: 509400,
+    insurerShare: 2037630,
   });
 });
 
 test('예시 3 — 3등급(등급판정위원회 인정), 제1호 시설, 15시 입소일 + 20일', () => {
-  // 입소일 9시간 → 81,540×50%=40,770 + 81,540×20=1,630,800 → 1,671,570 · 20%=334,314 · 공단 1,337,256
+  // 입소일 9시간 → 81,540×50%=40,770 + 81,540×20=1,630,800 → 1,671,570 · 20%=334,314→334,310 · 공단 1,671,570−334,310=1,337,260
   assert.deepEqual(facilityMonth({ dailyFee: 81540, fullDays: 20, shortDays: 1 }), {
     totalFee: 1671570,
-    copay: 334314,
-    insurerShare: 1337256,
+    copay: 334310,
+    insurerShare: 1337260,
   });
 });
 

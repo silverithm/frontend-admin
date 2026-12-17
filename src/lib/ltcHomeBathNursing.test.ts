@@ -54,6 +54,7 @@ import {
   raiseRowsOf,
   visitsTotal,
 } from './ltcHomeBathNursing.ts';
+import { claimCopay } from './ltcCopayRounding.ts';
 
 test('2025년 제25조·제28조·제78조 자-2 열 칸 — 제2024-295호 PDF 글자에서 손으로 옮긴 값', () => {
   assert.deepEqual(BATH_FEES_2025, { '나-1': 86480, '나-2': 77970, '나-3': 48690 });
@@ -195,8 +196,9 @@ test('1회 본인부담 15% — 여섯 칸 손계산 (0.5원이 생기는 칸이
   assert.equal(hasFraction(copayExact(50100)), false);
 });
 
-test('월 4회 — 급여비용과 본인부담 15%', () => {
-  // 355,960→53,394 / 320,920→48,138 / 200,400→30,060 / 171,520→25,728 / 215,080→32,262 / 258,760→38,814
+test('월 4회 — 급여비용과 본인부담 15%, 10원 미만 버림(처리기준 제14조)', () => {
+  // 355,960×15%=53,394→53,390 / 320,920→48,138→48,130 / 200,400→30,060
+  // 171,520→25,728→25,720 / 215,080→32,262→32,260 / 258,760→38,814→38,810
   const fees = [88990, 80230, 50100, 42880, 53770, 64690];
   assert.deepEqual(
     fees.map((f) => visitsTotal(f, 4).totalFee),
@@ -204,7 +206,7 @@ test('월 4회 — 급여비용과 본인부담 15%', () => {
   );
   assert.deepEqual(
     fees.map((f) => visitsTotal(f, 4).copay),
-    [53394, 48138, 30060, 25728, 32262, 38814]
+    [53390, 48130, 30060, 25720, 32260, 38810]
   );
   // 가장 비싼 나-1 4회도 5등급 월 한도액 1,208,900원보다 적다
   assert.ok(visitsTotal(88990, 4).totalFee < monthlyLimit('5'));
@@ -212,29 +214,29 @@ test('월 4회 — 급여비용과 본인부담 15%', () => {
 });
 
 test('예시 1 — 2등급, 나-2 70분·요양보호사 2명, 한 달 4회 + 중증 가산', () => {
-  // 80,230×4=320,920 · 15%=48,138 · 공단 272,782 · 가산 6,000×4=24,000(수급자 부담 없음)
+  // 80,230×4=320,920 · 15%=48,138→48,130 · 공단 320,920−48,130=272,790 · 가산 6,000×4=24,000(수급자 부담 없음)
   assert.deepEqual(visitsTotal(bathFeeForMinutes('나-2', 70) as number, 4), {
     totalFee: 320920,
-    copay: 48138,
-    insurerShare: 272782,
+    copay: 48130,
+    insurerShare: 272790,
   });
   assert.equal(bathSevereAddOn(2, 70) * 4, 24000);
 });
 
 test('예시 2 — 4등급, 나-3 50분, 한 달 4회', () => {
-  // 50,100×80%=40,080 ×4=160,320 · 15%=24,048 · 공단 136,272
+  // 50,100×80%=40,080 ×4=160,320 · 15%=24,048→24,040 · 공단 160,320−24,040=136,280
   assert.deepEqual(visitsTotal(bathFeeForMinutes('나-3', 50) as number, 4), {
     totalFee: 160320,
-    copay: 24048,
-    insurerShare: 136272,
+    copay: 24040,
+    insurerShare: 136280,
   });
 });
 
 test('예시 3 — 3등급, 간호사 40분(다-2) 월 2회 + 간호사 가산', () => {
-  // 53,770×2=107,540 · 15%=16,131 · 공단 91,409 · 간호사 가산 3,000×2=6,000(수급자 부담 없음)
+  // 53,770×2=107,540 · 15%=16,131→16,130 · 공단 107,540−16,130=91,410 · 간호사 가산 3,000×2=6,000(수급자 부담 없음)
   const row = nursingRowForMinutes(40);
   assert.equal(row?.code, '다-2');
-  assert.deepEqual(visitsTotal(row!.fee, 2), { totalFee: 107540, copay: 16131, insurerShare: 91409 });
+  assert.deepEqual(visitsTotal(row!.fee, 2), { totalFee: 107540, copay: 16130, insurerShare: 91410 });
   assert.equal(NURSING_STAFF_ADD_ON.nurse * 2, 6000);
 });
 
@@ -252,6 +254,11 @@ test('방문간호지시서 발급비용(자-2) 네 칸과 본인부담 20%', ()
   assert.deepEqual(
     NURSING_ORDER_FEES_2026.map((r) => percentOfWhole(r.fee, NURSING_ORDER_COPAY_PERCENT)),
     [4636, 14256, 1252, 2700]
+  );
+  // 청구명세서의 본인부담금은 10원 미만을 버린다 — 처리기준 제14조, 제6조제2호(방문간호지시서 발급비용 청구명세서 포함)
+  assert.deepEqual(
+    NURSING_ORDER_FEES_2026.map((r) => claimCopay(r.fee, NURSING_ORDER_COPAY_PERCENT)),
+    [4630, 14250, 1250, 2700]
   );
   assert.equal(NURSING_ORDER_VALID_DAYS, 180);
 });

@@ -3,7 +3,7 @@
 // 주·야간보호 본인부담금 계산기.
 // 첫 렌더(서버)는 기본값(4등급·8~10시간·20일·일반 15%)으로 계산한 결과를 그대로 그린다 —
 // 자바스크립트 없이 받은 HTML에도 "예시 계산"이 들어 있어야 검색엔진이 이 페이지가 무엇을 답하는지 안다.
-// 계산식은 @/lib/ltc2026의 calcDaycareCopay 하나뿐이고, 여기서는 입력과 표시만 다룬다.
+// 계산식은 @/lib/ltcCopayRounding의 claimDaycareCopay 하나뿐이고(본인부담금 10원 미만 절사), 여기서는 입력과 표시만 다룬다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RollingNumber } from '@/components/CountUp';
@@ -22,7 +22,6 @@ import {
   DAYCARE_UNITS,
   HOUR_BANDS,
   MAX_DAYS_IN_MONTH,
-  calcDaycareCopay,
   formatWon,
   gradeLabel,
   hourBand,
@@ -32,6 +31,7 @@ import {
   type DaycareUnit,
   type HourBand,
 } from '@/lib/ltc2026';
+import { claimDaycareCopay } from '@/lib/ltcCopayRounding';
 
 export const DEFAULT_COPAY_INPUT: DaycareCopayInput = {
   grade: '4',
@@ -43,7 +43,7 @@ export const DEFAULT_COPAY_INPUT: DaycareCopayInput = {
 
 export default function CopayCalculator() {
   const [input, setInput] = useState<DaycareCopayInput>(DEFAULT_COPAY_INPUT);
-  const result = useMemo(() => calcDaycareCopay(input), [input]);
+  const result = useMemo(() => claimDaycareCopay(input), [input]);
 
   function update<K extends keyof DaycareCopayInput>(key: K, value: DaycareCopayInput[K]) {
     setInput((prev) => ({ ...prev, [key]: value }));
@@ -145,7 +145,7 @@ export default function CopayCalculator() {
                 </Text>
               </HStack>
               <Text type="supporting" color="secondary">
-                원 미만은 버렸습니다. 실제 청구서는 끝전 처리 방식에 따라 몇 원 차이가 날 수 있고, 야간·공휴일 가산과 식사재료비 같은 비급여는 들어 있지 않습니다.
+                한도 안 본인부담금은 청구명세서 작성 기준대로 10원 미만을 버렸습니다. 야간·공휴일 가산과 식사재료비 같은 비급여는 들어 있지 않습니다.
               </Text>
             </VStack>
           )}

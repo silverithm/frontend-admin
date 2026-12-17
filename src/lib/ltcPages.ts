@@ -78,7 +78,7 @@ export const LTC_PAGES: ReadonlyArray<LtcPageMeta> = [
   {
     path: '/ltc/daycare-copay-calculator',
     title: '주·야간보호 본인부담금 계산기',
-    summary: '등급·이용시간·일수·감경 여부를 넣으면 한 달 급여비용과 본인부담금, 한도 초과분을 계산합니다.',
+    summary: '등급·이용시간·일수·감경 여부를 넣으면 한 달 급여비용과 본인부담금(10원 미만 절사), 한도 초과분을 계산합니다.',
     lastModified: LTC_VERIFIED_AT,
   },
   {

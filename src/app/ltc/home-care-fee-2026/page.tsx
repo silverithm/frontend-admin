@@ -39,7 +39,9 @@ import {
   severeAddOnPerDay2025,
   visitsWithinLimit,
   type HomeCareCode,
+  HOME_CARE_COPAY_PERCENT,
 } from '@/lib/ltcHomeCare';
+import { rawCopay } from '@/lib/ltcCopayRounding';
 import { OG_IMAGES, SITE_URL, buildBreadcrumbJsonLd, jsonLdScriptProps } from '@/lib/seo';
 
 const PATH = '/ltc/home-care-fee-2026';
@@ -152,7 +154,7 @@ const FAQ: LtcFaqItem[] = [
   {
     question: '3등급이 하루 3시간씩 주 5일 방문요양을 받으면 본인부담금은 얼마인가요?',
     answer:
-      '180분 이상(57,020원)을 한 달 22회 받으면 급여비용은 1,254,440원으로 3등급 월 한도액 1,528,200원 안이고, 본인부담 15%는 188,166원입니다. 일요일·심야 가산이나 다른 재가급여를 함께 쓰면 금액이 달라집니다.',
+      '180분 이상(57,020원)을 한 달 22회 받으면 급여비용은 1,254,440원으로 3등급 월 한도액 1,528,200원 안이고, 본인부담금은 15%인 188,166원에서 10원 미만을 버린 188,160원입니다(장기요양급여비용 청구 및 심사·지급업무 처리기준 제14조·별첨 1). 일요일·심야 가산이나 다른 재가급여를 함께 쓰면 금액이 달라집니다.',
   },
   {
     question: '종일 방문요양(가족휴가제)은 얼마인가요?',
@@ -752,8 +754,9 @@ export default function HomeCareFee2026Page() {
           title="계산 예시"
           description={
             <p>
-              가산 없이 방문요양만 이용하고 본인부담률 15%(일반)를 적용했습니다. 본인부담금은 월 한도액 안 금액의 15%에 한도를 넘는 금액
-              전부를 더한 값입니다(시행령 제15조의8, 고시 제13조제6항).
+              가산 없이 방문요양만 이용하고 본인부담률 15%(일반)를 적용했습니다. 본인부담금은 월 한도액 안 금액의 15%에서 10원 미만을
+              버리고, 한도를 넘는 금액 전부를 더한 값입니다(시행령 제15조의8, 고시 제13조제6항, 장기요양급여비용 청구 및
+              심사·지급업무 처리기준 제14조).
             </p>
           }
         >
@@ -764,7 +767,8 @@ export default function HomeCareFee2026Page() {
                 급여비용: 57,020원 × 22회 = {won(EX1.totalFee)}. 3등급 월 한도액 {won(EX1.limit)} 안입니다.
               </li>
               <li>
-                본인부담금: {won(EX1.totalFee)} × 15% = <strong>{won(EX1.copayWithinLimit)}</strong>, 공단 부담 {won(EX1.insurerShare)}.
+                본인부담금: {won(EX1.totalFee)} × 15% = {won(rawCopay(EX1.totalFee, HOME_CARE_COPAY_PERCENT))}에서 10원 미만을 버려{' '}
+                <strong>{won(EX1.copayWithinLimit)}</strong>, 공단 부담 {won(EX1.insurerShare)}.
               </li>
             </ol>
 
@@ -788,10 +792,16 @@ export default function HomeCareFee2026Page() {
                 급여비용: 57,020원 × 26회 = {won(EX3.totalFee)}. 4등급 월 한도액 {won(EX3.limit)}을 {won(EX3.overLimit)} 넘습니다.
               </li>
               <li>
-                본인부담금: 한도 안 {won(EX3.coveredFee)} × 15% = {won(EX3.copayWithinLimit)}에 초과분 {won(EX3.overLimit)}을 더해{' '}
-                <strong>{won(EX3.totalCopay)}</strong>.
+                본인부담금: 한도 안 {won(EX3.coveredFee)} × 15% = {won(rawCopay(EX3.coveredFee, HOME_CARE_COPAY_PERCENT))}에서 10원 미만을
+                버린 {won(EX3.copayWithinLimit)}에 초과분 {won(EX3.overLimit)}을 더해 <strong>{won(EX3.totalCopay)}</strong>.
               </li>
             </ol>
+            <p>
+              장기요양기관이 공단에 내는 청구명세서의 본인부담금은 &lsquo;산정총액에 본인부담률을 곱한 금액에서 10원 미만을 절사한
+              금액&rsquo;입니다(「장기요양급여비용 청구 및 심사·지급업무 처리기준」 별첨 1 작성요령, 끝수 규정은 제14조). 급여종류별로 구분해 청구하고(제10조제2항) 명세서는
+              수급자별로 한 달 치를 합쳐 쓰므로(제11조제1항), 1회마다가 아니라 명세서마다 한 달 금액에서 한 번 버립니다. 그달에 등급이나
+              본인부담률 등이 바뀌면 명세서를 나눠 씁니다(제11조제2항).
+            </p>
             <p>
               「의료급여법」 제3조제1항제1호에 따른 수급자는 본인부담금을 내지 않고, 감경 대상자는 본인부담금이 감경됩니다(노인장기요양보험법
               제40조제2항·제4항). 감경률별 계산 방법은 <Link href="/ltc/daycare-copay-calculator">본인부담금 계산기</Link> 페이지에
@@ -822,7 +832,10 @@ export default function HomeCareFee2026Page() {
               12월 16일에 대조했습니다. 제21조 표는 현행 본문의 그림이 흐려, 같은 표가 또렷한 보건복지부 게시글 첨부 고시
               전문(제2024-295호)의 그림과 국가법령정보센터 연혁 판(2016년 1월 1일 시행분부터)의 그림을 읽고, 제2024-295호 뒤의 개정문
               네 개(제2025-27호·제2025-115호·제2025-247호·제2026-189호)에 제21조를 고친 곳이 없음을 확인했습니다. 별표 1은 현행 HWP
-              파일의 글자를 옮기고 PDF와 대조했습니다(2020년 1월 1일 개정 뒤 그대로). 점수 예시는 별표 1을 케어브이가 적용한 것입니다. 이
+              파일의 글자를 옮기고 PDF와 대조했습니다(2020년 1월 1일 개정 뒤 그대로). 점수 예시는 별표 1을 케어브이가 적용한 것입니다.
+              본인부담금의 10원 미만 절사는 「장기요양급여비용 청구 및 심사·지급업무 처리기준」(보건복지부고시 제2026-113호)
+              제10조·제11조·제14조와 별첨 1 작성요령을 2026년 12월 17일에 국가법령정보센터에서 받아 확인했습니다. 2026년 5월 13일까지 시행된
+              이전 판(제2025-66호)의 제14조와 별첨 1의 본인부담금 문장도 같습니다. 이
               페이지의 인상액·인상률, &lsquo;월 한도액으로 몇 번 받을 수 있나&rsquo; 표와 계산 예시는 원문 금액으로 케어브이가 계산한 값입니다.
             </p>
           }

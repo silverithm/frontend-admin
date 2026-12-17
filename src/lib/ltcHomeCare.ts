@@ -17,12 +17,14 @@
  *   제20조(심야·일요일·유급휴일 가산), 제23조(가족인 요양보호사), 제36조의2·제36조의3(종일 방문요양), 제2조제3항(인지지원등급).
  * - 월 한도액: 같은 고시 제13조제1항(그림 flSeq=169768521, 공단 현행 전문 PDF·연혁판 그림과 일치) — ltc2026.MONTHLY_LIMIT_2026.
  *   월 한도액에 들어가지 않는 비용: 제13조제2항(원거리교통비용, 중증 수급자 가산 등). 초과분 전액 본인 부담: 제13조제6항.
- * - 본인부담률: 노인장기요양보험법 시행령 제15조의8제1호(재가급여 100분의 15).
+ * - 본인부담률: 노인장기요양보험법 시행령 제15조의8제1호(재가급여 100분의 15). 10원 미만 절사는 처리기준 제14조·별첨 1
+ *   (2026-12-17, ltcCopayRounding.ts).
  *
  * 금액은 원 단위 정수로 셈한다. 비율은 정수 퍼센트로 들고 있다가 /100 한다(0.15를 곱하면 부동소수 오차가 난다).
  */
 
 import { MONTHLY_LIMIT_2026, type CareGrade } from './ltc2026.ts';
+import { CLAIM_RULE_SOURCE, claimCopay } from './ltcCopayRounding.ts';
 
 /** 원문을 마지막으로 대조한 날. 페이지의 "원문 대조"와 구조화 데이터 dateModified로 쓴다. */
 export const HOME_CARE_VERIFIED_AT = '2026-11-18';
@@ -248,7 +250,7 @@ export interface HomeCareMonth {
   coveredFee: number;
   /** 한도를 넘어 수급자가 전부 내는 금액(제13조제6항) */
   overLimit: number;
-  /** 한도 안 금액의 15%(원 미만 버림) */
+  /** 한도 안 금액의 15%(10원 미만 절사) */
   copayWithinLimit: number;
   insurerShare: number;
   totalCopay: number;
@@ -261,7 +263,7 @@ export function homeCareMonth(grade: CareGrade, code: HomeCareCode, visits: numb
   const limit = MONTHLY_LIMIT_2026[grade];
   const coveredFee = Math.min(totalFee, limit);
   const overLimit = totalFee - coveredFee;
-  const copayWithinLimit = Math.floor((coveredFee * HOME_CARE_COPAY_PERCENT) / 100);
+  const copayWithinLimit = claimCopay(coveredFee, HOME_CARE_COPAY_PERCENT);
   return {
     totalFee,
     limit,
@@ -418,6 +420,7 @@ export const HOME_CARE_SOURCES: ReadonlyArray<{ name: string; url: string }> = [
     name: '가족요양비 지급 및 의사소견서 제출 제외대상 섬·벽지지역 고시 (보건복지부고시 제2026-198호, 2026.10.1. 시행) 제2조·별표 1',
     url: 'https://www.law.go.kr/행정규칙/가족요양비지급및의사소견서제출제외대상섬ㆍ벽지지역고시',
   },
+  CLAIM_RULE_SOURCE,
   {
     name: '노인장기요양보험법 시행령 제15조의8(본인부담금)',
     url: 'https://www.law.go.kr/법령/노인장기요양보험법시행령/제15조의8',
