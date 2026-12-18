@@ -1540,7 +1540,7 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
                 넘겨 두 번째 줄을 통째로 없앤다. 스타일은 대시보드와 공용 클래스를 그대로 쓴다. */}
             <div style={{ ...subheaderStyle, padding: 'var(--spacing-4) var(--spacing-6)', flexShrink: 0 }}>
               <div className="carev-dash-cal-head">
-                <Text type="large" as="h2" weight="bold" color="primary">
+                <Text type="large" as="h2" weight="bold" color="accent">
                   {format(currentDate, 'yyyy년 M월', { locale: ko })}
                 </Text>
                 <HStack gap={1} vAlign="center">
@@ -1878,7 +1878,7 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
                 <div style={{ ...subheaderStyle, padding: 'var(--spacing-5)' }}>
                   <HStack hAlign="between" vAlign="start">
                     <VStack gap={1}>
-                      <Text type="large" as="h3" weight="bold" color="primary">
+                      <Text type="large" as="h3" weight="bold" color="accent">
                         {format(selectedDate, 'M월 d일 (EEEE)', { locale: ko })}
                       </Text>
                       {isCalendarLoading ? (

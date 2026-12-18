@@ -964,7 +964,7 @@ export function FloatingChatMessages({
                 />
                 <ChatRoomAvatarStack roomName={roomName} people={roomAvatars || []} size={28} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                    <Text type="body" weight="semibold" color="primary" maxLines={1}>{roomName}</Text>
+                    <Text type="body" weight="semibold" color="accent" maxLines={1}>{roomName}</Text>
                     <Text type="supporting" color="secondary">참여자 {participantCount}명</Text>
                 </div>
                 {headerAction}
@@ -1670,7 +1670,7 @@ export function FloatingChatMessages({
                             flexShrink: 0,
                         }}
                     >
-                        <Text type="body" weight="semibold" color="primary">채팅방 정보</Text>
+                        <Text type="body" weight="semibold" color="accent">채팅방 정보</Text>
                         <Button
                             label="닫기"
                             isIconOnly

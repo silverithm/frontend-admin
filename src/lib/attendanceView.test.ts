@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import {
-  isMissingCheckout, dayMinutes, dayStateOf, dayCounts, filterByState, matchPerson, teamOptions, stateLabel, filterLabel,
+  isMissingCheckout, dayMinutes, dayStateOf, dayCounts, filterByState, vacationFirst, matchPerson, teamOptions, stateLabel, filterLabel,
   shortWhere, groupRejected, rejectedTitle, canFillTime, attemptCountFor, monthCell, attendeeCount, memberSummary,
   personDayLines, excelFileName, buildMonthMatrix, buildDayRecordRows, buildPersonTotalRows,
   type DayRowLike, type RejectedLike, type MonthMemberLike,
@@ -49,6 +49,16 @@ test('상태 순서 — 휴가(출근 없을 때) > 퇴근 안 찍음 > 근무 �
   assert.equal(stateLabel('vacation', true, '반차'), '반차');
   assert.equal(filterLabel('none', true), '기록 없음');
   assert.equal(filterLabel('none', false), '아직');
+});
+
+test('휴무자를 맨 위로 — 하루 쉰 사람 → 휴무 있으며 출근한 사람(반차) → 나머지, 같은 무리는 서버 순서', () => {
+  const half: DayRowLike = { personId: '7', name: '문서준', vacation: '반차', checkInTime: '13:00', periods: [{ in: '13:00', out: null }] };
+  const vac2: DayRowLike = { personId: '8', name: '한지민', vacation: '연차' };
+  const rows = [done, open, half, none, vac, vac2, twoOpen];
+  assert.deepEqual(filterByState(TODAY, TODAY, rows, 'all').map((r) => r.name), ['유나연', '한지민', '문서준', '강민서', '박예린', '이수아', '권지우']);
+  assert.deepEqual(filterByState(TODAY, TODAY, rows, 'working').map((r) => r.name), ['문서준', '박예린', '권지우'], '반차 근무자도 근무 중 칸에서 위로');
+  assert.deepEqual(vacationFirst(TODAY, TODAY, [done, open]).map((r) => r.name), ['강민서', '박예린'], '휴무자가 없으면 순서 그대로');
+  assert.deepEqual(rows.map((r) => r.name)[0], '강민서', '원래 배열은 건드리지 않는다');
 });
 
 test('걸러 보기 칸 숫자 — rows에서 센다', () => {

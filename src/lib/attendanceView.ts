@@ -147,8 +147,17 @@ export function dayCounts(date: string, today: string, rows: readonly DayRowLike
 }
 
 export function filterByState<T extends DayRowLike>(date: string, today: string, rows: readonly T[], filter: DayFilter): T[] {
-  if (filter === 'all') return [...rows];
-  return rows.filter((r) => dayStateOf(date, today, r) === filter);
+  const picked = filter === 'all' ? [...rows] : rows.filter((r) => dayStateOf(date, today, r) === filter);
+  return vacationFirst(date, today, picked);
+}
+
+/**
+ * 휴무자를 맨 위로 — 2026-12-18 숲속 원장 "출퇴근 볼 때 휴무자들 위로". 하루 쉰 사람(출근 없음) → 반차 등 휴무가 있으면서
+ * 출근한 사람 → 나머지. 같은 무리 안은 서버 순서(관리자 먼저·이름순)를 그대로 둔다(안정 정렬). 앱 attendance_view.dart와 같은 규칙.
+ */
+export function vacationFirst<T extends DayRowLike>(date: string, today: string, rows: readonly T[]): T[] {
+  const rank = (r: T) => (!r.vacation ? 2 : dayStateOf(date, today, r) === 'vacation' ? 0 : 1);
+  return rows.map((r, i) => ({ r, i, k: rank(r) })).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.r);
 }
 
 /** 이름(부분 일치)·팀으로 거른다. 팀이 '' 이면 팀 전체 */

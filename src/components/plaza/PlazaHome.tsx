@@ -41,7 +41,7 @@ function WidgetHeader({ icon, title, onMore }: { icon: TablerIcon; title: string
       <HStack hAlign="between" vAlign="center">
         <HStack gap={2} vAlign="center">
           <Icon icon={icon} size="sm" color="secondary" />
-          <Text type="body" weight="bold" color="primary">{title}</Text>
+          <Text type="body" weight="bold" color="accent">{title}</Text>
         </HStack>
         {onMore && (
           <Button variant="ghost" size="sm" label="더보기" endContent={<Icon icon="chevronRight" size="xsm" />} onClick={onMore} />

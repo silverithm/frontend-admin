@@ -46,7 +46,7 @@ export function SectionHeader({
         <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
             <VStack gap={0.5}>
                 <HStack gap={2} vAlign="center">
-                    <Heading level={level} accessibilityLevel={level === 3 ? 3 : 4}>
+                    <Heading level={level} accessibilityLevel={level === 3 ? 3 : 4} color="accent">
                         {title}
                     </Heading>
                     {count !== undefined && (

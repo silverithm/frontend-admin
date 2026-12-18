@@ -612,7 +612,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
             <Icon icon={opts.icon} size="sm" color="inherit" />
           </div>
           <VStack gap={0} align="start">
-            <Text type="body" weight="bold" color="primary">{opts.title}</Text>
+            <Text type="body" weight="bold" color="accent">{opts.title}</Text>
             {opts.sub != null && <Text type="supporting" color="secondary">{opts.sub}</Text>}
           </VStack>
         </HStack>
@@ -1047,7 +1047,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                     <Icon icon={IconSpeakerphone} size="sm" color="inherit" />
                   </div>
                   <VStack gap={0} align="start">
-                    <Text type="body" weight="bold" color="primary">공지사항</Text>
+                    <Text type="body" weight="bold" color="accent">공지사항</Text>
                     <Text type="supporting" color="secondary">{notices.length + officialNotices.length}개</Text>
                   </VStack>
                 </HStack>
@@ -1152,7 +1152,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                     <Icon icon={IconFileText} size="sm" color="inherit" />
                   </div>
                   <VStack gap={0} align="start">
-                    <Text type="body" weight="bold" color="primary">전자결재</Text>
+                    <Text type="body" weight="bold" color="accent">전자결재</Text>
                     <Text type="supporting" color="secondary">대기 {approvalRequests.length}건</Text>
                   </VStack>
                 </HStack>
@@ -1222,7 +1222,7 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                       <Icon icon={IconNews} size="sm" color="inherit" />
                     </div>
                     <VStack gap={0} align="start">
-                      <Text type="body" weight="bold" color="primary">요양 소식</Text>
+                      <Text type="body" weight="bold" color="accent">요양 소식</Text>
                       <Text type="supporting" color="secondary">오늘의 업계 뉴스</Text>
                     </VStack>
                   </HStack>

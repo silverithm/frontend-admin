@@ -95,7 +95,7 @@ export function FloatingChatRoomList({
                     flexShrink: 0,
                 }}
             >
-                <Text type="body" weight="semibold" color="primary">채팅</Text>
+                <Text type="body" weight="semibold" color="accent">채팅</Text>
                 <StatusDot
                     variant={isConnected ? "success" : authExhausted ? "error" : "neutral"}
                     label={isConnected ? "실시간 연결됨" : authExhausted ? "다시 로그인 필요" : "연결 중..."}

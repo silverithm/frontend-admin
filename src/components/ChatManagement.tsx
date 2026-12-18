@@ -1851,7 +1851,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                 {/* Header */}
                 <div style={{ ...subheaderStyle, padding: 'var(--spacing-4)', display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                     <HStack gap={2} vAlign="center">
-                        <Text type="large" weight="semibold">채팅</Text>
+                        <Text type="large" weight="semibold" color="accent">채팅</Text>
                         <StatusDot
                             variant={isConnected ? "success" : authExhausted ? "error" : "neutral"}
                             label={isConnected ? "실시간 연결됨" : authExhausted ? "다시 로그인 필요" : "연결 중..."}
@@ -2129,7 +2129,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                                 size={36}
                             />
                             <div style={{ flex: 1, minWidth: 0 }}>
-                                <Text type="large" weight="semibold" maxLines={1}>
+                                <Text type="large" weight="semibold" maxLines={1} color="accent">
                                     {rooms.find(r => r.id === selectedRoom)?.name || "채팅방"}
                                 </Text>
                                 <div>
@@ -3128,7 +3128,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                 >
                     {/* Drawer Header */}
                     <div style={{ ...subheaderStyle, padding: 'var(--spacing-4)', display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                        <Text type="large" weight="semibold">채팅방 정보</Text>
+                        <Text type="large" weight="semibold" color="accent">채팅방 정보</Text>
                         <IconButton
                             label="닫기"
                             variant="ghost"

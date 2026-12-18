@@ -152,9 +152,10 @@ html {
   --color-header-text-secondary: light-dark(#E1F0EE, #b9dcd2);
   --color-header-selected: rgb(255 255 255 / 0.16);
   --color-header-hover: rgb(255 255 255 / 0.10);
-  /* 페이지 제목(PageHeader) 아래 선 — 기본 틸을 25% 섞은 선. 카드·패널 머리줄은 2026-11-12부터
-     옅은 틸 면 없이 흰 면 + --color-border 선이라(subheaderStyle.ts) 면 토큰은 없앴다. */
-  --color-subheader-border: light-dark(#C3DDDB, #1f5a4d);
+  /* 제목 아래 선 — 페이지 제목(PageHeader)·카드 머리줄(subheaderStyle.ts) 공용. 기본 틸을 45% 섞은 선(#93C4BF).
+     2026-12-18 숲속 원장 "제목에 초록색과 구분선" — 그 전 페이지 제목은 25%(#C3DDDB), 카드 머리줄은 회색 선이라
+     잘 보이지 않았다. 앱 AppTitleRule(careTealRule)과 같은 값. 면(띠)은 여전히 두지 않는다. */
+  --color-title-rule: light-dark(#93C4BF, #2a6f68);
 }
 /* 1단 머리줄(진한 기본 틸 면) 안쪽 — 글씨·아이콘은 흰색으로 물려받고, 탭·버튼은 흰 반투명 면.
    배지·긴급 표시처럼 제 색 면을 가진 것은 손대지 않는다(Text가 color를 물려받으므로 제 면의 색을 따른다).
@@ -2522,15 +2523,17 @@ html {
 }
 /* 나를 부른 호출 — 꽉 찬 틸 바탕에 흰 글씨 */
 .carev-mention[data-kind="me"] { color: var(--color-on-accent); background: var(--color-accent); }
-/* 어르신 태그 — 호박색 */
+/* 어르신 태그 — 진한 호박색(2026-12-18 "태그 시 조금 더 찐하게"): 갈색 글자 #92400E 위 꽉 찬 호박 면 #FDE68A(대비 6.6:1).
+   그 전 #B45309 위 14% 면은 본문 속에서 묻혔다. */
 .carev-mention[data-kind="elder"] {
-  color: light-dark(#b45309, #fbbf24);
-  background: light-dark(rgba(245, 158, 11, 0.14), rgba(251, 191, 36, 0.18));
+  color: light-dark(#92400e, #fde68a);
+  background: light-dark(#fde68a, rgba(251, 191, 36, 0.32));
 }
 /* inline-block — Tailwind 기본(preflight)이 svg를 block으로 만들어 칩이 아이콘 줄·빈 막대·글자 줄 세 조각으로 갈라졌다 */
 .carev-mention-icon { display: inline-block; width: 0.95em; height: 0.95em; vertical-align: -0.1em; margin-right: 2px; }
-/* 내 말풍선(틸 바탕) 위 — 종류와 상관없이 흰 글씨 + 흰 22% 바탕 */
+/* 내 말풍선(틸 바탕) 위 — 흰 글씨 + 흰 22% 바탕. 어르신 태그만은 틸 위에서도 호박 면 그대로 둬서 바로 보이게 한다 */
 .carev-mention[data-mine="true"] { color: var(--color-on-accent); background: rgba(255, 255, 255, 0.22); }
+.carev-mention[data-mine="true"][data-kind="elder"] { color: #78350f; background: #fde68a; }
 
 /* ── 채팅: 답장 인용 줄임 — 말풍선 안 3줄, 입력창 위 미리보기 2줄 ── */
 .carev-reply-clamp-3, .carev-reply-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }

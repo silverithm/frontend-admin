@@ -34,7 +34,7 @@ interface PageHeaderProps {
  * 화면만 혼자 크던 값이라 맞춰 내렸고, 16px 하나는 올렸다. 대신 제목(19)과 설명(11)의
  * 차이를 벌려, 예전처럼 13px과 11px이 붙어 뭉개지던 상태를 깬다.
  *
- * 아래 1px 선(--color-subheader-border)과 그 위 여백(spacing-3)을 갖는다.
+ * 제목은 틸(accent), 아래 1px 틸 선(--color-title-rule)과 그 위 여백(spacing-3)을 갖는다(2026-12-18).
  * 바깥 여백은 갖지 않는다 — 본문과의 간격은 감싸는 쪽의 gap이 정한다(관례: gap={4}).
  */
 export function PageHeader({
@@ -51,13 +51,13 @@ export function PageHeader({
         <div
             style={{
                 paddingBottom: 'var(--spacing-3)',
-                borderBottom: '1px solid var(--color-subheader-border)',
+                borderBottom: '1px solid var(--color-title-rule)',
             }}
         >
             <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
                 <VStack gap={0.5}>
                     <HStack gap={2} vAlign="center">
-                        <Heading level={level}>{title}</Heading>
+                        <Heading level={level} color="accent">{title}</Heading>
                         {titleBadge}
                     </HStack>
                     {description && (

@@ -434,7 +434,7 @@ export default function EmployeeCalendar({ autoOpenRequest = false, onAutoOpened
           {/* 캘린더 헤더 — 일정·관리자 근무조정 달력과 같은 문법: 'yyyy년 M월' · ‹ › · 오늘, 동작은 오른쪽 끝 */}
           <div style={{ ...subheaderStyle, padding: 'var(--spacing-4) var(--spacing-5)' }}>
             <div className="carev-dash-cal-head">
-              <Text type="large" as="h2" weight="bold" color="primary">
+              <Text type="large" as="h2" weight="bold" color="accent">
                 {format(currentDate, 'yyyy년 M월', { locale: ko })}
               </Text>
               <HStack gap={1} vAlign="center">
