@@ -1556,7 +1556,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                 <HStack gap={3} vAlign="start">
                   <Icon icon="error" color="error" size="lg" />
                   <Text type="body" color="secondary">
-                    <Text as="span" weight="bold" color="primary">{selectedUser.name}</Text>님을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.
+                    <Text as="span" weight="bold" color="primary">{selectedUser.name}</Text>님을 삭제하시겠습니까? 케어 정보와 <Text as="span" weight="bold" color="primary">과거 출석 기록도 함께 지워지며</Text>, 이 작업은 되돌릴 수 없습니다.
                   </Text>
                 </HStack>
               </LayoutContent>
