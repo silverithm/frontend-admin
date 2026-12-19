@@ -17,7 +17,7 @@ import {
   getBreakSettings, saveBreakSettings, getAttendanceExclusions, setAttendanceExcluded,
   type BreakSettings, type BreakRule, type AttendanceExclusion,
 } from '@/lib/apiService';
-import { sameBreak, breakRuleText, breakDraftProblem } from '@/lib/attendanceBreak';
+import { sameBreak, breakDraftProblem, hoursText, hoursToMin } from '@/lib/attendanceBreak';
 
 interface Props {
   onNotification: (message: string, type: 'success' | 'error' | 'info') => void;
@@ -73,6 +73,7 @@ function BreakSettingsCard({ onNotification }: Props) {
           </VStack>
           <Badge variant={draft.on ? 'green' : 'neutral'} label={draft.on ? '켜짐' : '꺼짐'} />
         </HStack>
+        <Text type="supporting" color="secondary">켜거나 기준을 바꾸면 지난 날짜(마감한 날 포함) 근무 시간도 새 기준으로 다시 계산돼 보여요.</Text>
         <Switch
           label="휴게시간 자동 빼기"
           description="꺼 두면 지금처럼 머문 시간 그대로예요"
@@ -85,14 +86,13 @@ function BreakSettingsCard({ onNotification }: Props) {
             <div key={i} className={styles.breakRow}>
               <span>근무가</span>
               <div className={styles.breakNum}>
-                <TextInput label={`기준 ${i + 1} 근무 분`} isLabelHidden value={String(r.afterMin)} onChange={(v) => setRule(i, { afterMin: num(v) })} />
+                <TextInput label={`기준 ${i + 1} 근무 시간`} isLabelHidden value={hoursText(r.afterMin)} onChange={(v) => setRule(i, { afterMin: hoursToMin(v, r.afterMin) })} />
               </div>
-              <span>분 이상이면</span>
+              <span>시간 이상이면</span>
               <div className={styles.breakNum}>
                 <TextInput label={`기준 ${i + 1} 휴게 분`} isLabelHidden value={String(r.deductMin)} onChange={(v) => setRule(i, { deductMin: num(v) })} />
               </div>
               <span>분 빼기</span>
-              <Text type="supporting" color="secondary">({breakRuleText(r)})</Text>
               {draft.rules.length > 1 && (
                 <Button label={`기준 ${i + 1} 지우기`} variant="ghost" size="sm" onClick={() => setDraft((d) => d && { ...d, rules: d.rules.filter((_, k) => k !== i) })} />
               )}

@@ -25,3 +25,18 @@ export function breakDraftProblem(rules: readonly BreakRuleLike[]): string | nul
   }
   return null;
 }
+
+/** 분 → 입력 칸 글자("4", "4.5") */
+export function hoursText(min: number): string {
+  const h = min / 60;
+  return Number.isInteger(h) ? String(h) : String(Math.round(h * 10) / 10);
+}
+
+/** 입력 글자(시간) → 분. 0.5시간 간격으로 맞추고, 숫자가 아니면 이전 값 */
+export function hoursToMin(text: string, prev: number): number {
+  const t = text.replace(/[^0-9.]/g, '');
+  if (t === '' || t === '.') return 0;
+  const h = Number(t);
+  if (!Number.isFinite(h)) return prev;
+  return Math.round(h * 2) * 30;
+}

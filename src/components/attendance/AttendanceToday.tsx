@@ -188,9 +188,9 @@ export function AttendanceToday({ onNotification }: Props) {
   );
   const closeCell = (r: AttendanceDailyRow) => (
     <label className={`${styles.closeBox} ${r.closed ? styles.closeBoxOn : ''}`} title={closeTitle(r)}>
-      <input type="checkbox" className={styles.closeInput} checked={!!r.closed} onChange={() => void toggleClosed(r)} aria-label={`${r.name} 마감`} />
+      <input type="checkbox" className={styles.closeInput} checked={!!r.closed} onChange={() => void toggleClosed(r)} aria-label={r.closed ? `${r.name} 마감 풀기` : `${r.name} 마감 표시`} />
       <span className={styles.closeMark} aria-hidden="true">{r.closed && <FiCheck size={14} />}</span>
-      <span className={styles.closeText}>{r.closed ? '마감' : '마감 전'}</span>
+      {r.closed && <span className={styles.closeText}>마감</span>}
     </label>
   );
   const noteCell = (r: AttendanceDailyRow) => {
