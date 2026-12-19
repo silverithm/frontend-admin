@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import {
-  isMissingCheckout, dayMinutes, dayStateOf, dayCounts, filterByState, vacationFirst, matchPerson, teamOptions, stateLabel, filterLabel,
+  isMissingCheckout, dayMinutes, dayStateOf, dayCounts, filterByState, vacationFirst, sortRows, parseDaySort, matchPerson, teamOptions, stateLabel, filterLabel,
   shortWhere, groupRejected, rejectedTitle, canFillTime, attemptCountFor, monthCell, attendeeCount, memberSummary,
   personDayLines, excelFileName, buildMonthMatrix, buildDayRecordRows, buildPersonTotalRows,
   type DayRowLike, type RejectedLike, type MonthMemberLike,
@@ -290,4 +290,16 @@ test('시도 횟수 — rows에 personId가 없어도 이름으로 맞춘다', (
   const g = groupRejected([attempt({ personId: '4' })]);
   assert.equal(attemptCountFor({ name: '이수아' }, g), 1);
   assert.equal(attemptCountFor({ name: '이수아', personId: '9' }, g), 0);
+});
+
+test('정렬 고르기 — 이름순·출근 시각순·휴무자 먼저, 모르는 값은 기본', () => {
+  const mk = (name: string, checkInTime: string | null, vacation?: string) => ({ name, checkInTime, checkOutTime: null, vacation: vacation ?? null });
+  const rows = [mk('최하나', '09:10'), mk('가나다', null, '연차'), mk('박둘', '08:30'), mk('이셋', null)];
+  assert.deepEqual(sortRows(TODAY, TODAY, rows, 'name').map((r) => r.name), ['가나다', '박둘', '이셋', '최하나']);
+  assert.deepEqual(sortRows(TODAY, TODAY, rows, 'time').map((r) => r.name), ['박둘', '최하나', '가나다', '이셋'], '출근 없는 사람은 맨 아래, 그 안은 이름순');
+  assert.deepEqual(sortRows(TODAY, TODAY, rows, 'vacation').map((r) => r.name), ['가나다', '최하나', '박둘', '이셋'], '휴무자만 위로, 나머지는 서버 순서');
+  assert.equal(parseDaySort('name'), 'name');
+  assert.equal(parseDaySort('time'), 'time');
+  assert.equal(parseDaySort('엉뚱'), 'vacation');
+  assert.equal(parseDaySort(null), 'vacation');
 });

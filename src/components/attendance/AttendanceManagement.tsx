@@ -9,10 +9,11 @@ import PageHeader from '@/components/PageHeader';
 import { AttendanceToday } from '@/components/attendance/AttendanceToday';
 import { AttendanceMonthly } from '@/components/attendance/AttendanceMonthly';
 import { AttendanceSiteSettings } from '@/components/attendance/AttendanceSiteSettings';
+import { AttendanceRulesSettings } from '@/components/attendance/AttendanceRulesSettings';
 import { AttendanceHomeSettings } from '@/components/attendance/AttendanceHomeSettings';
 import { AttendanceHomeLocations } from '@/components/attendance/AttendanceHomeLocations';
 
-type View = 'today' | 'monthly' | 'site' | 'homes';
+type View = 'today' | 'monthly' | 'site' | 'rules' | 'homes';
 
 interface Props {
   orgName?: string | null;
@@ -33,11 +34,13 @@ export function AttendanceManagement({ orgName, onNotification }: Props) {
         <SegmentedControlItem value="today" label="하루 현황" />
         <SegmentedControlItem value="monthly" label="월별 기록" />
         <SegmentedControlItem value="site" label="QR·위치 설정" />
+        <SegmentedControlItem value="rules" label="근무 설정" />
         <SegmentedControlItem value="homes" label="어르신 댁" />
       </SegmentedControl>
       {view === 'today' && <AttendanceToday onNotification={onNotification} />}
       {view === 'monthly' && <AttendanceMonthly orgName={orgName} onNotification={onNotification} />}
       {view === 'site' && <AttendanceSiteSettings orgName={orgName} onNotification={onNotification} />}
+      {view === 'rules' && <AttendanceRulesSettings onNotification={onNotification} />}
       {view === 'homes' && (
         <VStack gap={4}>
           <AttendanceHomeSettings onNotification={onNotification} />

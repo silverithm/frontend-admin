@@ -146,9 +146,42 @@ export function dayCounts(date: string, today: string, rows: readonly DayRowLike
   return c;
 }
 
-export function filterByState<T extends DayRowLike>(date: string, today: string, rows: readonly T[], filter: DayFilter): T[] {
+/** 줄 정렬 — 휴무자 먼저(기본) · 이름순 · 출근 시각순 (2026-12-19 '보고 싶은 대로 정렬') */
+export type DaySort = 'vacation' | 'name' | 'time';
+export const DAY_SORTS: { value: DaySort; label: string }[] = [
+  { value: 'vacation', label: '휴무자 먼저' },
+  { value: 'name', label: '이름순' },
+  { value: 'time', label: '출근 시각순' },
+];
+export const DEFAULT_DAY_SORT: DaySort = 'vacation';
+export const DAY_SORT_KEY = 'attend-day-sort';
+
+export function parseDaySort(v: string | null | undefined): DaySort {
+  return v === 'name' || v === 'time' || v === 'vacation' ? v : DEFAULT_DAY_SORT;
+}
+
+export function filterByState<T extends DayRowLike>(date: string, today: string, rows: readonly T[], filter: DayFilter, sort: DaySort = DEFAULT_DAY_SORT): T[] {
   const picked = filter === 'all' ? [...rows] : rows.filter((r) => dayStateOf(date, today, r) === filter);
-  return vacationFirst(date, today, picked);
+  return sortRows(date, today, picked, sort);
+}
+
+/** 이름순은 가나다, 출근 시각순은 먼저 찍은 사람부터(출근 없는 사람은 맨 아래, 그 안은 이름순) */
+export function sortRows<T extends DayRowLike & { name?: string }>(date: string, today: string, rows: readonly T[], sort: DaySort): T[] {
+  if (sort === 'vacation') return vacationFirst(date, today, rows);
+  const nm = (r: T) => r.name ?? '';
+  const byName = (a: T, b: T) => nm(a).localeCompare(nm(b), 'ko');
+  if (sort === 'name') return [...rows].sort(byName);
+  const firstIn = (r: T) => {
+    const t = toHm(r.periods && r.periods.length > 0 ? r.periods[0].in : r.checkInTime);
+    return t || '';
+  };
+  return [...rows].sort((a, b) => {
+    const ta = firstIn(a); const tb = firstIn(b);
+    if (!ta && !tb) return byName(a, b);
+    if (!ta) return 1;
+    if (!tb) return -1;
+    return ta.localeCompare(tb) || byName(a, b);
+  });
 }
 
 /**
