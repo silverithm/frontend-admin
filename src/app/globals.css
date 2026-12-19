@@ -2187,9 +2187,9 @@ html {
 }
 
 /* 레일: 직원 섹션은 내용 높이만, 남는 높이는 업무진행도가 차지한다(R4-17) */
-.carev-chat-rail-group-people:not(.carev-chat-rail-group-closed) { flex: 0 1 auto; max-height: 50%; }
+.carev-chat-rail-group-people:not(.carev-chat-rail-group-closed) { flex: 1 1 0; }  /* 상태표시바는 직원 목록만이라 남는 높이를 다 쓴다(예전 직원·업무 반반의 50% 상한 제거) */
 .carev-chat-rail-group-tasks:not(.carev-chat-rail-group-closed) { flex: 1 1 0; }
-.carev-chat-rail-group-people .carev-chat-rail-section { flex: 0 1 auto; }
+.carev-chat-rail-group-people .carev-chat-rail-section { flex: 1 1 0; }
 
 /* 채팅 파일 카드 — 카드 전체가 누를 자리, 밑줄 없음 */
 .carev-chat-filecard {

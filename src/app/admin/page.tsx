@@ -1479,7 +1479,7 @@ export default function AdminPage() {
 
                 {/* 사이드바 하단 */}
                 {/* 아래 묶음은 초록 면 + 흰 글자(2026-12-19 숲속 원장). 글자·아이콘 색은 globals.css .carev-sidebar-foot 이 맞춘다 */}
-                <div className="carev-sidebar-foot" style={{ background: 'var(--color-sidebar-foot-background)', padding: "var(--spacing-3) 0", display: "flex", flexDirection: "column", gap: 'var(--spacing-1)', flexShrink: 0 }}>
+                <div className="carev-sidebar-foot" style={{ background: 'var(--color-sidebar-foot-background)', padding: "var(--spacing-2) 0", display: "flex", flexDirection: "column", gap: 'var(--spacing-0-5)', flexShrink: 0 }}>
                     <ExternalLinksNav />
                     <div style={{ padding: "0 var(--spacing-3)" }}><SubscriptionStatus /></div>
                     <span data-tour="sidebar-help"><Button label="사용법 보기" variant="ghost" size="sm" onClick={() => setShowTour(true)} icon={<Icon icon={IconHelp} size="sm" color="secondary" />} style={{ width: "100%", justifyContent: "flex-start" }} /></span>
