@@ -189,7 +189,8 @@ export function AttendanceToday({ onNotification }: Props) {
       <div className={styles.nameLine}>
         <span className={styles.nameMain}>{r.name}</span>
         {r.admin && <Badge variant="neutral" label="관리자" />}
-        {r.vacation && <Badge variant="blue" label={r.vacation} />}
+        {/* 휴무만 있는 날은 오른쪽 상태 칸이 이미 '연차'라 이름 옆엔 안 붙인다 — 반차 날 근무했을 때만 */}
+        {r.vacation && dayStateOf(date, today, r) !== 'vacation' && <Badge variant="blue" label={r.vacation} />}
       </div>
       <div className={styles.sub}>{[r.position, ...(r.teams && r.teams.length ? r.teams : [r.team])].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</div>
     </div>
