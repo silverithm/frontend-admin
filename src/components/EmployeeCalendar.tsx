@@ -4,7 +4,7 @@ import MemberAvatar from '@/components/MemberAvatar';
 import { useState, useEffect, useMemo, CSSProperties } from 'react';
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, isToday } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { subheaderStyle } from '@/components/subheaderStyle';
+import { subheaderStyle, subheaderClass } from '@/components/subheaderStyle';
 import { motion } from 'framer-motion';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { Button } from '@astryxdesign/core/Button';
@@ -432,7 +432,7 @@ export default function EmployeeCalendar({ autoOpenRequest = false, onAutoOpened
         {/* 캘린더 카드 */}
         <div style={CARD_STYLE}>
           {/* 캘린더 헤더 — 일정·관리자 근무조정 달력과 같은 문법: 'yyyy년 M월' · ‹ › · 오늘, 동작은 오른쪽 끝 */}
-          <div style={{ ...subheaderStyle, padding: 'var(--spacing-4) var(--spacing-5)' }}>
+          <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-4) var(--spacing-5)' }}>
             <div className="carev-dash-cal-head">
               <Text type="large" as="h2" weight="bold" color="accent">
                 {format(currentDate, 'yyyy년 M월', { locale: ko })}

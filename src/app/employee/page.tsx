@@ -304,12 +304,12 @@ export default function EmployeePage() {
           </nav>
 
           {/* 사이드바 하단 */}
-          <div style={{ borderTop: '1px solid var(--color-border)', padding: 'var(--spacing-3) 0', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-1)', flexShrink: 0 }}>
+          <div className="carev-sidebar-foot" style={{ background: 'var(--color-sidebar-foot-background)', padding: 'var(--spacing-3) 0', display: 'flex', flexDirection: 'column', gap: 'var(--spacing-1)', flexShrink: 0 }}>
             <ExternalLinksNav />
             <div style={{ padding: 'var(--spacing-2) var(--spacing-3)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-2)' }}>
                 {/* 내 사진(2026-11-18) — 예전엔 사람 모양 아이콘. 사진이 없으면 이름 첫 글자 */}
-                <MemberAvatar name={userName || '직원'} id={myMemberId} size={32} />
+                <span style={{ display: 'flex', flexShrink: 0, borderRadius: 'var(--radius-full)', background: 'var(--color-background-card)' }}><MemberAvatar name={userName || '직원'} id={myMemberId} size={32} /></span>
                 <div style={{ minWidth: 0 }}>
                   <Text as="p" type="supporting" weight="medium" color="primary" maxLines={1}>{userName}</Text>
                   <Text as="p" type="supporting" color="secondary">직원</Text>
@@ -609,7 +609,6 @@ export default function EmployeePage() {
               사이드바 채팅 배지와 채팅 탭 안의 '다른 방' 새 메시지 알림에 계속 필요하다.
               다른 탭의 새 메시지는 오른쪽 아래 말풍선(FloatingChat)이 직접 알린다. */}
           <ChatRail
-            chatDock={activeMainTab === 'dashboard'}
             hidden={activeMainTab === 'chat'}
             currentRoomId={activeMainTab === 'chat' ? activeChatRoomId : null}
             onUnreadChange={setChatUnread}
@@ -619,7 +618,7 @@ export default function EmployeePage() {
           </div>
 
           {/* 대화는 오른쪽 아래 말풍선에서 — 채팅 탭에서는 화면 안에 같은 대화가 있어 띄우지 않는다 */}
-          {activeMainTab !== 'chat' && <FloatingChat dockable={activeMainTab === 'dashboard'} />}
+          {activeMainTab !== 'chat' && <FloatingChat />}
 
           {/* 확인할 때까지 떠 있는 알림 — 오른쪽 위 */}
           <NotificationPopups targets={EMPLOYEE_NOTIFICATION_TARGETS} onOpen={openFromNotification} />

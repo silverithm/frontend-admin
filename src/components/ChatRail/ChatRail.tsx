@@ -12,7 +12,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 
-import { FiUsers, FiChevronDown, FiChevronRight, FiChevronsLeft, FiChevronsRight } from "react-icons/fi";
+import { FiUsers, FiChevronsLeft, FiChevronsRight } from "react-icons/fi";
 
 import MemberItem from "@/components/MemberItem";
 import { type ChatRoomAvatarPerson } from "@/components/chat/ChatRoomAvatarStack";
@@ -26,13 +26,10 @@ import { CHAT_ROOM_PIN_EVENT, keepLocalPins, setRoomPinned, sortRoomsPinnedFirst
 import { createChatClient } from "@/lib/chatSocket";
 import { useOrgPresenceStore, sortMembersByPresence } from "@/lib/orgPresenceStore";
 import { useVisiblePolling } from "@/lib/useVisiblePolling";
-import { setChatDockSlot, clearChatDockSlot, useDockWide } from "@/lib/chatDock";
 import { duration } from "@/theme/motion";
 import "@/styles/chatdock.css";
 
 const RAIL_WIDTH = 264;
-/** 대시보드에서 채팅을 품은 패널 폭 — 대화 말풍선이 읽힐 만큼. chatdock.css와 같은 값 */
-const DOCK_WIDTH = 320;
 /** 접힌 패널(펼치기 막대) 폭 — globals.css .carev-chat-rail-strip과 같은 값 */
 const STRIP_WIDTH = 44;
 
@@ -57,6 +54,7 @@ interface ChatRailProps {
     /** 전체 안 읽은 메시지 수를 셸에 알린다 — 사이드바 채팅 탭 배지가 이 값을 쓴다 */
     onUnreadChange?: (total: number) => void;
     /**
+     * (채팅 탭: 그 화면 안에 같은 직원 목록(직원 탭)이 있고 1:1 말풍선이 없어 패널을 그리지 않는다)
      * 화면엔 그리지 않되(다른 탭 위에 겹치지 않게) 폴링은 계속 돈다 — 채팅 탭 안에서도
      * '지금 보는 방이 아닌 다른 방'의 새 메시지 토스트를 띄우려면 언마운트하면 안 된다.
      */
@@ -65,17 +63,11 @@ interface ChatRailProps {
     currentRoomId?: number | null;
     /** 어떤 방이든 안읽음 수가 늘면(내가 보고 있는 방 제외) 호출한다 — 셸이 토스트를 띄운다 */
     onNewMessage?: (room: RailRoom) => void;
-    /**
-     * 대시보드(2026-12-01 숲속 그림) — 패널이 직원·업무 대신 채팅을 품는다.
-     * 패널은 자리만 내놓고, 셸의 FloatingChat이 그 자리에 붙어 그린다 ([[chatDock]]).
-     * 업무진행도는 대시보드 본문 칸으로 옮겨 갔다.
-     */
-    chatDock?: boolean;
 }
 
-type RailState = { isOpen: boolean; showPeople: boolean; showTasks: boolean };
+type RailState = { isOpen: boolean };
 
-const DEFAULT_STATE: RailState = { isOpen: true, showPeople: true, showTasks: true };
+const DEFAULT_STATE: RailState = { isOpen: true };
 
 function readStoredState(): RailState {
     if (typeof window === "undefined") return DEFAULT_STATE;
@@ -89,21 +81,22 @@ function readStoredState(): RailState {
 }
 
 /**
- * 셸 우측 상시 패널 — 위는 직원(접속 상태), 아래는 업무진행도.
+ * 셸 우측 상시 패널 '상태표시바' — 모든 관리자·직원 화면에서 같은 모양: 직원 접속 상태 목록(접속 중 / 오프라인).
  *
- * 원장 그림(2026-10-22): 대화방 목록 자리에 '업무진행도'가 들어가고, 대화는 예전처럼 오른쪽 아래
- * 말풍선(FloatingChat)에서 연다. 직원을 누르면 그 말풍선 창에서 1:1 대화가 열린다.
- * 패널을 접으면 업무진행도까지 함께 접히고, 오른쪽 끝에 펼치기 막대만 남는다.
+ * 2026-12-19 숲속 원장 "사이드바는 상태표시바로 이름 통일하고, 눌렀을 때 직원들만 뜨게 — 전부 다 통일".
+ * 그전에는 대시보드는 채팅(대화/직원), 그 밖의 탭은 '직원 · 업무'(직원 + 업무진행도 반반), 채팅 탭은 패널 없음으로
+ * 화면마다 달랐다. 업무진행도는 대시보드 본문 칸으로 이미 옮겨 갔다.
+ * 대화는 오른쪽 아래 말풍선(FloatingChat)에서 연다. 직원을 누르면 그 말풍선 창에서 1:1 대화가 열린다.
+ * 패널을 접으면 오른쪽 끝에 펼치기 막대만 남는다.
  *
  * 대화방 목록을 그리지 않아도 안 읽은 수 폴링은 여기서 계속 돈다 — 사이드바 채팅 탭 배지와
  * 채팅 탭 안의 '다른 방' 새 메시지 알림이 이 값을 쓴다.
  */
-export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage, chatDock }: ChatRailProps) {
+export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }: ChatRailProps) {
     const [state, setState] = useState<RailState>(DEFAULT_STATE);
     const [hydrated, setHydrated] = useState(false);
 
     const [rooms, setRooms] = useState<RailRoom[]>([]);
-    const [myTaskCount, setMyTaskCount] = useState(0);
     /** 알림 팝업의 '열기'로 열어 달라는 업무 — 패널을 편 뒤 업무 칸이 받아서 연다 */
     const [pendingTaskId, setPendingTaskId] = useState<number | null>(null);
 
@@ -265,49 +258,28 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage, 
 
     // 알림의 '열기'로 업무를 열 때 — 패널·업무 칸이 접혀 있으면 펴고, 편 뒤의 업무 칸에 번호를 넘긴다.
     // 신호를 업무 칸이 직접 받으면, 접힌 상태에서는 받은 칸이 펼치면서 사라져 창이 안 열린다.
-    // 채팅을 품은 패널(대시보드)에는 업무 칸이 없다 — 펴지 않고 창만 띄운다
-    const isDockModeRef = useRef(false);
+    // 상태표시바에는 업무 칸이 없다(업무진행도는 대시보드 본문 칸) — 패널은 그대로 두고 업무 창만 띄운다
     useEffect(() => {
         const onOpen = (event: Event) => {
             const taskId = (event as CustomEvent<{ taskId: number | null }>).detail?.taskId ?? null;
-            if (!isDockModeRef.current) update({ isOpen: true, showTasks: true });
             setPendingTaskId(taskId);
         };
         window.addEventListener(OPEN_WORK_TASK_EVENT, onOpen);
         return () => window.removeEventListener(OPEN_WORK_TASK_EVENT, onOpen);
-    }, [update]);
+    }, []);
     const clearPendingTask = useCallback(() => setPendingTaskId(null), []);
 
     // 말풍선 채팅이 패널을 덮지 않고 그 왼쪽 옆에 서도록, 패널이 지금 차지한 폭을 알려 준다
     // (원장 그림 2026-10-22). 좁은 화면에서는 패널이 숨으므로 CSS가 0으로 본다.
     const railIsOpen = hydrated ? state.isOpen : DEFAULT_STATE.isOpen;
-    // 대시보드인데 채팅 칸을 붙일 폭(1440)이 안 되면 패널을 아예 그리지 않는다 — 직원·업무 패널을 두면
-    // 본문의 업무진행도와 겹치고, 채팅 칸을 두면 본문 세 칸이 눌린다. 채팅은 말풍선이 맡는다.
-    const isDockWide = useDockWide();
-    const hiddenHere = !!hidden || (!!chatDock && !isDockWide);
+    // 상태표시바는 모든 화면에서 같다 — 채팅 탭에서도 그린다(hidden 은 호출하는 쪽이 필요할 때만 준다)
+    const hiddenHere = !!hidden;
     const railShown = !!companyId && !!userId && !!userName && !hiddenHere;
-    // 채팅을 품는 것은 패널이 실제로 보이는 폭에서만 — 좁으면 패널이 숨으므로 말풍선이 그대로 맡는다
-    const dockMode = !!chatDock && railShown;
-    isDockModeRef.current = dockMode;
     useEffect(() => {
-        const openWidth = dockMode ? DOCK_WIDTH : RAIL_WIDTH;
-        const offset = railShown ? (railIsOpen ? openWidth : STRIP_WIDTH) : 0;
+        const offset = railShown ? (railIsOpen ? RAIL_WIDTH : STRIP_WIDTH) : 0;
         document.documentElement.style.setProperty("--carev-rail-offset", `${offset}px`);
-    }, [railShown, railIsOpen, dockMode]);
+    }, [railShown, railIsOpen]);
 
-    // 채팅 자리 — 붙어 있는 동안 FloatingChat이 이 안에 그린다. 머리줄의 '패널 접기'가 이 패널을 접는다.
-    const collapseRail = useCallback(() => update({ isOpen: false }), [update]);
-    const dockSlotRef = useRef<HTMLDivElement | null>(null);
-    const dockSlotCallback = useCallback((el: HTMLDivElement | null) => {
-        if (el) {
-            dockSlotRef.current = el;
-            setChatDockSlot(el, collapseRail);
-        } else {
-            clearChatDockSlot(dockSlotRef.current);
-            dockSlotRef.current = null;
-        }
-    }, [collapseRail]);
-    const totalUnread = useMemo(() => rooms.reduce((sum, r) => sum + (r.unreadCount || 0), 0), [rooms]);
     useEffect(() => () => {
         document.documentElement.style.setProperty("--carev-rail-offset", "0px");
     }, []);
@@ -346,34 +318,15 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage, 
         />
     );
 
-    const peopleGroupClass = `carev-chat-rail-group carev-chat-rail-group-people${state.showPeople ? "" : " carev-chat-rail-group-closed"}`;
-    const tasksGroupClass = `carev-chat-rail-group carev-chat-rail-group-tasks${state.showTasks ? "" : " carev-chat-rail-group-closed"}`;
-
     return (
         <>
-            {/* 패널은 오른쪽에서 밀려 들어오고, 접으면 오른쪽 끝의 펼치기 막대로 줄어든다.
-                업무진행도는 접힌 패널 안에 있으므로 함께 접힌다. 막대를 다시 누르면 펼친다. */}
+            {/* 패널은 오른쪽에서 밀려 들어오고, 접으면 오른쪽 끝의 펼치기 막대로 줄어든다. */}
             <AnimatePresence initial={false}>
-                {/* 탭을 옮겨 채팅(대시보드) ↔ 직원·업무로 바뀔 때는 같은 패널이 폭만 바꾼다 — key를 같게 둬
-                    빠지고 들어오는 효과가 겹치지 않게 한다 */}
-                {isOpen && dockMode ? (
-                    <motion.aside
-                        key="rail"
-                        className="carev-chat-rail carev-chat-rail--chat"
-                        aria-label="채팅"
-                        initial={{ width: 0, opacity: 0 }}
-                        animate={{ width: DOCK_WIDTH, opacity: 1 }}
-                        exit={{ width: 0, opacity: 0 }}
-                        transition={{ duration: duration.fast, ease: "easeOut" }}
-                    >
-                        {/* 머리줄('채팅'·연결 점·접기)부터 입력칸까지 FloatingChat이 이 자리에 그린다 */}
-                        <div ref={dockSlotCallback} className="carev-chat-dock-slot" />
-                    </motion.aside>
-                ) : isOpen ? (
+                {isOpen ? (
                     <motion.aside
                         key="rail"
                         className="carev-chat-rail"
-                        aria-label="직원·업무진행도"
+                        aria-label="상태표시바"
                         initial={{ width: 0, opacity: 0 }}
                         animate={{ width: RAIL_WIDTH, opacity: 1 }}
                         exit={{ width: 0, opacity: 0 }}
@@ -381,9 +334,9 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage, 
                     >
                         <div className="carev-chat-rail-inner">
                             <div className="carev-chat-rail-head">
-                                <Text type="label" weight="semibold">직원 · 업무</Text>
+                                <Text type="label" weight="semibold">상태표시바</Text>
                                 <IconButton
-                                    label="패널 접기"
+                                    label="상태표시바 접기"
                                     tooltip="접기"
                                     variant="ghost"
                                     size="sm"
@@ -392,78 +345,62 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage, 
                                 />
                             </div>
 
-                            {/* 직원과 업무진행도가 높이를 반씩 나눠 갖고 각자 안에서 스크롤한다 */}
                             <div className="carev-chat-rail-groups">
-                                <div className={peopleGroupClass}>
-                                    <SectionHeader
-                                        label="직원"
-                                        count={membersStatus === "loaded" ? `${onlineCount}/${sortedMembers.length}` : undefined}
-                                        isOpen={state.showPeople}
-                                        onToggle={() => update({ showPeople: !state.showPeople })}
-                                    />
-                                    {state.showPeople && (
-                                        <div className="carev-chat-rail-section">
-                                            <MemberItem
-                                                name={userName}
-                                                suffix="나"
-                                                imageUrl={myProfileImageUrl}
-                                                presence="online"
-                                                density="compact"
-                                            />
-                                            {membersStatus === "loading" || membersStatus === "idle" ? (
-                                                <Loading size="inline" height={72} label="직원을 불러오는 중..." />
-                                            ) : membersStatus === "error" ? (
-                                                <div className="carev-chat-rail-notice">
-                                                    <Banner
-                                                        status="error"
-                                                        title="직원 목록을 불러오지 못했습니다"
-                                                        endContent={
-                                                            <Button
-                                                                label="다시 시도"
-                                                                variant="secondary"
-                                                                size="sm"
-                                                                onClick={() => companyId && loadOrgPresence(companyId, { force: true })}
-                                                            />
-                                                        }
-                                                    />
-                                                </div>
-                                            ) : sortedMembers.length === 0 ? (
-                                                <div className="carev-chat-rail-empty">
-                                                    <EmptyState
-                                                        isCompact
-                                                        icon={<Icon icon={FiUsers} size="lg" color="tertiary" />}
-                                                        title="등록된 직원이 없습니다"
-                                                    />
-                                                </div>
-                                            ) : (
-                                                sortedMembers.map(member => (
-                                                    <MemberItem
-                                                        key={member.id}
-                                                        name={member.name}
-                                                        role={member.position}
-                                                        imageUrl={member.profileImageUrl}
-                                                        presence={onlineUserIds.has(member.id) ? "online" : "offline"}
-                                                        density="compact"
-                                                        // 대화는 오른쪽 아래 말풍선 창에서 열린다 — 패널은 업무를 보여 주는 자리다
-                                                        onClick={() => requestDirectChat(member)}
-                                                    />
-                                                ))
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className={tasksGroupClass}>
-                                    <WorkTaskSection
-                                        meId={userId}
-                                        members={orgMembers}
-                                        isOpen={state.showTasks}
-                                        onToggle={() => update({ showTasks: !state.showTasks })}
-                                        openTaskId={pendingTaskId}
-                                        onOpenedTask={clearPendingTask}
-                                        onMyCountChange={setMyTaskCount}
-                                        hasDividerAbove
-                                    />
+                                <div className="carev-chat-rail-group carev-chat-rail-group-people">
+                                    <div className="carev-chat-rail-sechead carev-chat-rail-sechead-static">
+                                        <Text type="label" weight="semibold">직원</Text>
+                                        {membersStatus === "loaded" && (
+                                            <Text type="supporting" color="secondary">접속 중 {onlineCount} · 전체 {sortedMembers.length}</Text>
+                                        )}
+                                    </div>
+                                    <div className="carev-chat-rail-section">
+                                        <MemberItem
+                                            name={userName}
+                                            suffix="나"
+                                            imageUrl={myProfileImageUrl}
+                                            presence="online"
+                                            density="compact"
+                                        />
+                                        {membersStatus === "loading" || membersStatus === "idle" ? (
+                                            <Loading size="inline" height={72} label="직원을 불러오는 중..." />
+                                        ) : membersStatus === "error" ? (
+                                            <div className="carev-chat-rail-notice">
+                                                <Banner
+                                                    status="error"
+                                                    title="직원 목록을 불러오지 못했습니다"
+                                                    endContent={
+                                                        <Button
+                                                            label="다시 시도"
+                                                            variant="secondary"
+                                                            size="sm"
+                                                            onClick={() => companyId && loadOrgPresence(companyId, { force: true })}
+                                                        />
+                                                    }
+                                                />
+                                            </div>
+                                        ) : sortedMembers.length === 0 ? (
+                                            <div className="carev-chat-rail-empty">
+                                                <EmptyState
+                                                    isCompact
+                                                    icon={<Icon icon={FiUsers} size="lg" color="tertiary" />}
+                                                    title="등록된 직원이 없습니다"
+                                                />
+                                            </div>
+                                        ) : (
+                                            sortedMembers.map(member => (
+                                                <MemberItem
+                                                    key={member.id}
+                                                    name={member.name}
+                                                    role={member.position}
+                                                    imageUrl={member.profileImageUrl}
+                                                    presence={onlineUserIds.has(member.id) ? "online" : "offline"}
+                                                    density="compact"
+                                                    // 누르면 오른쪽 아래 말풍선 창에서 1:1 대화가 열린다(requestDirectChat)
+                                                    onClick={() => requestDirectChat(member)}
+                                                />
+                                            ))
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -486,67 +423,20 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage, 
                             icon={<Icon icon={FiChevronsLeft} size="sm" />}
                             onClick={() => update({ isOpen: true })}
                         />
-                        {/* 원장 요청(2026-10-22): 접었을 때 이름은 '상태표시바'. 대시보드에서는 채팅을 품으므로 '채팅' */}
                         <button type="button" className="carev-chat-rail-strip-label" onClick={() => update({ isOpen: true })}>
-                            {dockMode ? "채팅" : "상태표시바"}
+                            상태표시바
                         </button>
-                        {dockMode ? (
-                            totalUnread > 0 && (
-                                <span className="carev-chat-rail-strip-badge">
-                                    <Badge variant="error" label={totalUnread > 99 ? "99+" : totalUnread} />
-                                </span>
-                            )
-                        ) : myTaskCount > 0 && (
+                        {onlineCount > 0 && (
                             <span className="carev-chat-rail-strip-badge">
-                                <Badge variant="neutral" label={myTaskCount > 99 ? "99+" : myTaskCount} />
+                                <Badge variant="neutral" label={onlineCount > 99 ? "99+" : onlineCount} />
                             </span>
                         )}
                     </motion.aside>
                 )}
             </AnimatePresence>
 
-            {dockMode && taskDialogOnly}
-
-            {/* 접혀 있는 동안에도 막대의 '내 업무' 배지가 맞으려면 목록은 계속 받아야 한다 — 화면 밖에서 조용히 */}
-            {!isOpen && !dockMode && (
-                <div hidden>
-                    <WorkTaskSection
-                        meId={userId}
-                        members={orgMembers}
-                        isOpen={false}
-                        onToggle={() => {}}
-                        openTaskId={null}
-                        onOpenedTask={clearPendingTask}
-                        onMyCountChange={setMyTaskCount}
-                    />
-                </div>
-            )}
+            {/* 알림의 '열기'로 업무를 열 때 쓰는 창 — 패널에는 업무 칸이 없어 창만 둔다 */}
+            {taskDialogOnly}
         </>
-    );
-}
-
-interface SectionHeaderProps {
-    label: string;
-    count?: string;
-    badge?: string;
-    isOpen: boolean;
-    onToggle: () => void;
-    hasDividerAbove?: boolean;
-}
-
-/** 구역 머리 — 통째로 눌러 접었다 편다 */
-function SectionHeader({ label, count, badge, isOpen, onToggle, hasDividerAbove }: SectionHeaderProps) {
-    return (
-        <button
-            type="button"
-            onClick={onToggle}
-            aria-expanded={isOpen}
-            className={`carev-chat-rail-sechead${hasDividerAbove ? " carev-chat-rail-sechead-divided" : ""}`}
-        >
-            <Icon icon={isOpen ? FiChevronDown : FiChevronRight} size="sm" color="secondary" />
-            <Text type="label" weight="semibold">{label}</Text>
-            {count && <Text type="supporting" color="secondary">{count}</Text>}
-            {badge && <Badge variant="error" label={badge} />}
-        </button>
     );
 }

@@ -6,6 +6,8 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 
+import { subheaderClass, subheaderStyle } from "./subheaderStyle";
+
 interface PageHeaderProps {
     /** 탭/페이지 제목. 화면당 하나만 둔다 (실제 <h2>로 렌더된다) */
     title: string;
@@ -34,7 +36,8 @@ interface PageHeaderProps {
  * 화면만 혼자 크던 값이라 맞춰 내렸고, 16px 하나는 올렸다. 대신 제목(19)과 설명(11)의
  * 차이를 벌려, 예전처럼 13px과 11px이 붙어 뭉개지던 상태를 깬다.
  *
- * 제목은 틸(accent), 아래 1px 틸 선(--color-title-rule)과 그 위 여백(spacing-3)을 갖는다(2026-12-18).
+ * 2026-12-19: 초록 면(--color-card-head-background) 띠 + 흰 글자 — 카드 머리줄(subheaderStyle)과 같은 모양.
+ * 12-18까지는 틸 글자 + 아래 1px 틸 선이었다(숲속 원장이 "아예 색을 넣고 흰색 글씨로" 요청).
  * 바깥 여백은 갖지 않는다 — 본문과의 간격은 감싸는 쪽의 gap이 정한다(관례: gap={4}).
  */
 export function PageHeader({
@@ -49,19 +52,21 @@ export function PageHeader({
         // 줄바꿈을 항상 허용한다. 넘치지 않으면 한 줄 그대로다.
         // 면 없이 아래 1px 선만 둔다(DESIGN.md "카드 머리줄"의 페이지 제목 항목). 바로 아래에 이미 선이 있는 곳은 그쪽을 없앤다.
         <div
+            className={subheaderClass}
             style={{
-                paddingBottom: 'var(--spacing-3)',
-                borderBottom: '1px solid var(--color-title-rule)',
+                ...subheaderStyle,
+                padding: 'var(--spacing-3) var(--spacing-4)',
+                borderRadius: 'var(--radius-container)',
             }}
         >
             <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
                 <VStack gap={0.5}>
                     <HStack gap={2} vAlign="center">
-                        <Heading level={level} color="accent">{title}</Heading>
+                        <Heading level={level} color="inherit">{title}</Heading>
                         {titleBadge}
                     </HStack>
                     {description && (
-                        <Text type="supporting" color="secondary">
+                        <Text type="supporting" color="inherit">
                             {description}
                         </Text>
                     )}

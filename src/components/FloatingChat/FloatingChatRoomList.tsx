@@ -1,6 +1,6 @@
 "use client";
 
-import { subheaderStyle } from '@/components/subheaderStyle';
+import { subheaderStyle, subheaderClass } from '@/components/subheaderStyle';
 import { lastMessagePreview } from "@/lib/chatMessageGrouping";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -84,6 +84,7 @@ export function FloatingChatRoomList({
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
             {/* Header */}
             <div
+                className={subheaderClass}
                 style={{
                     ...subheaderStyle,
                     padding: "var(--spacing-3) var(--spacing-4)",

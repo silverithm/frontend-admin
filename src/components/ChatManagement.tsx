@@ -1,6 +1,6 @@
 "use client";
 
-import { subheaderStyle } from '@/components/subheaderStyle';
+import { subheaderStyle, subheaderClass } from '@/components/subheaderStyle';
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from "react";
 import { Client, IMessage } from "@stomp/stompjs";
 import { createRoomBoundState, isStaleRoomResponse } from '@/lib/chatRoomSwitch';
@@ -1849,7 +1849,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
             {/* Left Panel - Room List (폰 폭에서는 방을 열기 전까지 전폭, 연 뒤에는 숨는다) */}
             <div className="carev-chat-listpane" style={{ borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column" }}>
                 {/* Header */}
-                <div style={{ ...subheaderStyle, padding: 'var(--spacing-4)', display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-4)', display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                     <HStack gap={2} vAlign="center">
                         <Text type="large" weight="semibold" color="accent">채팅</Text>
                         <StatusDot
@@ -2112,7 +2112,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                 {selectedRoom ? (
                     <>
                         {/* Header */}
-                        <div style={{ ...subheaderStyle, padding: 'var(--spacing-4)', display: "flex", alignItems: "center", justifyContent: "space-between", gap: 'var(--spacing-2)' }}>
+                        <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-4)', display: "flex", alignItems: "center", justifyContent: "space-between", gap: 'var(--spacing-2)' }}>
                             {/* 폰 폭에서만 보이는 뒤로가기 — 한 칸씩 보여 주므로 목록으로 돌아갈 길이 필요하다 */}
                             <span className="carev-chat-back">
                                 <IconButton
@@ -3127,7 +3127,7 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
                     style={{ background: C.card, display: "flex", flexDirection: "column", outline: "none" }}
                 >
                     {/* Drawer Header */}
-                    <div style={{ ...subheaderStyle, padding: 'var(--spacing-4)', display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-4)', display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                         <Text type="large" weight="semibold" color="accent">채팅방 정보</Text>
                         <IconButton
                             label="닫기"
