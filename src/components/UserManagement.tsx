@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { FiUsers, FiUserPlus, FiUserX, FiUserCheck, FiTrash2, FiSearch, FiMail, FiShield, FiHeart, FiPlus, FiEdit2, FiBriefcase, FiCheck, FiCamera, FiUpload, FiLayers } from 'react-icons/fi';
-import { getPendingUsers, getMemberUsers, approveUser, rejectUser, deleteUser, updateUserStatus, getCompanyElders, addCompanyElder, updateCompanyElder, deleteCompanyElder, revealElderResidentNumber, getPositions, assignPositionToMember, getTeams, setMemberTeams, getMemberPermissions, updateMemberPermissions, getCompanyAdmins, updateMyPosition, uploadMyProfileImage, deleteMyProfileImage, type PendingUser } from '@/lib/apiService';
+import { getPendingUsers, getMemberUsers, approveUser, rejectUser, deleteUser, updateUserStatus, getCompanyElders, addCompanyElder, updateCompanyElder, deleteCompanyElder, getElderDeleteImpact, revealElderResidentNumber, getPositions, assignPositionToMember, getTeams, setMemberTeams, getMemberPermissions, updateMemberPermissions, getCompanyAdmins, updateMyPosition, uploadMyProfileImage, deleteMyProfileImage, type PendingUser } from '@/lib/apiService';
 import { uploadMemberProfileImage, deleteMemberProfileImage } from '@/lib/memberProfileApi';
 import type { ElderlyInfo, ElderCareProfileInput, CareGrade, CognitionLevel, DiaperType, Gender, MealType } from '@/types/elderly';
 import {
@@ -69,7 +69,7 @@ import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { duration } from '@/theme/motion';
 import { formatListDate, formatListDateTime } from '@/lib/formatDate';
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
-import { elderDeleteFailureMessage } from '@/lib/elderDeleteMessage';
+import { elderDeleteFailureMessage, elderDeleteWarning } from '@/lib/elderDeleteMessage';
 
 interface User {
   id: string;
@@ -323,6 +323,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
   /** 주민번호 전체 보기를 기다리는 중 */
   const [revealingRrn, setRevealingRrn] = useState(false);
   const [showDeleteSeniorModal, setShowDeleteSeniorModal] = useState(false);
+  const [deleteImpactCount, setDeleteImpactCount] = useState<number | null>(null);
   const [selectedSenior, setSelectedSenior] = useState<ElderlyInfo | null>(null);
   const [showBulkUpload, setShowBulkUpload] = useState(false);
 
@@ -1207,7 +1208,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                               renderCell: (s: SeniorRow) => (
                                 <HStack gap={2} hAlign="end">
                                   <Button label="수정" size="sm" variant="secondary" icon={<Icon icon={FiEdit2} size="sm" />} onClick={() => openEditSeniorModal(s)} isDisabled={processingId === String(s.id)} />
-                                  <Button label="삭제" size="sm" variant="destructive" icon={<Icon icon={FiTrash2} size="sm" />} onClick={() => { setSelectedSenior(s); setShowDeleteSeniorModal(true); }} isDisabled={processingId === String(s.id)} />
+                                  <Button label="삭제" size="sm" variant="destructive" icon={<Icon icon={FiTrash2} size="sm" />} onClick={() => { setSelectedSenior(s); setDeleteImpactCount(null); setShowDeleteSeniorModal(true); void getElderDeleteImpact(s.id).then(setDeleteImpactCount); }} isDisabled={processingId === String(s.id)} />
                                 </HStack>
                               ),
                             }] : []),
@@ -1556,7 +1557,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
                 <HStack gap={3} vAlign="start">
                   <Icon icon="error" color="error" size="lg" />
                   <Text type="body" color="secondary">
-                    <Text as="span" weight="bold" color="primary">{selectedUser.name}</Text>님을 삭제하시겠습니까? 케어 정보와 <Text as="span" weight="bold" color="primary">과거 출석 기록도 함께 지워지며</Text>, 이 작업은 되돌릴 수 없습니다.
+                    <Text as="span" weight="bold" color="primary">{selectedUser.name}</Text>님을 삭제하시겠습니까? {elderDeleteWarning(deleteImpactCount)}
                   </Text>
                 </HStack>
               </LayoutContent>

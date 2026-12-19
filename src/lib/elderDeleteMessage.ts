@@ -12,3 +12,13 @@ export function elderDeleteFailureMessage(error: unknown): string {
         ? message
         : ELDER_DELETE_FAILED;
 }
+
+/** 삭제 확인 창의 경고 — 건수를 알면 숫자까지 보여 준다. */
+export function elderDeleteWarning(attendanceCount: number | null): string {
+    const records = attendanceCount === null
+        ? '과거 출석 기록'
+        : attendanceCount > 0 ? `지난 출석 기록 ${attendanceCount}건` : '케어 정보';
+    return attendanceCount === 0
+        ? '케어 정보도 함께 지워지며, 이 작업은 되돌릴 수 없습니다.'
+        : `${records}도 함께 지워지며, 이 작업은 되돌릴 수 없습니다.`;
+}
