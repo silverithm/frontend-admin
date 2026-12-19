@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 
 import { monthDayKeys, weekdayOf, formatWorked } from '@/lib/attendanceDisplay';
 import { attendanceRowKey } from '@/lib/attendanceHome';
+import { PrintFrame, PRINT_FRAME_CSS } from '@/components/print/PrintFrame';
+import { PRINT_PAGE_MARGIN_MM, printContentWidthMm } from '@/lib/printFrame';
 import {
   memberSummary, monthCell, personDayLines, teamText,
   type MonthMemberLike,
@@ -31,7 +33,16 @@ function MonthSheet({ orgName, month, today, members }: Pick<HostProps, 'orgName
   const days = monthDayKeys(month);
   return (
     <section className="atv-sheet atv-month">
-      <h1 className="atv-title">{orgName ? `${orgName} ` : ''}출퇴근 · {titleOf(month)}</h1>
+     <PrintFrame
+       title="출퇴근 관리"
+       orgName={orgName}
+       info={[
+         { label: '구분', value: '월별 전체 직원' },
+         { label: '기간', value: titleOf(month) },
+         { label: '대상 인원', value: `${members.length}명` },
+         { label: '출력일', value: today },
+       ]}
+     >
       <p className="atv-legend">위: 첫 출근 · 아래: 마지막 퇴근 &nbsp;|&nbsp; <span className="atv-sw atv-miss" /> 퇴근 안 찍음(퇴근?) &nbsp; <span className="atv-sw atv-vac" /> 휴가 &nbsp; <span className="atv-sw atv-man" /> 직접 입력 &nbsp; ×2 하루 두 번</p>
       <table className="atv-table">
         <thead>
@@ -66,6 +77,7 @@ function MonthSheet({ orgName, month, today, members }: Pick<HostProps, 'orgName
           })}
         </tbody>
       </table>
+     </PrintFrame>
     </section>
   );
 }
@@ -75,8 +87,16 @@ function PersonSheet({ orgName, month, today, person }: { orgName?: string | nul
   const lines = personDayLines(person, month, today).slice().reverse();
   return (
     <section className="atv-sheet atv-person">
-      <h1 className="atv-title">{person.name} 출퇴근 · {titleOf(month)}</h1>
-      <p className="atv-sub">{[orgName, person.admin ? '관리자' : person.position, teamText(person)].filter(Boolean).join(' · ')}</p>
+     <PrintFrame
+       title="출퇴근 관리"
+       orgName={orgName}
+       info={[
+         { label: '성명', value: person.name },
+         { label: '직급', value: person.admin ? '관리자' : person.position },
+         { label: '소속', value: teamText(person) },
+         { label: '기간', value: titleOf(month) },
+       ]}
+     >
       <p className="atv-sum">
         일한 날 <b>{s.workedDays}일</b> &nbsp;·&nbsp; 근무 시간 <b>{formatWorked(s.workedMinutes) || '0분'}</b> &nbsp;·&nbsp; 퇴근 안 찍음 <b>{s.missingDays}일</b>
       </p>
@@ -95,6 +115,15 @@ function PersonSheet({ orgName, month, today, person }: { orgName?: string | nul
           ))}
         </tbody>
       </table>
+      <div className="atv-confirm">
+        <p className="atv-confirm-text">위 근무 내용이 사실과 같음을 확인합니다.</p>
+        <p className="atv-confirm-date">20　　년　　월　　일</p>
+        <div className="atv-sign">
+          <div className="atv-sign-box"><span>직원</span><i>(서명)</i></div>
+          <div className="atv-sign-box"><span>확인자(시설장)</span><i>(서명)</i></div>
+        </div>
+      </div>
+     </PrintFrame>
     </section>
   );
 }
@@ -102,13 +131,14 @@ function PersonSheet({ orgName, month, today, person }: { orgName?: string | nul
 /** 종이에 찍히므로 화면 테마와 상관없이 흰 바탕·검은 글씨. 색 칸은 옅은 고정색(인쇄 색 보존) */
 function printCss(mode: ViewPrintMode): string {
   const page = mode === 'month' ? 'A4 landscape' : 'A4 portrait';
+  const widthMm = printContentWidthMm(mode === 'month' ? 297 : 210);
   return `
+${PRINT_FRAME_CSS}
 .atv-root { background: #fff; color: #000; }
 .atv-root, .atv-root * { font-family: var(--font-figtree, Figtree), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; box-sizing: border-box; }
 .atv-sheet { color: #000; background: #fff; }
-.atv-title { font-size: 14pt; font-weight: 800; margin: 0 0 1.5mm; }
-.atv-sub, .atv-legend { font-size: 8pt; color: #333; margin: 0 0 2mm; }
-.atv-sum { font-size: 10pt; margin: 0 0 3mm; }
+.atv-legend { font-size: 8pt; color: #333; margin: 0 0 2mm; }
+.atv-sum { font-size: 10pt; margin: 0 0 2mm; }
 .atv-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 .atv-table th, .atv-table td { border: 0.2mm solid #999; text-align: center; padding: 0.4mm 0.3mm; line-height: 1.15; overflow-wrap: anywhere; word-break: keep-all; }
 .atv-table thead { display: table-header-group; }
@@ -122,22 +152,29 @@ function printCss(mode: ViewPrintMode): string {
 .atv-month td { min-height: 8mm; height: 8mm; }
 .atv-month td i { font-style: normal; color: #555; }
 .atv-we { color: #b00020; }
-.atv-person .atv-table { font-size: 9pt; }
-.atv-person .atv-table td, .atv-person .atv-table th { padding: 1.2mm 1.5mm; text-align: left; }
+.atv-person .atv-table { font-size: 8.5pt; }
+.atv-person .atv-table td, .atv-person .atv-table th { padding: 0.6mm 1.5mm; text-align: left; }
 .atv-plist th:nth-child(1), .atv-plist td:nth-child(1) { width: 24mm; font-weight: 700; }
 .atv-plist th:nth-child(3), .atv-plist td:nth-child(3) { width: 26mm; }
 .atv-plist th:nth-child(4), .atv-plist td:nth-child(4) { width: 52mm; }
+.atv-confirm { margin-top: 5mm; break-inside: avoid; page-break-inside: avoid; }
+.atv-confirm-text { margin: 0 0 2mm; font-size: 10pt; font-weight: 700; text-align: center; }
+.atv-confirm-date { margin: 0 0 3mm; font-size: 10pt; text-align: right; }
+.atv-sign { display: flex; justify-content: flex-end; gap: 6mm; }
+.atv-sign-box { width: 48mm; height: 20mm; border: 0.3mm solid #000; padding: 1.5mm 2mm; display: flex; flex-direction: column; justify-content: space-between; font-size: 9pt; }
+.atv-sign-box span { font-weight: 700; }
+.atv-sign-box i { font-style: normal; align-self: flex-end; color: #666; font-size: 8pt; }
 .atv-miss { background: #ffe0cc !important; }
 .atv-vac { background: #e6f0ff !important; }
 .atv-man { background: #fff3c4 !important; }
 .atv-sw { display: inline-block; width: 3mm; height: 3mm; border: 0.2mm solid #888; vertical-align: -0.5mm; }
-@page { size: ${page}; margin: 8mm; }
+@page { size: ${page}; margin: ${PRINT_PAGE_MARGIN_MM}mm; }
 @media print {
   body > *:not([data-atv-root]) { display: none !important; }
   html, body { background: #fff !important; height: auto !important; overflow: visible !important; margin: 0 !important; }
   .atv-root { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
-@media screen { [data-atv-root] { position: fixed; left: -99999px; top: 0; width: ${mode === 'month' ? '281mm' : '194mm'}; } }
+@media screen { [data-atv-root] { position: fixed; left: -99999px; top: 0; width: ${widthMm}mm; } }
 `;
 }
 
