@@ -69,7 +69,7 @@ const PRINT_CSS = `
 /* 글꼴을 못 박는다 — 인쇄본 안내 단계만 명조로 찍혔다(테마 변수가 이 뿌리에서 다시 풀리며 한글 글꼴이 빠짐). 종이에는 고딕 하나 */
 .attend-print-sheet-root, .attend-print-sheet-root * { font-family: var(--font-figtree, Figtree), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
 .attend-print-poster, .attend-print-card { color: #000; background: #fff; display: flex; flex-direction: column; align-items: center; text-align: center; box-sizing: border-box; }
-.attend-print-poster { width: 210mm; min-height: 267mm; padding: 14mm 16mm; justify-content: center; gap: 8mm; page-break-after: avoid; }
+.attend-print-poster { width: 190mm; min-height: 268mm; padding: 6mm 6mm; justify-content: center; gap: 8mm; page-break-after: avoid; }
 .attend-print-poster .attend-print-eyebrow { font-size: 20pt; font-weight: 600; color: #444; }
 .attend-print-poster .attend-print-title { font-size: 54pt; font-weight: 800; margin: 0; letter-spacing: -0.02em; }
 .attend-print-poster .attend-print-qr { width: 120mm; height: 120mm; }
@@ -77,8 +77,8 @@ const PRINT_CSS = `
 .attend-print-poster .attend-print-num { width: 13mm; height: 13mm; font-size: 20pt; }
 .attend-print-poster .attend-print-note { font-size: 14pt; }
 .attend-print-poster .attend-print-brand { font-size: 12pt; }
-.attend-print-cardpage { width: 210mm; display: flex; flex-direction: column; }
-.attend-print-card { height: 133mm; padding: 8mm 12mm; flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; gap: 3mm 10mm; text-align: left; }
+.attend-print-cardpage { width: 190mm; display: flex; flex-direction: column; }
+.attend-print-card { height: 136mm; padding: 6mm 8mm; flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; gap: 3mm 10mm; text-align: left; }
 .attend-print-card .attend-print-eyebrow { width: 100%; text-align: center; font-size: 11pt; color: #444; }
 .attend-print-card .attend-print-title { width: 100%; text-align: center; font-size: 26pt; font-weight: 800; margin: 0; }
 .attend-print-card .attend-print-qr { width: 62mm; height: 62mm; flex: none; }
@@ -94,7 +94,7 @@ const PRINT_CSS = `
 .attend-print-num { flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #000; color: #fff; font-weight: 800; }
 .attend-print-note { margin: 0; color: #333; }
 .attend-print-brand { margin: 0; color: #666; font-weight: 600; }
-@page { size: A4 portrait; margin: 0; }
+@page { size: A4 portrait; margin: 10mm; }
 @media print {
   body > *:not([data-attend-print-root]) { display: none !important; }
   html, body { background: #fff !important; height: auto !important; overflow: visible !important; margin: 0 !important; }
