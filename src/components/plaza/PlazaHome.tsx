@@ -19,7 +19,7 @@ import { getNewsCategoryMeta, type NewsItem } from './newsMock';
 import { dedupeNews } from './newsDedup';
 import { fetchLibraryItems, fetchPosts, type ApiLibraryItem, type ApiPostSummary } from './plazaApi';
 import { duration } from '@/theme/motion';
-import { subheaderStyle } from '@/components/subheaderStyle';
+import { subheaderStyle, subheaderClass } from '@/components/subheaderStyle';
 import { formatAgoOrDate } from '@/lib/formatDate';
 
 export type PlazaMenu = 'home' | 'free' | 'review' | 'tip' | 'job_offer' | 'job_seek' | 'news' | 'library';
@@ -37,7 +37,7 @@ const timeAgo = (iso: string) => formatAgoOrDate(iso);
 
 function WidgetHeader({ icon, title, onMore }: { icon: TablerIcon; title: string; onMore?: () => void }) {
   return (
-    <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
+    <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
       <HStack hAlign="between" vAlign="center">
         <HStack gap={2} vAlign="center">
           <Icon icon={icon} size="sm" color="secondary" />

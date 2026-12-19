@@ -1478,7 +1478,8 @@ export default function AdminPage() {
                 </nav>
 
                 {/* 사이드바 하단 */}
-                <div style={{ borderTop: "1px solid var(--color-border)", padding: "var(--spacing-3) 0", display: "flex", flexDirection: "column", gap: 'var(--spacing-1)', flexShrink: 0 }}>
+                {/* 아래 묶음은 초록 면 + 흰 글자(2026-12-19 숲속 원장). 글자·아이콘 색은 globals.css .carev-sidebar-foot 이 맞춘다 */}
+                <div className="carev-sidebar-foot" style={{ background: 'var(--color-sidebar-foot-background)', padding: "var(--spacing-3) 0", display: "flex", flexDirection: "column", gap: 'var(--spacing-1)', flexShrink: 0 }}>
                     <ExternalLinksNav />
                     <div style={{ padding: "0 var(--spacing-3)" }}><SubscriptionStatus /></div>
                     <span data-tour="sidebar-help"><Button label="사용법 보기" variant="ghost" size="sm" onClick={() => setShowTour(true)} icon={<Icon icon={IconHelp} size="sm" color="secondary" />} style={{ width: "100%", justifyContent: "flex-start" }} /></span>
@@ -1486,7 +1487,7 @@ export default function AdminPage() {
                     {/* 내 사진과 이름(2026-11-19) — 직원 화면 사이드바와 같은 자리. 누가 로그인했는지 한눈에 */}
                     {userName && (
                         <div style={{ padding: "var(--spacing-2) var(--spacing-3)", display: "flex", alignItems: "center", gap: 'var(--spacing-2)' }}>
-                            <MemberAvatar name={userName} id={myChatId} size={32} />
+                            <span style={{ display: "flex", flexShrink: 0, borderRadius: "var(--radius-full)", background: "var(--color-background-card)" }}><MemberAvatar name={userName} id={myChatId} size={32} /></span>
                             <div style={{ minWidth: 0 }}>
                                 <Text as="p" type="supporting" weight="medium" color="primary" maxLines={1}>{userName}</Text>
                                 <Text as="p" type="supporting" color="secondary">{isAdmin ? "관리자" : "직원"}</Text>
@@ -2122,7 +2123,6 @@ export default function AdminPage() {
                 사이드바 채팅 배지와 채팅 탭 안의 '다른 방' 새 메시지 알림에 계속 필요하다.
                 다른 탭의 새 메시지는 오른쪽 아래 말풍선(FloatingChat)이 직접 알린다. */}
             <ChatRail
-                chatDock={activeMainTab === "dashboard"}
                 hidden={activeMainTab === "chat"}
                 currentRoomId={activeMainTab === "chat" ? activeChatRoomId : null}
                 onUnreadChange={setChatUnread}
@@ -2132,7 +2132,7 @@ export default function AdminPage() {
             </div>
 
             {/* 대화는 오른쪽 아래 말풍선에서 — 채팅 탭에서는 화면 안에 같은 대화가 있어 띄우지 않는다 */}
-            {activeMainTab !== "chat" && <FloatingChat dockable={activeMainTab === "dashboard"} />}
+            {activeMainTab !== "chat" && <FloatingChat />}
 
             {/* 확인할 때까지 떠 있는 알림 — 오른쪽 위 */}
             <NotificationPopups targets={ADMIN_NOTIFICATION_TARGETS} onOpen={openFromNotification} />

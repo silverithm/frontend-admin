@@ -2,7 +2,7 @@ import React from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { VStack, HStack } from '@astryxdesign/core/Stack';
-import { subheaderStyle } from './subheaderStyle';
+import { subheaderStyle, subheaderClass } from './subheaderStyle';
 
 /*
  * 대시보드 첫 로딩 뼈대 (2026-11-20, 2026-12-01 칸 배치 변경).
@@ -14,7 +14,7 @@ import { subheaderStyle } from './subheaderStyle';
 /** 칸 머리줄(아이콘 + 제목 두 줄) */
 function CardHeaderSkeleton({ index = 0 }: { index?: number }) {
   return (
-    <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
+    <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
       <HStack gap={2} vAlign="center">
         <Skeleton width={32} height={32} radius={2} index={index} />
         <VStack gap={1} align="start">

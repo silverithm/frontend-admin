@@ -82,7 +82,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Selector } from '@astryxdesign/core/Selector';
-import { subheaderStyle } from './subheaderStyle';
+import { subheaderStyle, subheaderClass } from './subheaderStyle';
 import { formatListDate, formatListDateTime, formatAgoOrDate } from '@/lib/formatDate';
 
 interface AdminDashboardProps {
@@ -200,7 +200,7 @@ const iconBox = (_background: string, size = 32, _radius = 8): CSSProperties => 
   alignItems: 'center',
   justifyContent: 'center',
   flexShrink: 0,
-  color: 'var(--color-icon-secondary)',
+  color: 'inherit',
 });
 
 export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSchedule, quickActions, onQuickAction }: AdminDashboardProps) {
@@ -605,14 +605,14 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
 
   // 칸 머리줄 — 공지사항·전자결재·요양 소식 칸과 같은 모양(아이콘 · 제목/보조 · 오른쪽 단추)
   const cardHeader = (opts: { icon: TablerIcon; title: string; sub?: ReactNode; action?: ReactNode }) => (
-    <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
+    <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
       <HStack hAlign="between" vAlign="center" gap={2}>
         <HStack gap={2} vAlign="center">
           <div style={iconBox('')}>
             <Icon icon={opts.icon} size="sm" color="inherit" />
           </div>
           <VStack gap={0} align="start">
-            <Text type="body" weight="bold" color="accent">{opts.title}</Text>
+            <Text type="body" weight="bold" color="inherit">{opts.title}</Text>
             {opts.sub != null && <Text type="supporting" color="secondary">{opts.sub}</Text>}
           </VStack>
         </HStack>
@@ -1040,15 +1040,15 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
         <div className="carev-dash-a-notice">
         <Card padding={0} height="100%">
           <VStack gap={0} height="100%">
-            <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
+            <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
               <HStack hAlign="between" vAlign="center">
                 <HStack gap={2} vAlign="center">
-                  <div style={{ ...iconBox('var(--color-background-yellow)'), color: 'var(--color-text-yellow)' }}>
+                  <div style={iconBox('')}>
                     <Icon icon={IconSpeakerphone} size="sm" color="inherit" />
                   </div>
                   <VStack gap={0} align="start">
-                    <Text type="body" weight="bold" color="accent">공지사항</Text>
-                    <Text type="supporting" color="secondary">{notices.length + officialNotices.length}개</Text>
+                    <Text type="body" weight="bold" color="inherit">공지사항</Text>
+                    <Text type="supporting" color="inherit">{notices.length + officialNotices.length}개</Text>
                   </VStack>
                 </HStack>
                 <Button
@@ -1145,15 +1145,15 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
         <div className="carev-dash-a-approval">
         <Card padding={0} height="100%">
           <VStack gap={0} height="100%">
-            <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
+            <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
               <HStack hAlign="between" vAlign="center">
                 <HStack gap={2} vAlign="center">
-                  <div style={{ ...iconBox('var(--color-background-purple)'), color: 'var(--color-text-purple)' }}>
+                  <div style={iconBox('')}>
                     <Icon icon={IconFileText} size="sm" color="inherit" />
                   </div>
                   <VStack gap={0} align="start">
-                    <Text type="body" weight="bold" color="accent">전자결재</Text>
-                    <Text type="supporting" color="secondary">대기 {approvalRequests.length}건</Text>
+                    <Text type="body" weight="bold" color="inherit">전자결재</Text>
+                    <Text type="supporting" color="inherit">대기 {approvalRequests.length}건</Text>
                   </VStack>
                 </HStack>
                 <Button
@@ -1215,15 +1215,15 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
         <div className="carev-dash-a-news">
           <Card padding={0} height="100%">
             <VStack gap={0} height="100%">
-              <div style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
+              <div className={subheaderClass} style={{ ...subheaderStyle, padding: 'var(--spacing-3) var(--spacing-4)' }}>
                 <HStack hAlign="between" vAlign="center">
                   <HStack gap={2} vAlign="center">
-                    <div style={{ ...iconBox('var(--color-background-teal)'), color: 'var(--color-text-teal)' }}>
+                    <div style={iconBox('')}>
                       <Icon icon={IconNews} size="sm" color="inherit" />
                     </div>
                     <VStack gap={0} align="start">
-                      <Text type="body" weight="bold" color="accent">요양 소식</Text>
-                      <Text type="supporting" color="secondary">오늘의 업계 뉴스</Text>
+                      <Text type="body" weight="bold" color="inherit">요양 소식</Text>
+                      <Text type="supporting" color="inherit">오늘의 업계 뉴스</Text>
                     </VStack>
                   </HStack>
                   <Button
@@ -1326,8 +1326,8 @@ export default function AdminDashboard({ onTabChange, isAdmin = true, onOpenSche
                           </div>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <HStack gap={1.5} vAlign="center">
-                              <Text type="body" weight="semibold" color={schedule.isCompleted ? 'secondary' : 'primary'} maxLines={1}>{schedule.title}</Text>
-                              {schedule.isCompleted && <Badge variant="green" label="완료" />}
+                              {/* 끝난 일정은 월간일정(ScheduleCalendar)처럼 제목에 줄을 긋는다 — 초록 '완료' 알약은 없앴다(2026-12-19 숲속 원장) */}
+                              <Text type="body" weight="semibold" color={schedule.isCompleted ? 'secondary' : 'primary'} maxLines={1} style={schedule.isCompleted ? { textDecoration: 'line-through' } : undefined}>{schedule.title}</Text>
                             </HStack>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, minWidth: 0 }}>
                               <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: getScheduleColor(schedule) }} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { subheaderStyle } from '@/components/subheaderStyle';
+import { subheaderStyle, subheaderClass } from '@/components/subheaderStyle';
 import { ChatAttachmentLabel } from '@/components/chat/ChatAttachmentLabel';
 import { Fragment, useRef, useEffect, useState, useCallback, useMemo, type ReactNode } from "react";
 import { FiSend, FiCornerUpLeft, FiPaperclip, FiTrash2, FiEdit2, FiCheck, FiSearch, FiFolder, FiCheckSquare } from "react-icons/fi";
@@ -945,6 +945,7 @@ export function FloatingChatMessages({
 
             {/* Header */}
             <div
+                className={subheaderClass}
                 style={{
                     ...subheaderStyle,
                     padding: "var(--spacing-3)",
@@ -1661,6 +1662,7 @@ export function FloatingChatMessages({
                 >
                     {/* Drawer Header */}
                     <div
+                        className={subheaderClass}
                         style={{
                             ...subheaderStyle,
                             padding: "var(--spacing-3)",
