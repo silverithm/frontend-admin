@@ -69,6 +69,7 @@ import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { duration } from '@/theme/motion';
 import { formatListDate, formatListDateTime } from '@/lib/formatDate';
 import { useBottomSheetDialog } from '@/hooks/useBottomSheetDialog';
+import { elderDeleteFailureMessage } from '@/lib/elderDeleteMessage';
 
 interface User {
   id: string;
@@ -610,7 +611,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ organizationName, onNot
       onNotification('어르신이 삭제되었습니다.', 'success');
     } catch (error) {
       console.error('어르신 삭제 오류:', error);
-      onNotification('어르신 삭제에 실패했습니다.', 'error');
+      onNotification(elderDeleteFailureMessage(error), 'error');
     } finally {
       setProcessingId(null);
     }

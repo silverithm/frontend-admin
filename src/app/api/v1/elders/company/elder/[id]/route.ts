@@ -60,7 +60,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     });
 
     if (!backendResponse.ok) {
-      return NextResponse.json({ error: `백엔드 서버 오류: ${backendResponse.status}` }, { status: backendResponse.status, headers });
+      // 서버가 이유를 한글로 보냈으면(409 등) 그대로 전한다 — 화면이 '왜 안 되는지'를 보여 줄 수 있게
+      const body = await backendResponse.json().catch(() => ({}));
+      const reason = typeof body?.error === 'string' ? body.error : '';
+      return NextResponse.json({ error: reason || `백엔드 서버 오류: ${backendResponse.status}` }, { status: backendResponse.status, headers });
     }
 
     const data = await backendResponse.text();
