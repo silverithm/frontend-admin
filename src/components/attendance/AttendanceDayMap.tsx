@@ -7,7 +7,7 @@
  *  · 거절된 시도(반경 밖 등)는 '거절된 시도 보기'를 켰을 때만, 회색으로.
  * 위치 정보라 서버가 관리자에게만 준다(직원 계정이면 403 → 이 칸은 조용히 숨는다).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
@@ -43,6 +43,7 @@ export function AttendanceDayMap({ date, version, personKey, onPickPerson }: Pro
   const [showAttempts, setShowAttempts] = useState(false);
   const [clusterId, setClusterId] = useState<string | null>(null);
   const [focus, setFocus] = useState<{ at: [number, number] } | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try { if (window.localStorage.getItem(OPEN_KEY) === '0') setOpen(false); } catch { /* 저장소를 못 써도 기본값 */ }
@@ -73,10 +74,14 @@ export function AttendanceDayMap({ date, version, personKey, onPickPerson }: Pro
   }, [clusters]);
 
   // 현황 표에서 사람을 고르면 그 사람의 가장 늦은 핀으로 간다
+  // 지도가 접혀 있거나 화면 밖이면 펼치고 보이게 한다(접힘 설정은 그대로 둔다)
   useEffect(() => {
     if (!personKey) return;
     const s = latestScanOf(scans, personKey);
-    if (s) selectScan(s);
+    if (!s) return;
+    setOpen(true);
+    selectScan(s);
+    boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [personKey, scans, selectScan]);
 
   const markers: MapScanMarker[] = useMemo(() => clusters.map((c) => ({
@@ -104,6 +109,7 @@ export function AttendanceDayMap({ date, version, personKey, onPickPerson }: Pro
   const hasAny = data.scans.length > 0;
 
   return (
+    <div ref={boxRef} style={{ scrollMarginTop: 'var(--spacing-4)' }}>
     <Card padding={0} aria-label="출퇴근 지도">
       <div className={`${styles.head} ${subheaderClass}`} style={subheaderStyle}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--spacing-2)' }}>
@@ -202,5 +208,6 @@ export function AttendanceDayMap({ date, version, personKey, onPickPerson }: Pro
         </>
       )}
     </Card>
+    </div>
   );
 }
