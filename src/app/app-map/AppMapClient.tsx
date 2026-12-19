@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import TransportMapLazy from '@/components/map/TransportMapLazy';
-import type { MapArea, MapHome } from '@/components/map/mapTypes';
+import type { MapArea, MapHome, MapScanMarker } from '@/components/map/mapTypes';
 import { EMPTY_APP_MAP, appMapFitPoints, parseAppMapPayload, type AppMapState } from '@/lib/appMap';
 
 type Win = Window & {
@@ -56,6 +56,18 @@ export default function AppMapClient() {
     setState((s) => ({ ...s, selectedId: id, fit: 'none' }));
   }, []);
 
+  // 출퇴근 핀을 눌렀을 때 — 앱에 알리고, 이 화면에서도 바로 강조해 글을 보인다(화면은 그대로 둔다)
+  const selectScan = useCallback((id: string) => {
+    post({ type: 'scanSelect', id });
+    setState((s) => ({ ...s, selectedScanId: s.selectedScanId === id ? null : id, fit: 'none' }));
+  }, []);
+
+  const markers: MapScanMarker[] = useMemo(
+    () => state.scans.map((x) => ({ id: x.id, at: x.at, kind: x.kind, count: x.count, label: x.label, selected: x.id === state.selectedScanId })),
+    [state.scans, state.selectedScanId],
+  );
+  const selectedScan = state.scans.find((x) => x.id === state.selectedScanId) ?? null;
+
   const homes: MapHome[] = useMemo(
     () => state.homes.map((h) => ({ id: h.id, at: h.at, label: `${h.name} 댁`, name: h.name, address: h.address || null, selected: h.id === state.selectedId })),
     [state.homes, state.selectedId],
@@ -85,12 +97,26 @@ export default function AppMapClient() {
         homeLabels
         onHomeClick={selectLocal}
         areas={areas}
+        markers={markers}
+        onMarkerClick={selectScan}
         me={me}
         fitPoints={state.fit === 'none' ? [] : fitPoints.length > 0 ? fitPoints : undefined}
         fitKey={state.fit === 'none' ? undefined : seq}
         ariaLabel="어르신 댁 지도"
         height="100%"
       />
+      {selectedScan && selectedScan.label && (
+        <div
+          role="status"
+          style={{
+            position: 'absolute', left: 8, right: 8, bottom: 8, zIndex: 500, padding: '8px 12px', whiteSpace: 'pre-line',
+            border: '1px solid var(--color-border)', borderRadius: 'var(--radius-container)',
+            background: 'var(--color-background-card)', color: 'var(--color-text-primary)', fontSize: 14,
+          }}
+        >
+          {selectedScan.label}
+        </div>
+      )}
     </div>
   );
 }

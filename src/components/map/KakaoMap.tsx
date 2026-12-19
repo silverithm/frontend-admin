@@ -11,6 +11,7 @@ import { toHexColor } from '@/lib/mapColor';
 import { loadKakaoSdk, kakaoKey, type Kakao } from './kakaoSdk';
 import styles from './TransportMap.module.css';
 import { applyHomeLabels, createCenterPin, createHomePin, createMeDot, createPendingPin, type HomePin } from './homePin';
+import { createScanPin } from './scanPin';
 import type { LatLng, TransportMapProps } from './mapTypes';
 
 const DEFAULT_VIEW: LatLng = [36.5, 127.8];
@@ -114,7 +115,7 @@ export default function KakaoMap(props: TransportMapProps & { onFail: () => void
     const host = hostRef.current;
     if (!kakao || !map || !host) return;
     clear();
-    const { center, homes, trips, checks, fitKey, areas, me, pending, homeLabels, onHomeClick, fitPoints } = propsRef.current;
+    const { center, homes, trips, checks, fitKey, areas, me, pending, homeLabels, onHomeClick, fitPoints, markers, onMarkerClick } = propsRef.current;
     const ll = (p: LatLng) => new kakao.maps.LatLng(p[0], p[1]);
     const accent = resolveColor(host, '--color-accent', '#0f766e');
     const danger = resolveColor(host, '--color-text-red', '#a50c25');
@@ -192,6 +193,12 @@ export default function KakaoMap(props: TransportMapProps & { onFail: () => void
       if (c.ok) add(c.at);
     }
 
+    // 출퇴근 핀 — 종류 색 + 숫자. 거절은 화면 맞추기에서 뺀다
+    for (const m of markers ?? []) {
+      keep(new kakao.maps.CustomOverlay({ position: ll(m.at), content: createScanPin(m, onMarkerClick), xAnchor: 0, yAnchor: 0, zIndex: m.selected ? 9 : 4, clickable: !!onMarkerClick }));
+      if (m.kind !== 'rejected') add(m.at);
+    }
+
     if (!fitted.current || lastFit.current !== fitKey) {
       const pts = fitPoints ?? bounds;
       if (pts.length > 1) {
@@ -214,7 +221,7 @@ export default function KakaoMap(props: TransportMapProps & { onFail: () => void
     draw();
     // draw는 ref만 읽는다 — 입력이 바뀔 때만 다시 그린다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center, homes, trips, checks, fitKey, props.areas, props.me, props.pending, props.homeLabels, props.onHomeClick, props.fitPoints]);
+  }, [center, homes, trips, checks, fitKey, props.areas, props.me, props.pending, props.homeLabels, props.onHomeClick, props.fitPoints, props.markers, props.onMarkerClick]);
 
   // 주소 찾기로 고른 자리로 옮긴다
   useEffect(() => {

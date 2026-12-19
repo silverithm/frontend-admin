@@ -1,0 +1,40 @@
+/* 출퇴근 하루 현황 지도의 핀 — 종류마다 색(토큰), 여러 개가 겹치면 숫자. 카카오·Leaflet이 같은 DOM을 쓴다 */
+.pin {
+  position: relative;
+  width: 0;
+  height: 0;
+  cursor: pointer;
+}
+
+.dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  border: 2px solid var(--color-background-card);
+  box-shadow: 0 0 0 1px var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-background-card);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  background: var(--color-accent);
+}
+
+.dot[data-kind='out'] { background: var(--color-text-blue); }
+.dot[data-kind='pending'] { background: var(--color-text-orange); }
+.dot[data-kind='rejected'] { background: var(--carev-text-tertiary); opacity: 0.75; }
+
+.dot[data-selected='true'] {
+  box-shadow: 0 0 0 3px var(--color-text-primary);
+  z-index: 2;
+}
+
+.dot[data-dim='true'] { opacity: 0.35; }

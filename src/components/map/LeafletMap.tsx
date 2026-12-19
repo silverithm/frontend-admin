@@ -11,6 +11,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import styles from './TransportMap.module.css';
 import { applyHomeLabels, createCenterPin, createHomePin, createMeDot, createPendingPin, type HomePin } from './homePin';
+import { createScanPin } from './scanPin';
 import { type LatLng, type TransportMapProps } from './mapTypes';
 
 export type { LatLng, MapTrip, MapHome, MapCheck, TransportMapProps } from './mapTypes';
@@ -24,7 +25,7 @@ function token(el: HTMLElement, name: string, fallback: string): string {
 }
 
 export default function LeafletMap({
-  center, homes, homeLabels, onHomeClick, areas, me, pending, fitPoints, trips, checks, fitKey, onMapClick, focus, height = 360, ariaLabel,
+  center, homes, homeLabels, onHomeClick, areas, me, pending, fitPoints, trips, checks, markers, onMarkerClick, fitKey, onMapClick, focus, height = 360, ariaLabel,
 }: TransportMapProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -170,6 +171,18 @@ export default function LeafletMap({
       if (c.ok) add(c.at);
     }
 
+    // 출퇴근 핀 — 종류 색 + 숫자. 거절은 화면 맞추기에서 뺀다
+    for (const m of markers ?? []) {
+      L.marker(m.at, {
+        icon: L.divIcon({ html: createScanPin(m, onMarkerClick), className: styles.leafletPin, iconSize: [0, 0] }),
+        keyboard: false,
+        interactive: !!onMarkerClick,
+        bubblingMouseEvents: false,
+        zIndexOffset: m.selected ? 1200 : 300,
+      }).addTo(layer);
+      if (m.kind !== 'rejected') add(m.at);
+    }
+
     // 처음 그릴 때와 fitKey가 바뀔 때만 화면을 맞춘다(댁을 눌러 저장할 때마다 지도가 튀지 않게)
     if (!fitted.current || lastFit.current !== fitKey) {
       const pts = fitPoints ?? bounds;
@@ -180,7 +193,7 @@ export default function LeafletMap({
       lastFit.current = fitKey;
     }
     relabelRef.current();
-  }, [center, homes, homeLabels, onHomeClick, areas, me, pending, fitPoints, trips, checks, fitKey]);
+  }, [center, homes, homeLabels, onHomeClick, areas, me, pending, fitPoints, trips, checks, markers, onMarkerClick, fitKey]);
 
   // 주소 찾기로 고른 자리로 옮긴다
   useEffect(() => {
