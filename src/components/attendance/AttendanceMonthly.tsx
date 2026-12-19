@@ -182,7 +182,7 @@ export function AttendanceMonthly({ orgName, onNotification }: Props) {
                           : periodCount > 1
                             ? `${periodCount}번 근무 ${periodsText(rec?.periods)}${worked ? ` 합계 ${worked}` : ''}`
                             : `출근 ${toHm(rec?.in) || '없음'}${inWhere} 퇴근 ${toHm(rec?.out) || (c.kind === 'missing' ? '안 찍음' : '없음')}${outWhere}${worked ? ` ${worked}` : ''}`;
-                      const breakNote = rec?.breakMinutes ? ` (휴게 ${formatWorked(rec.breakMinutes)} 뺌)` : '';
+                      const breakNote = rec?.breakMinutes ? ` (휴게 ${formatWorked(rec.breakMinutes)} 뺌${rec.breakNote ? ` — ${rec.breakNote}` : ''})` : '';
                       const label = `${m.name} ${d} ${what}${breakNote} — 시간 고치기`;
                       return (
                         <td key={d} className={d === today ? styles.todayTd : undefined}>

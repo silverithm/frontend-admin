@@ -744,3 +744,70 @@
   flex: 1;
   min-width: 0;
 }
+
+.winName {
+  width: 150px;
+}
+
+.timeInput {
+  height: 36px;
+  padding: 0 var(--spacing-2);
+  border: 1px solid var(--color-border-emphasized);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-background-card);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.rosterSearch {
+  width: 100%;
+}
+
+.rosterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.exclRowOut {
+  background: color-mix(in srgb, var(--color-background-muted) 60%, transparent);
+}
+
+.exclRowOut .nameMain {
+  color: var(--color-text-secondary);
+}
+
+/* ───── 전체 마감 ───── */
+.closeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.closeProgress {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.closeTrack {
+  width: 96px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-track);
+  overflow: hidden;
+}
+
+.closeFill {
+  display: block;
+  height: 100%;
+  background: var(--color-success);
+}
