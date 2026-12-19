@@ -3689,8 +3689,14 @@ export interface AttendanceDailyRow {
     note?: string | null;
     /** 그날 근무 구간 전부(옛 서버는 안 준다). checkIn*은 첫 출근, checkOut*은 마지막 퇴근(근무 중이면 비어 있다) */
     periods?: AttendancePeriod[];
-    /** 다 찍힌 구간들의 합(분) */
+    /** 다 찍힌 구간들의 합(분) — 휴게 자동 빼기를 켰으면 휴게를 뺀 값 */
     workedMinutes?: number | null;
+    /** 자동으로 뺀 휴게(분) — 안 뺐으면 없다 */
+    breakMinutes?: number | null;
+    /** 관리자가 '마감' 체크한 줄 — 누가·언제(ISO) */
+    closed?: boolean;
+    closedBy?: string | null;
+    closedAt?: string | null;
 }
 
 export interface AttendanceDaily {
@@ -3720,6 +3726,8 @@ export interface AttendanceMonthlyDay {
     /** 그날 승인된 휴가("연차"·"반차"·"휴무") — 휴가만 있는 날도 days에 들어온다(새 서버) */
     vacation?: string | null;
     note?: string | null;
+    breakMinutes?: number | null;
+    closed?: boolean;
 }
 
 export interface AttendanceMonthlyMember {
@@ -3794,6 +3802,42 @@ export async function getHomeSettings(): Promise<HomeSettings> {
 
 export async function saveHomeSettings(data: HomeSettings): Promise<HomeSettings> {
     return fetchWithAuth('/api/v1/attendance/home-settings', { method: 'PUT', body: JSON.stringify(data) });
+}
+
+/** 휴게시간 자동 빼기 — 근무가 afterMin분 이상이면 deductMin분을 뺀다(기본 꺼짐) */
+export interface BreakRule { afterMin: number; deductMin: number }
+export interface BreakSettings { on: boolean; rules: BreakRule[] }
+
+export async function getBreakSettings(): Promise<BreakSettings> {
+    return fetchWithAuth('/api/v1/attendance/break-settings');
+}
+
+export async function saveBreakSettings(data: BreakSettings): Promise<BreakSettings> {
+    return fetchWithAuth('/api/v1/attendance/break-settings', { method: 'PUT', body: JSON.stringify(data) });
+}
+
+/** 출퇴근 명단에서 뺄 수 있는 사람 — excluded면 현황·월별·대시보드·앱에서 안 보인다 */
+export interface AttendanceExclusion {
+    personId: string;
+    name: string;
+    position?: string | null;
+    admin?: boolean;
+    excluded: boolean;
+    excludedBy?: string | null;
+    excludedAt?: string | null;
+}
+
+export async function getAttendanceExclusions(): Promise<AttendanceExclusion[]> {
+    return fetchWithAuth('/api/v1/attendance/exclusions');
+}
+
+export async function setAttendanceExcluded(personId: string, excluded: boolean): Promise<AttendanceExclusion> {
+    return fetchWithAuth('/api/v1/attendance/exclusions', { method: 'PUT', body: JSON.stringify({ personId, excluded }) });
+}
+
+/** 하루 현황 줄의 '마감' 체크 — 누가·언제 했는지는 서버가 남긴다 */
+export async function setAttendanceClosed(personId: string, date: string, closed: boolean): Promise<{ personId: string; date: string; closed: boolean; closedBy?: string | null; closedAt?: string | null }> {
+    return fetchWithAuth('/api/v1/attendance/closes', { method: 'PUT', body: JSON.stringify({ personId, date, closed }) });
 }
 
 /** 위치를 정한 방법 — 주소로 찾음 · 관리자가 지도에서 · 직원이 댁 앞에서 */

@@ -9,19 +9,21 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Icon } from '@astryxdesign/core/Icon';
-import { FiChevronLeft, FiChevronRight, FiEdit2, FiClock, FiCalendar } from 'react-icons/fi';
+import { Selector } from '@astryxdesign/core/Selector';
+import { FiChevronLeft, FiChevronRight, FiEdit2, FiClock, FiCalendar, FiCheck } from 'react-icons/fi';
 
 import styles from './AttendanceView.module.css';
 import { Loading } from '@/components/Loading';
 import { RefreshButton } from '@/components/ui/RefreshButton';
 import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/AttendanceEditDialog';
 import { FilterTiles, PersonFilters } from '@/components/attendance/AttendanceViewParts';
-import { getAttendanceDaily, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
+import { getAttendanceDaily, setAttendanceClosed, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import { useSeoulToday } from '@/lib/useSeoulToday';
 import { seoulToday, shiftDate, weekdayOf, toHm, isTransportMethod, methodLabel, formatWorked, periodsText } from '@/lib/attendanceDisplay';
 import { attendanceRowKey, recordWho } from '@/lib/attendanceHome';
 import {
+  DAY_SORTS, DAY_SORT_KEY, DEFAULT_DAY_SORT, parseDaySort, type DaySort,
   attemptCountFor, canFillTime, dayCounts, dayStateOf, filterByState, groupRejected, matchPerson, rejectedTitle,
   rowOfGroup, shortWhere, stateLabel, teamOptions, type DayFilter, type DayState,
 } from '@/lib/attendanceView';
@@ -54,9 +56,17 @@ function WorkedCell({ r }: { r: AttendanceDailyRow }) {
   return (
     <div>
       {total && <div className={styles.workedTotal}>{total}</div>}
+      {r.breakMinutes ? <div className={styles.sub} title="휴게시간 자동 빼기를 켜 둬서 머문 시간에서 뺀 값이에요">휴게 {formatWorked(r.breakMinutes)} 뺌</div> : null}
       {periods.length > 1 && <div className={styles.sub}>{periods.length}번 · {periodsText(periods)}</div>}
     </div>
   );
+}
+
+/** 마감 체크 — 케어포에 입력을 끝낸 줄 표시. 누르면 서버에 저장돼 다른 관리자 화면에도 보인다 */
+function closeTitle(r: AttendanceDailyRow): string {
+  if (!r.closed) return `${r.name} 마감 표시하기`;
+  const when = r.closedAt ? r.closedAt.slice(5, 16).replace('T', ' ').replace('-', '/') : '';
+  return `${r.closedBy ?? '관리자'}님이 ${when} 마감했어요 — 누르면 풀어요`;
 }
 
 const STATE_BADGE: Record<DayState, 'neutral' | 'green' | 'blue' | 'yellow' | 'orange'> = {
@@ -73,6 +83,7 @@ export function AttendanceToday({ onNotification }: Props) {
   const [filter, setFilter] = useState<DayFilter>('all');
   const [query, setQuery] = useState('');
   const [team, setTeam] = useState('');
+  const [sort, setSort] = useState<DaySort>(DEFAULT_DAY_SORT);
   const dateInput = useRef<HTMLInputElement>(null);
   const today = useSeoulToday();
   const seq = useRef(0);
@@ -102,6 +113,30 @@ export function AttendanceToday({ onNotification }: Props) {
   }, [today]);
 
   useEffect(() => { setLoading(true); void load(); }, [load]);
+  // 고른 정렬은 이 브라우저에 기억한다(서버 렌더와 달라지지 않게 마운트 뒤에 읽는다)
+  useEffect(() => {
+    try { setSort(parseDaySort(window.localStorage.getItem(DAY_SORT_KEY))); } catch { /* 저장소를 못 써도 기본값 */ }
+  }, []);
+  const changeSort = (v: string) => {
+    const next = parseDaySort(v);
+    setSort(next);
+    try { window.localStorage.setItem(DAY_SORT_KEY, next); } catch { /* 저장소를 못 써도 화면은 그대로 */ }
+  };
+
+  const toggleClosed = async (r: AttendanceDailyRow) => {
+    const pid = r.personId ?? (r.memberId != null ? String(r.memberId) : null);
+    if (!pid) return;
+    const next = !r.closed;
+    // 먼저 칠하고 서버에 저장한다 — 실패하면 되돌린다
+    setData((d) => d && { ...d, rows: d.rows.map((x) => (x === r ? { ...x, closed: next, closedBy: null, closedAt: next ? new Date().toISOString() : null } : x)) });
+    try {
+      const v = await setAttendanceClosed(pid, date, next);
+      setData((d) => d && { ...d, rows: d.rows.map((x) => ((x.personId ?? String(x.memberId)) === pid ? { ...x, closed: v.closed, closedBy: v.closedBy, closedAt: v.closedAt } : x)) });
+    } catch (e) {
+      onNotification(e instanceof Error ? e.message : '마감 표시를 저장하지 못했어요', 'error');
+      void load();
+    }
+  };
   // 오늘을 보고 있는 동안만 1분마다 새로 불러온다
   const firstTick = useRef(true);
   useVisiblePolling(() => {
@@ -119,7 +154,7 @@ export function AttendanceToday({ onNotification }: Props) {
   // 숫자 칸은 이름·팀으로 좁힌 사람들 기준
   const scoped = useMemo(() => allRows.filter((r) => matchPerson(r, query, team)), [allRows, query, team]);
   const counts = useMemo(() => dayCounts(date, today, scoped), [date, today, scoped]);
-  const rows = useMemo(() => filterByState(date, today, scoped, filter), [date, today, scoped, filter]);
+  const rows = useMemo(() => filterByState(date, today, scoped, filter, sort), [date, today, scoped, filter, sort]);
   const groups = useMemo(() => groupRejected(shown?.rejected ?? []), [shown]);
 
   const openEdit = (r: AttendanceDailyRow) =>
@@ -150,6 +185,13 @@ export function AttendanceToday({ onNotification }: Props) {
       icon={<Icon icon={FiEdit2} size="sm" />}
       onClick={() => openEdit(r)}
     />
+  );
+  const closeCell = (r: AttendanceDailyRow) => (
+    <label className={`${styles.closeBox} ${r.closed ? styles.closeBoxOn : ''}`} title={closeTitle(r)}>
+      <input type="checkbox" className={styles.closeInput} checked={!!r.closed} onChange={() => void toggleClosed(r)} aria-label={`${r.name} 마감`} />
+      <span className={styles.closeMark} aria-hidden="true">{r.closed && <FiCheck size={14} />}</span>
+      <span className={styles.closeText}>{r.closed ? '마감' : '마감 전'}</span>
+    </label>
   );
   const noteCell = (r: AttendanceDailyRow) => {
     if (r.note) return <div className={styles.cellNote}>{r.note}</div>;
@@ -196,6 +238,9 @@ export function AttendanceToday({ onNotification }: Props) {
           </span>
         </div>
         <div className={styles.barTools}>
+          <div className={styles.sortPick}>
+            <Selector label="정렬" isLabelHidden value={sort} onChange={changeSort} options={DAY_SORTS.map((o) => ({ value: o.value, label: o.label }))} />
+          </div>
           <PersonFilters query={query} onQuery={setQuery} team={team} onTeam={setTeam} teams={teams} />
           <RefreshButton onRefresh={load} />
         </div>
@@ -225,18 +270,20 @@ export function AttendanceToday({ onNotification }: Props) {
                       <th scope="col">근무 시간</th>
                       <th scope="col">상태</th>
                       <th scope="col">메모</th>
+                      <th scope="col">마감</th>
                       <th scope="col" aria-label="고치기" />
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r) => (
-                      <tr key={attendanceRowKey(r)} className={dayStateOf(date, today, r) === 'missing' ? styles.rowMissing : undefined}>
+                      <tr key={attendanceRowKey(r)} className={[dayStateOf(date, today, r) === 'missing' ? styles.rowMissing : '', r.closed ? styles.rowClosed : ''].filter(Boolean).join(' ') || undefined}>
                         <td className={styles.cellName}>{nameCell(r)}</td>
                         <td>{inCell(r)}</td>
                         <td>{outCell(r)}</td>
                         <td><WorkedCell r={r} /></td>
                         <td>{stateBadge(r)}</td>
                         <td>{noteCell(r)}</td>
+                        <td>{closeCell(r)}</td>
                         <td className={styles.cellAct}>{actionButton(r)}</td>
                       </tr>
                     ))}
@@ -246,12 +293,13 @@ export function AttendanceToday({ onNotification }: Props) {
               {/* 좁은 화면 — 줄마다 쌓는 카드(옆으로 밀지 않아도 다 보인다) */}
               <div className={styles.dayCards}>
                 {rows.map((r) => (
-                  <div key={attendanceRowKey(r)} className={`${styles.dayCard} ${dayStateOf(date, today, r) === 'missing' ? styles.dayCardMissing : ''}`}>
+                  <div key={attendanceRowKey(r)} className={`${styles.dayCard} ${dayStateOf(date, today, r) === 'missing' ? styles.dayCardMissing : ''} ${r.closed ? styles.dayCardClosed : ''}`}>
                     <div className={styles.dayCardHead}>
                       <div style={{ flex: 1, minWidth: 0 }}>{nameCell(r)}</div>
                       {stateBadge(r)}
                       {actionButton(r)}
                     </div>
+                    <div className={styles.dayCardClose}>{closeCell(r)}</div>
                     <div className={styles.dayCardTimes}>
                       <div><div className={styles.sub}>출근</div>{inCell(r)}</div>
                       <div><div className={styles.sub}>퇴근</div>{outCell(r)}</div>
