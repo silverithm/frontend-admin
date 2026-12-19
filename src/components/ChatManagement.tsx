@@ -6,7 +6,7 @@ import { Client, IMessage } from "@stomp/stompjs";
 import { createRoomBoundState, isStaleRoomResponse } from '@/lib/chatRoomSwitch';
 import { fetchChatRooms, fetchChatMessages, fetchChatMessagesAround, fetchFirstMessageOnDate, markChatAsRead, toggleChatReaction, createChatRoom, fetchChatParticipants, getChatMentionTargets, addChatParticipants, deleteChatRoom, leaveChatRoom, deleteChatMessage, editChatMessage, uploadChatFile, updateChatRoomNotice, searchChatMessages, setChatRoomPinned, renameChatRoom, makeChatTask, CHAT_ROOM_NAME_MAX } from '@/lib/apiService';
 import ScheduleCreateDialog from '@/components/ScheduleCreateDialog';
-import { openOrCreateDirectRoom } from '@/lib/directChat';
+import { openOrCreateDirectRoom, OPEN_DIRECT_CHAT_EVENT, type DirectChatMember } from '@/lib/directChat';
 import { getMyChatUserId } from '@/lib/chatIdentity';
 import { createChatClient } from '@/lib/chatSocket';
 import { applyIncoming, isLocalOnly } from '@/lib/chatSend';
@@ -1277,6 +1277,19 @@ export function ChatManagement({ onNotification, isAdmin = true, initialRoomId =
             setIsOpeningDirect(false);
         }
     };
+
+    // 오른쪽 '상태표시바'에서 직원을 누르면(requestDirectChat) 이 화면 안에서 그 사람과의 1:1 방을 연다.
+    // 채팅 탭에는 말풍선(FloatingChat)이 없어 이 화면이 그 신호를 받는다. 리스너는 한 번만 달고 최신 함수는 ref로 넘긴다.
+    const openDirectChatRef = useRef(openDirectChat);
+    openDirectChatRef.current = openDirectChat;
+    useEffect(() => {
+        const onOpenDirect = (event: Event) => {
+            const member = (event as CustomEvent<DirectChatMember>).detail;
+            if (member) void openDirectChatRef.current(member);
+        };
+        window.addEventListener(OPEN_DIRECT_CHAT_EVENT, onOpenDirect);
+        return () => window.removeEventListener(OPEN_DIRECT_CHAT_EVENT, onOpenDirect);
+    }, []);
 
     /** 내 프로필 사진 — 인원 목록에 내가 섞여 있으므로 거기서 꺼낸다 */
     const myProfileImageUrl = useMemo(
