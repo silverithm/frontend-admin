@@ -1498,6 +1498,16 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
       {/* 배차 모드: 노선배차표 + 출결 패널 (카톡 공지 그대로 한 화면 + 옆에서 바로 출결 체크) */}
       {isDispatchMode && dispatchSubTab === 'board' && (
         <div className="carev-dispatch-board-layout">
+          <div className="carev-dispatch-board-layout-attendance">
+            <DispatchAttendancePanel
+              date={dispatchBoardDate}
+              routeType={dispatchBoardRouteType}
+              settings={dispatchSettings}
+              onNotification={(message, type) =>
+                showAlert({ type: type === 'error' ? 'error' : 'success', title: '출결', message })
+              }
+            />
+          </div>
           <DispatchBoard
             settings={dispatchSettings}
             vacations={dispatchVacations}
@@ -1516,16 +1526,6 @@ export default function ScheduleCalendar({ isAdmin = false, mode = 'schedule', i
             onRouteTypeChange={setDispatchBoardRouteType}
             companyElders={dispatchCompanyElders}
           />
-          <div className="carev-dispatch-board-layout-attendance">
-            <DispatchAttendancePanel
-              date={dispatchBoardDate}
-              routeType={dispatchBoardRouteType}
-              settings={dispatchSettings}
-              onNotification={(message, type) =>
-                showAlert({ type: type === 'error' ? 'error' : 'success', title: '출결', message })
-              }
-            />
-          </div>
         </div>
       )}
 
