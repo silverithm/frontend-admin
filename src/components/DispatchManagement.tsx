@@ -262,6 +262,14 @@ export default function DispatchManagement({ onNotification }: DispatchManagemen
               transition={{ duration: 0.2, ease: easeStandard }}
             >
               <div className="carev-dispatch-board-layout">
+                <div className="carev-dispatch-board-layout-attendance">
+                  <DispatchAttendancePanel
+                    date={boardDate}
+                    routeType={boardRouteType}
+                    settings={settings}
+                    onNotification={onNotification}
+                  />
+                </div>
                 <DispatchBoard
                   settings={settings}
                   vacations={vacations}
@@ -278,14 +286,6 @@ export default function DispatchManagement({ onNotification }: DispatchManagemen
                   onRouteTypeChange={setBoardRouteType}
                   companyElders={companyElders}
                 />
-                <div className="carev-dispatch-board-layout-attendance">
-                  <DispatchAttendancePanel
-                    date={boardDate}
-                    routeType={boardRouteType}
-                    settings={settings}
-                    onNotification={onNotification}
-                  />
-                </div>
               </div>
             </motion.div>
           )}
