@@ -2809,6 +2809,16 @@ export async function deleteCompanyElder(id: string | number) {
     });
 }
 
+/** 삭제하면 함께 지워질 과거 출석 기록 건수 — 못 가져오면 null(문구만 일반형으로) */
+export async function getElderDeleteImpact(id: string | number): Promise<number | null> {
+    try {
+        const data = await fetchWithAuth(`/v1/elders/company/elder/${id}/delete-impact`);
+        return typeof data?.attendanceCount === 'number' ? data.attendanceCount : null;
+    } catch {
+        return null;
+    }
+}
+
 // ================== 출석 관리 API ==================
 
 // 직원 출석 요약 (대시보드용)
