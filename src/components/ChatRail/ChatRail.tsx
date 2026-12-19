@@ -241,6 +241,7 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
         [orgMembers, onlineUserIds, userId],
     );
 
+    // 나는 목록 맨 위에 따로 그려지는 '접속 중' 사람이라 숫자에는 +1로 포함해 센다
     const onlineCount = useMemo(
         () => sortedMembers.filter(m => onlineUserIds.has(m.id)).length,
         [sortedMembers, onlineUserIds],
@@ -349,7 +350,7 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
                                     <div className="carev-chat-rail-sechead carev-chat-rail-sechead-static">
                                         <Text type="label" weight="semibold">직원</Text>
                                         {membersStatus === "loaded" && (
-                                            <Text type="supporting" color="secondary">접속 중 {onlineCount} · 전체 {sortedMembers.length}</Text>
+                                            <Text type="supporting" color="secondary">접속 중 {onlineCount + 1} · 전체 {sortedMembers.length + 1}</Text>
                                         )}
                                     </div>
                                     <div className="carev-chat-rail-section">
@@ -425,11 +426,9 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
                         <button type="button" className="carev-chat-rail-strip-label" onClick={() => update({ isOpen: true })}>
                             상태표시바
                         </button>
-                        {onlineCount > 0 && (
-                            <span className="carev-chat-rail-strip-badge">
-                                <Badge variant="neutral" label={onlineCount > 99 ? "99+" : onlineCount} />
-                            </span>
-                        )}
+                        <span className="carev-chat-rail-strip-badge">
+                            <Badge variant="neutral" label={onlineCount + 1 > 99 ? "99+" : onlineCount + 1} />
+                        </span>
                     </motion.aside>
                 )}
             </AnimatePresence>
