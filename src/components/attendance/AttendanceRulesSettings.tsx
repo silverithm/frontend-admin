@@ -110,7 +110,7 @@ function BreakSettingsCard({ onNotification }: Props) {
                 <span>부터</span>
                 <input type="time" step={300} className={styles.timeInput} aria-label={`${w.name || `휴게시간대 ${i + 1}`} 끝`} value={w.end === '24:00' ? '23:59' : w.end} onChange={(e) => setWin(i, { end: e.target.value })} />
                 <span>까지</span>
-                <Button label={`휴게시간대 ${i + 1} 지우기`} variant="ghost" size="sm" onClick={() => setDraft((d) => d && { ...d, windows: d.windows.filter((_, k) => k !== i) })} />
+                <Button label={`휴게시간대 ${i + 1} 지우기`} variant="ghost" size="sm" onClick={() => setDraft((d) => d && { ...d, windows: d.windows.filter((_, k) => k !== i) })}>지우기</Button>
               </div>
             ))}
             {draft.windows.length < MAX_WINDOWS && (
@@ -137,7 +137,7 @@ function BreakSettingsCard({ onNotification }: Props) {
                 </div>
                 <span>분 빼기</span>
                 {draft.rules.length > 1 && (
-                  <Button label={`기준 ${i + 1} 지우기`} variant="ghost" size="sm" onClick={() => setDraft((d) => d && { ...d, rules: d.rules.filter((_, k) => k !== i) })} />
+                  <Button label={`기준 ${i + 1} 지우기`} variant="ghost" size="sm" onClick={() => setDraft((d) => d && { ...d, rules: d.rules.filter((_, k) => k !== i) })}>지우기</Button>
                 )}
               </div>
             ))}
