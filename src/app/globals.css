@@ -1956,8 +1956,10 @@ html {
   }
   .carev-doc-footer { margin-top: auto; padding-top: 24px; }
   .carev-doc-reject-banner { border-radius: 0; }
-  @page { size: A4; margin: 15mm; }
 }
+
+/* 모든 인쇄물의 기본 종이 여백(최상위 규칙) — 자기 @page 를 쓰지 않는 인쇄(전자결재 iframe 등)도 15mm 를 갖는다. 개별 인쇄가 자기 @page 로 덮어쓴다 */
+@page { size: A4; margin: 15mm; }
 
 /* ── 커뮤니티 리치 텍스트 에디터 ─────────────────────────── */
 .carev-richtext-editor:empty::before {
