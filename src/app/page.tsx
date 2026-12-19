@@ -41,6 +41,7 @@ import { LEGAL_LINKS } from '@/lib/businessInfo';
 import { BASIC_PLAN, FREE_TRIAL_DAYS, PLAN_FEATURES } from '@/lib/pricing';
 import { LTC_PAGES } from '@/lib/ltcPages';
 import VideoFacade from '@/components/public/VideoFacade';
+import HomeLoginCard from '@/components/public/HomeLoginCard';
 
 /** 랜딩에 노출할 제휴 기관 — 없으면 섹션 자체를 렌더링하지 않는다. */
 const FEATURED_PARTNERS = getFeaturedAds();
@@ -375,16 +376,17 @@ export default function LandingPage() {
                         transition={{ duration: duration.mediumMax }}
                     >
                         <VStack gap={10}>
-                            <VStack gap={6} hAlign="center">
-                                <VStack gap={3} hAlign="center">
-                                    <Heading level={1} type="display-1" justify="center" textWrap="balance">
+                            <div className="carev-home-hero">
+                            <VStack gap={6} hAlign="start">
+                                <VStack gap={3} hAlign="start">
+                                    <Heading level={1} type="display-1" justify="start" textWrap="balance">
                                         장기요양기관 운영, 케어브이 하나로
                                     </Heading>
                                     <div style={{ maxWidth: 680 }}>
                                         <Text
                                             type="large"
                                             color="secondary"
-                                            justify="center"
+                                            justify="start"
                                             textWrap="balance"
                                             display="block"
                                         >
@@ -394,8 +396,8 @@ export default function LandingPage() {
                                     </div>
                                 </VStack>
 
-                                <VStack gap={3} hAlign="center">
-                                    <HStack gap={3} wrap="wrap" hAlign="center">
+                                <VStack gap={3} hAlign="start">
+                                    <HStack gap={3} wrap="wrap" hAlign="start">
                                         <Button
                                             label="30일 무료로 시작하기"
                                             variant="primary"
@@ -418,7 +420,7 @@ export default function LandingPage() {
                                     </HStack>
 
                                     {/* 2. 신뢰 시그널 — CTA 바로 아래에서 망설임을 줄인다 */}
-                                    <HStack gap={4} wrap="wrap" hAlign="center">
+                                    <HStack gap={4} wrap="wrap" hAlign="start">
                                         {TRUST_SIGNALS.map((signal) => (
                                             <HStack key={signal} gap={1} vAlign="center">
                                                 <Icon icon={FiCheck} size="xsm" color="accent" />
@@ -430,6 +432,8 @@ export default function LandingPage() {
                                     </HStack>
                                 </VStack>
                             </VStack>
+                            <HomeLoginCard />
+                            </div>
 
                             <DashboardPreview />
                         </VStack>

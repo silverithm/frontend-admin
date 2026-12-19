@@ -16,11 +16,12 @@ import { Text } from '@astryxdesign/core/Text';
 import { Link } from '@astryxdesign/core/Link';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { signin, memberSignin, findPassword, findMemberPassword, startDemo } from '@/lib/apiService';
+import { findPassword, findMemberPassword, startDemo } from '@/lib/apiService';
 import { subscriptionService } from '@/services/subscription';
 import { useAlert } from '@/components/Alert';
 import { LoginType } from '@/types/auth';
 import { readReturnPath } from '@/lib/authState';
+import { submitLogin, loginErrorMessage } from '@/lib/loginFlow';
 import NextLink from 'next/link';
 import '@/styles/public.css';
 
@@ -155,28 +156,10 @@ export default function LoginPage() {
     setError('');
 
     try {
-      // 로그인 타입 저장
-      localStorage.setItem('lastLoginType', loginType);
+      // 토큰 저장·로그인 유형·이메일 기억은 첫 화면 로그인 카드와 같은 공용 함수가 한다
+      await submitLogin(loginType, formData.email, formData.password, rememberEmail);
 
       if (loginType === 'admin') {
-        // 관리자 로그인 - Spring Boot 백엔드로 로그인 요청
-        await signin(formData.email, formData.password);
-        localStorage.setItem('userRole', 'ROLE_ADMIN');
-        localStorage.setItem('loginType', 'admin');
-
-        // 아이디 기억하기 처리
-        try {
-          if (rememberEmail) {
-            localStorage.setItem('rememberedEmail', formData.email);
-            localStorage.setItem('rememberEmail', 'true');
-          } else {
-            localStorage.removeItem('rememberedEmail');
-            localStorage.removeItem('rememberEmail');
-          }
-        } catch (error) {
-          console.error('localStorage 저장 오류:', error);
-        }
-
         // 결제 화면에서 넘어왔으면 그대로 돌려보낸다 (결제 화면이 구독 상태를 다시 확인한다)
         if (returnPath) {
           router.push(returnPath);
@@ -186,49 +169,12 @@ export default function LoginPage() {
         // 로그인 성공 후 구독 상태 확인
         await checkSubscriptionAndRedirect();
       } else {
-        // 직원 로그인
-        await memberSignin(formData.email, formData.password);
-
-        // 아이디 기억하기 처리
-        try {
-          if (rememberEmail) {
-            localStorage.setItem('rememberedEmail', formData.email);
-            localStorage.setItem('rememberEmail', 'true');
-          } else {
-            localStorage.removeItem('rememberedEmail');
-            localStorage.removeItem('rememberEmail');
-          }
-        } catch (error) {
-          console.error('localStorage 저장 오류:', error);
-        }
-
         // 직원은 직원 전용 페이지로 이동
-        localStorage.setItem('loginType', 'employee');
         router.push(returnPath === '/drive' ? '/drive' : '/employee');
       }
     } catch (error) {
       console.error('로그인 오류:', error);
-
-      // 더 자세한 오류 메시지 표시
-      if (error instanceof Error) {
-        if (error.message.includes('400')) {
-          setError('이메일 또는 비밀번호가 올바르지 않습니다.');
-        } else if (error.message.includes('401')) {
-          setError('인증에 실패했습니다. 이메일과 비밀번호를 확인해주세요.');
-        } else if (error.message.includes('500')) {
-          setError('서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
-        } else if (error instanceof TypeError) {
-          // fetch 자체가 실패(오프라인·연결 끊김) — 예전엔 '로그인 오류: Failed to fetch'가 그대로 떴다
-          setError('인터넷 연결을 확인한 뒤 다시 로그인해 주세요.');
-        } else if (/로그인 실패: 5\d\d/.test(error.message)) {
-          // 502·503·504 — 예전엔 '로그인 오류: 로그인 실패: 502 Bad Gateway'
-          setError('서버가 잠시 응답하지 않아요. 잠시 후 다시 로그인해 주세요.');
-        } else {
-          setError(`로그인 오류: ${error.message}`);
-        }
-      } else {
-        setError('알 수 없는 오류가 발생했습니다.');
-      }
+      setError(loginErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
