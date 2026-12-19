@@ -125,7 +125,8 @@ export default function DispatchAttendancePanel({
 
   return (
     <VStack gap={3}>
-      <Card variant="muted" padding={3}>
+      {/* 오른쪽 차량표(Card padding 4·테두리)와 위 끝·안쪽 여백을 맞춘다 */}
+      <Card padding={4}>
         <VStack gap={2}>
           <Text weight="bold">
             출결 · {dateLabel} · 어르신 {rows.length}명 (가나다순) · 결석 {absentCount}명
