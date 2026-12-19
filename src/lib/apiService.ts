@@ -3693,6 +3693,8 @@ export interface AttendanceDailyRow {
     workedMinutes?: number | null;
     /** 자동으로 뺀 휴게(분) — 안 뺐으면 없다 */
     breakMinutes?: number | null;
+    /** 왜 뺐는지(마우스를 올렸을 때 보일 글) */
+    breakNote?: string | null;
     /** 관리자가 '마감' 체크한 줄 — 누가·언제(ISO) */
     closed?: boolean;
     closedBy?: string | null;
@@ -3727,6 +3729,7 @@ export interface AttendanceMonthlyDay {
     vacation?: string | null;
     note?: string | null;
     breakMinutes?: number | null;
+    breakNote?: string | null;
     closed?: boolean;
 }
 
@@ -3804,9 +3807,13 @@ export async function saveHomeSettings(data: HomeSettings): Promise<HomeSettings
     return fetchWithAuth('/api/v1/attendance/home-settings', { method: 'PUT', body: JSON.stringify(data) });
 }
 
-/** 휴게시간 자동 빼기 — 근무가 afterMin분 이상이면 deductMin분을 뺀다(기본 꺼짐) */
+/** 휴게시간 자동 빼기 — OFF(기본) · WINDOW(정해진 휴게시간대와 겹친 만큼) · HOURS(근무 시간 기준) */
+export type BreakMode = 'OFF' | 'WINDOW' | 'HOURS';
+/** 근무가 afterMin분 이상이면 deductMin분을 뺀다 */
 export interface BreakRule { afterMin: number; deductMin: number }
-export interface BreakSettings { on: boolean; rules: BreakRule[] }
+/** 정해진 휴게시간대 — start·end는 "HH:mm" (끝은 "24:00"도 가능) */
+export interface BreakWindow { name: string; start: string; end: string }
+export interface BreakSettings { mode: BreakMode; rules: BreakRule[]; windows: BreakWindow[] }
 
 export async function getBreakSettings(): Promise<BreakSettings> {
     return fetchWithAuth('/api/v1/attendance/break-settings');
@@ -3816,11 +3823,12 @@ export async function saveBreakSettings(data: BreakSettings): Promise<BreakSetti
     return fetchWithAuth('/api/v1/attendance/break-settings', { method: 'PUT', body: JSON.stringify(data) });
 }
 
-/** 출퇴근 명단에서 뺄 수 있는 사람 — excluded면 현황·월별·대시보드·앱에서 안 보인다 */
+/** 출퇴근 명단 — 기관의 직원·관리자 전부. excluded면 현황·월별·대시보드·앱에서 안 보인다 */
 export interface AttendanceExclusion {
     personId: string;
     name: string;
     position?: string | null;
+    team?: string | null;
     admin?: boolean;
     excluded: boolean;
     excludedBy?: string | null;
@@ -3835,9 +3843,19 @@ export async function setAttendanceExcluded(personId: string, excluded: boolean)
     return fetchWithAuth('/api/v1/attendance/exclusions', { method: 'PUT', body: JSON.stringify({ personId, excluded }) });
 }
 
+/** 여러 명을 한 번에 — 바뀐 사람 수를 돌려준다 */
+export async function setAttendanceExcludedBulk(personIds: string[], excluded: boolean): Promise<{ changed: number }> {
+    return fetchWithAuth('/api/v1/attendance/exclusions/bulk', { method: 'PUT', body: JSON.stringify({ personIds, excluded }) });
+}
+
 /** 하루 현황 줄의 '마감' 체크 — 누가·언제 했는지는 서버가 남긴다 */
 export async function setAttendanceClosed(personId: string, date: string, closed: boolean): Promise<{ personId: string; date: string; closed: boolean; closedBy?: string | null; closedAt?: string | null }> {
     return fetchWithAuth('/api/v1/attendance/closes', { method: 'PUT', body: JSON.stringify({ personId, date, closed }) });
+}
+
+/** 전체 마감·전체 해제 — 여러 줄을 한 번에 */
+export async function setAttendanceClosedBulk(date: string, personIds: string[], closed: boolean): Promise<{ date: string; closed: boolean; changed: number; closedBy?: string | null; closedAt?: string | null }> {
+    return fetchWithAuth('/api/v1/attendance/closes/bulk', { method: 'PUT', body: JSON.stringify({ date, personIds, closed }) });
 }
 
 /** 위치를 정한 방법 — 주소로 찾음 · 관리자가 지도에서 · 직원이 댁 앞에서 */

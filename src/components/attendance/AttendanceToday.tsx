@@ -17,7 +17,7 @@ import { Loading } from '@/components/Loading';
 import { RefreshButton } from '@/components/ui/RefreshButton';
 import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/AttendanceEditDialog';
 import { FilterTiles, PersonFilters } from '@/components/attendance/AttendanceViewParts';
-import { getAttendanceDaily, setAttendanceClosed, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
+import { getAttendanceDaily, setAttendanceClosed, setAttendanceClosedBulk, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import { useSeoulToday } from '@/lib/useSeoulToday';
 import { seoulToday, shiftDate, weekdayOf, toHm, isTransportMethod, methodLabel, formatWorked, periodsText } from '@/lib/attendanceDisplay';
@@ -56,7 +56,7 @@ function WorkedCell({ r }: { r: AttendanceDailyRow }) {
   return (
     <div>
       {total && <div className={styles.workedTotal}>{total}</div>}
-      {r.breakMinutes ? <div className={styles.sub} title="휴게시간 자동 빼기를 켜 둬서 머문 시간에서 뺀 값이에요">휴게 {formatWorked(r.breakMinutes)} 뺌</div> : null}
+      {r.breakMinutes ? <div className={styles.sub} title={r.breakNote ?? '휴게시간 자동 빼기로 머문 시간에서 뺀 값이에요'}>휴게 {formatWorked(r.breakMinutes)} 뺌</div> : null}
       {periods.length > 1 && <div className={styles.sub}>{periods.length}번 · {periodsText(periods)}</div>}
     </div>
   );
@@ -123,6 +123,27 @@ export function AttendanceToday({ onNotification }: Props) {
     try { window.localStorage.setItem(DAY_SORT_KEY, next); } catch { /* 저장소를 못 써도 화면은 그대로 */ }
   };
 
+  const rowPid = (r: AttendanceDailyRow) => r.personId ?? (r.memberId != null ? String(r.memberId) : null);
+
+  /** 지금 보이는 줄 전부 마감·해제 — 한 번 호출로 서버가 한꺼번에 처리한다 */
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const closeAll = async (closed: boolean) => {
+    const targets = (rowsRef.current).filter((r) => !!r.closed !== closed).map(rowPid).filter((x): x is string => !!x);
+    if (targets.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const v = await setAttendanceClosedBulk(date, targets, closed);
+      const set = new Set(targets);
+      setData((d) => d && { ...d, rows: d.rows.map((x) => { const pid = rowPid(x); return pid && set.has(pid) ? { ...x, closed, closedBy: v.closedBy, closedAt: closed ? v.closedAt : null } : x; }) });
+      onNotification(closed ? `${v.changed}명을 마감했어요` : `${v.changed}명의 마감을 풀었어요`, 'success');
+    } catch (e) {
+      onNotification(e instanceof Error ? e.message : '마감을 저장하지 못했어요', 'error');
+      void load();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const toggleClosed = async (r: AttendanceDailyRow) => {
     const pid = r.personId ?? (r.memberId != null ? String(r.memberId) : null);
     if (!pid) return;
@@ -155,6 +176,9 @@ export function AttendanceToday({ onNotification }: Props) {
   const scoped = useMemo(() => allRows.filter((r) => matchPerson(r, query, team)), [allRows, query, team]);
   const counts = useMemo(() => dayCounts(date, today, scoped), [date, today, scoped]);
   const rows = useMemo(() => filterByState(date, today, scoped, filter, sort), [date, today, scoped, filter, sort]);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const closedCount = rows.filter((r) => r.closed).length;
   const groups = useMemo(() => groupRejected(shown?.rejected ?? []), [shown]);
 
   const openEdit = (r: AttendanceDailyRow) =>
@@ -260,6 +284,16 @@ export function AttendanceToday({ onNotification }: Props) {
             <Card padding={0}><div className={styles.emptyBox}>이 조건에 맞는 직원이 없어요</div></Card>
           ) : (
             <Card padding={0}>
+              <div className={styles.closeBar}>
+                <div className={styles.closeProgress}>
+                  <Text type="label" weight="semibold">마감 {closedCount}/{rows.length}</Text>
+                  <span className={styles.closeTrack} aria-hidden="true"><span className={styles.closeFill} style={{ width: `${rows.length ? Math.round((closedCount / rows.length) * 100) : 0}%` }} /></span>
+                </div>
+                <HStack gap={2}>
+                  <Button label="전체 마감" variant="secondary" size="sm" onClick={() => void closeAll(true)} isDisabled={bulkBusy || closedCount === rows.length} />
+                  <Button label="전체 해제" variant="secondary" size="sm" onClick={() => void closeAll(false)} isDisabled={bulkBusy || closedCount === 0} />
+                </HStack>
+              </div>
               <div className={styles.dayTableWrap}>
                 <table className={styles.dayTable}>
                   <thead>
