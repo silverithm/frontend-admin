@@ -52,6 +52,19 @@ export interface MapCheck {
   label: string;
 }
 
+/** 출퇴근 하루 현황의 핀 — 같은 자리·같은 종류는 count로 묶는다 */
+export interface MapScanMarker {
+  id: string;
+  at: LatLng;
+  kind: 'in' | 'out' | 'pending' | 'rejected';
+  count: number;
+  /** 점에 올려 둘 때 보이는 말(툴팁) */
+  label: string;
+  selected?: boolean;
+  /** 다른 사람을 골랐을 때 흐리게 */
+  dim?: boolean;
+}
+
 export interface TransportMapProps {
   center?: { at: LatLng; radiusM: number; label?: string | null } | null;
   homes?: MapHome[];
@@ -66,6 +79,9 @@ export interface TransportMapProps {
   fitPoints?: LatLng[];
   trips?: MapTrip[];
   checks?: MapCheck[];
+  /** 출퇴근 하루 현황 핀(종류 색·숫자) — 눌림은 onMarkerClick */
+  markers?: MapScanMarker[];
+  onMarkerClick?: (id: string) => void;
   /** 이 값이 바뀔 때만 내용에 맞춰 화면을 다시 맞춘다 */
   fitKey?: string | number;
   onMapClick?: (lat: number, lng: number) => void;

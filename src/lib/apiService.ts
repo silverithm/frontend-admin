@@ -3718,6 +3718,11 @@ export interface AttendanceDaily {
     rejected: { memberName: string; time: string; result: string; distanceM?: number | null; method?: AttendanceMethod | null; place?: string | null; elderName?: string | null; personId?: string | null }[];
 }
 
+/** 출퇴근 하루 현황 지도 — 그날 찍은 위치·시각·결과 (관리자만) */
+export async function getAttendanceScans(date: string): Promise<import('./attendanceScanMap').AttendanceDayMapData> {
+    return fetchWithAuth(`/api/v1/attendance/scans?date=${encodeURIComponent(date)}`);
+}
+
 export async function getAttendanceDaily(date: string): Promise<AttendanceDaily> {
     return fetchWithAuth(`/api/v1/attendance/daily?date=${encodeURIComponent(date)}`);
 }

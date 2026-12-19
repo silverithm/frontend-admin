@@ -56,3 +56,21 @@ test('반경 네 점은 중심에서 대략 그 거리', () => {
   const [n] = circleExtent([35.18, 128.1], 111_320);
   assert.ok(Math.abs(n[0] - 36.18) < 1e-9);
 });
+
+test('payload: 출퇴근 핀(scans)을 읽고 틀린 줄·중복은 버린다, 거절은 화면 맞추기에서 뺀다', () => {
+  const a = parseAppMapPayload({
+    scans: [
+      { id: 'in:1', lat: 35.17, lng: 128.08, kind: 'in', count: 3, label: '홍길동 · 출근 08:09' },
+      { id: 'in:1', lat: 35.2, lng: 128.2, kind: 'in' },
+      { id: 'bad', lat: 'x', lng: 128.1, kind: 'in' },
+      { id: 'k', lat: 35.1, lng: 128.1, kind: 'zzz' },
+      { id: 'rej:1', lat: 36.5, lng: 129.5, kind: 'rejected', label: '거절' },
+    ],
+    selectedScanId: 'in:1',
+  })!;
+  assert.deepEqual(a.scans.map((x) => x.id), ['in:1', 'rej:1']);
+  assert.equal(a.scans[0].count, 3);
+  assert.equal(a.selectedScanId, 'in:1');
+  assert.deepEqual(appMapFitPoints(a), [[35.17, 128.08]]);
+  assert.equal(parseAppMapPayload({ scans: [], selectedScanId: 'nope' })!.selectedScanId, null);
+});

@@ -8,7 +8,12 @@ export type LatLngTuple = [number, number];
 
 export interface AppMapHome { id: number; at: LatLngTuple; name: string; address: string }
 
+/** 출퇴근 하루 현황 핀(2026-12-19) — kind는 in|out|pending|rejected, count는 같은 자리 묶음 수, label은 눌렀을 때 보일 글(여러 줄 가능) */
+export interface AppMapScan { id: string; at: LatLngTuple; kind: 'in' | 'out' | 'pending' | 'rejected'; count: number; label: string }
+
 export interface AppMapState {
+  scans: AppMapScan[];
+  selectedScanId: string | null;
   center: { at: LatLngTuple; radiusM: number; label: string } | null;
   homes: AppMapHome[];
   selectedId: number | null;
@@ -17,7 +22,7 @@ export interface AppMapState {
   fit: AppMapFit;
 }
 
-export const EMPTY_APP_MAP: AppMapState = { center: null, homes: [], selectedId: null, homeRadiusM: null, me: null, fit: 'all' };
+export const EMPTY_APP_MAP: AppMapState = { scans: [], selectedScanId: null, center: null, homes: [], selectedId: null, homeRadiusM: null, me: null, fit: 'all' };
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const validLat = (v: unknown): v is number => isNum(v) && v >= -90 && v <= 90;
@@ -63,10 +68,26 @@ export function parseAppMapPayload(raw: unknown): AppMapState | null {
   const acc = (o.me as { accuracyM?: unknown } | undefined)?.accuracyM;
   const me = m ? { at: m, accuracyM: isNum(acc) && acc > 0 ? acc : null } : null;
 
+  const scans: AppMapScan[] = [];
+  const seenScan = new Set<string>();
+  if (Array.isArray(o.scans)) {
+    for (const x of o.scans) {
+      if (!x || typeof x !== 'object') continue;
+      const r = x as Record<string, unknown>;
+      const at = point(r);
+      const id = typeof r.id === 'string' ? r.id : '';
+      const kind = r.kind === 'in' || r.kind === 'out' || r.kind === 'pending' || r.kind === 'rejected' ? r.kind : null;
+      if (!at || !id || !kind || seenScan.has(id)) continue;
+      seenScan.add(id);
+      scans.push({ id, at, kind, count: isNum(r.count) && r.count > 1 ? Math.floor(r.count) : 1, label: text(r.label, 400) });
+    }
+  }
+  const selectedScanId = typeof o.selectedScanId === 'string' && seenScan.has(o.selectedScanId) ? o.selectedScanId : null;
+
   const selectedId = isNum(o.selectedId) && seen.has(o.selectedId) ? o.selectedId : null;
   const homeRadiusM = isNum(o.homeRadiusM) && o.homeRadiusM > 0 ? o.homeRadiusM : null;
   const fit: AppMapFit = o.fit === 'selected' || o.fit === 'me' || o.fit === 'none' ? o.fit : 'all';
-  return { center, homes, selectedId, homeRadiusM, me, fit };
+  return { scans, selectedScanId, center, homes, selectedId, homeRadiusM, me, fit };
 }
 
 /** 반경 원이 화면에 들어오게 — 중심에서 동서남북으로 radiusM만큼 간 네 점 */
@@ -87,5 +108,7 @@ export function appMapFitPoints(s: AppMapState): LatLngTuple[] {
   const centerPts = s.center ? [s.center.at, ...circleExtent(s.center.at, s.center.radiusM)] : [];
   // 고른 댁의 반경 원도 잘리지 않게
   const selRing = sel && s.homeRadiusM ? circleExtent(sel.at, s.homeRadiusM) : [];
-  return [...s.homes.map((h) => h.at), ...centerPts, ...mePts, ...selRing];
+  // 거절 핀은 멀리 떨어져 있기 쉬워 화면 맞추기에서 뺀다
+  const scanPts = s.scans.filter((x) => x.kind !== 'rejected').map((x) => x.at);
+  return [...s.homes.map((h) => h.at), ...centerPts, ...mePts, ...selRing, ...scanPts];
 }

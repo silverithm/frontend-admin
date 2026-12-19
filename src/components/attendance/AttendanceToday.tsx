@@ -17,6 +17,7 @@ import { Loading } from '@/components/Loading';
 import { RefreshButton } from '@/components/ui/RefreshButton';
 import { AttendanceEditDialog, type EditTarget } from '@/components/attendance/AttendanceEditDialog';
 import { FilterTiles, PersonFilters } from '@/components/attendance/AttendanceViewParts';
+import { AttendanceDayMap } from '@/components/attendance/AttendanceDayMap';
 import { getAttendanceDaily, setAttendanceClosed, type AttendanceDaily, type AttendanceDailyRow } from '@/lib/apiService';
 import { useVisiblePolling } from '@/lib/useVisiblePolling';
 import { useSeoulToday } from '@/lib/useSeoulToday';
@@ -84,6 +85,7 @@ export function AttendanceToday({ onNotification }: Props) {
   const [query, setQuery] = useState('');
   const [team, setTeam] = useState('');
   const [sort, setSort] = useState<DaySort>(DEFAULT_DAY_SORT);
+  const [mapPerson, setMapPerson] = useState<string | null>(null); // 지도에서 고른 사람 — 표 줄을 눌러도 바뀐다
   const dateInput = useRef<HTMLInputElement>(null);
   const today = useSeoulToday();
   const seq = useRef(0);
@@ -163,7 +165,7 @@ export function AttendanceToday({ onNotification }: Props) {
   const nameCell = (r: AttendanceDailyRow) => (
     <div>
       <div className={styles.nameLine}>
-        <span className={styles.nameMain}>{r.name}</span>
+        <button type="button" className={styles.nameMain} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", cursor: "pointer", textAlign: "left" }} title="지도에서 이 사람이 찍은 자리 보기" onClick={() => setMapPerson(attendanceRowKey(r))}>{r.name}</button>
         {r.admin && <Badge variant="neutral" label="관리자" />}
         {r.vacation && <Badge variant="blue" label={r.vacation} />}
       </div>
@@ -253,6 +255,8 @@ export function AttendanceToday({ onNotification }: Props) {
       ) : (
         <>
           <FilterTiles counts={counts} value={filter} onChange={setFilter} isPast={isPast} />
+
+          <AttendanceDayMap date={date} version={shown} personKey={mapPerson} onPickPerson={setMapPerson} />
 
           {allRows.length === 0 ? (
             <EmptyState isCompact icon={<Icon icon={FiClock} size="lg" />} title="표시할 직원이 없어요" />
