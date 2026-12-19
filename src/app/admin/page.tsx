@@ -2119,11 +2119,10 @@ export default function AdminPage() {
 
             </main>
 
-            {/* 채팅 탭에서는 패널을 그리지 않는다 — 다만 언마운트는 하지 않는다. 안 읽은 수 폴링이
-                사이드바 채팅 배지와 채팅 탭 안의 '다른 방' 새 메시지 알림에 계속 필요하다.
+            {/* 상태표시바는 채팅 탭에서도 그린다(2026-12-19 "전부 다 통일") — 직원을 누르면 ChatManagement가 1:1 방을 연다.
+                안 읽은 수 폴링은 사이드바 채팅 배지와 채팅 탭 안의 '다른 방' 새 메시지 알림에 계속 필요하다.
                 다른 탭의 새 메시지는 오른쪽 아래 말풍선(FloatingChat)이 직접 알린다. */}
             <ChatRail
-                hidden={activeMainTab === "chat"}
                 currentRoomId={activeMainTab === "chat" ? activeChatRoomId : null}
                 onUnreadChange={setChatUnread}
                 // 다른 방에 새 메시지가 오면 알림 카드가 바로 다시 받는다(검은 토스트 대신)

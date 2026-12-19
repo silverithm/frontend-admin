@@ -54,7 +54,6 @@ interface ChatRailProps {
     /** 전체 안 읽은 메시지 수를 셸에 알린다 — 사이드바 채팅 탭 배지가 이 값을 쓴다 */
     onUnreadChange?: (total: number) => void;
     /**
-     * (채팅 탭: 그 화면 안에 같은 직원 목록(직원 탭)이 있고 1:1 말풍선이 없어 패널을 그리지 않는다)
      * 화면엔 그리지 않되(다른 탭 위에 겹치지 않게) 폴링은 계속 돈다 — 채팅 탭 안에서도
      * '지금 보는 방이 아닌 다른 방'의 새 메시지 토스트를 띄우려면 언마운트하면 안 된다.
      */
@@ -242,6 +241,7 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
         [orgMembers, onlineUserIds, userId],
     );
 
+    // 나는 목록 맨 위에 따로 그려지는 '접속 중' 사람이라 숫자에는 +1로 포함해 센다
     const onlineCount = useMemo(
         () => sortedMembers.filter(m => onlineUserIds.has(m.id)).length,
         [sortedMembers, onlineUserIds],
@@ -350,7 +350,7 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
                                     <div className="carev-chat-rail-sechead carev-chat-rail-sechead-static">
                                         <Text type="label" weight="semibold">직원</Text>
                                         {membersStatus === "loaded" && (
-                                            <Text type="supporting" color="secondary">접속 중 {onlineCount} · 전체 {sortedMembers.length}</Text>
+                                            <Text type="supporting" color="secondary">접속 중 {onlineCount + 1} · 전체 {sortedMembers.length + 1}</Text>
                                         )}
                                     </div>
                                     <div className="carev-chat-rail-section">
@@ -426,11 +426,9 @@ export function ChatRail({ onUnreadChange, hidden, currentRoomId, onNewMessage }
                         <button type="button" className="carev-chat-rail-strip-label" onClick={() => update({ isOpen: true })}>
                             상태표시바
                         </button>
-                        {onlineCount > 0 && (
-                            <span className="carev-chat-rail-strip-badge">
-                                <Badge variant="neutral" label={onlineCount > 99 ? "99+" : onlineCount} />
-                            </span>
-                        )}
+                        <span className="carev-chat-rail-strip-badge">
+                            <Badge variant="neutral" label={onlineCount + 1 > 99 ? "99+" : onlineCount + 1} />
+                        </span>
                     </motion.aside>
                 )}
             </AnimatePresence>
